@@ -2,11 +2,12 @@ import { useEffect, useCallback } from 'react'
 import { useAppSettingsStore } from '@/stores/app-settings-store'
 import { useSidebarStore } from '@/stores/sidebar-store'
 import { useFileExplorerStore } from '@/stores/file-explorer-store'
+import { useFilerStore } from '@/stores/filer-store'
 import { persistenceApi, terminalApi } from '@/lib/api'
 import type { AppSettings } from '@/types/settings'
 import { DEFAULT_APP_SETTINGS, APP_SETTINGS_KEY } from '@/types/settings'
 
-type PanelSettingKey = 'sidebarVisible' | 'fileExplorerVisible'
+type PanelSettingKey = 'sidebarVisible' | 'fileExplorerVisible' | 'filerVisible'
 
 type PanelWriteRequest = {
   panel: PanelSettingKey
@@ -18,7 +19,8 @@ type PanelWriteRequest = {
 let panelWriteChain: Promise<void> = Promise.resolve()
 const panelWriteRequestIds: Record<PanelSettingKey, number> = {
   sidebarVisible: 0,
-  fileExplorerVisible: 0
+  fileExplorerVisible: 0,
+  filerVisible: 0
 }
 let panelWriteRevision = 0
 let lastSuccessfulPanelWriteRevision = 0
@@ -47,6 +49,7 @@ function buildPanelWriteSnapshot(request: PanelWriteRequest): AppSettings {
     ...currentSettings,
     sidebarVisible: persistedPanelSettingsSnapshot.sidebarVisible,
     fileExplorerVisible: persistedPanelSettingsSnapshot.fileExplorerVisible,
+    filerVisible: persistedPanelSettingsSnapshot.filerVisible,
     [request.panel]: request.visible
   }
 }
@@ -97,6 +100,7 @@ export function resetAppSettingsPersistenceQueueForTests(): void {
   panelWriteChain = Promise.resolve()
   panelWriteRequestIds.sidebarVisible = 0
   panelWriteRequestIds.fileExplorerVisible = 0
+  panelWriteRequestIds.filerVisible = 0
   panelWriteRevision = 0
   lastSuccessfulPanelWriteRevision = 0
   persistedPanelSettingsSnapshot = { ...DEFAULT_APP_SETTINGS }
@@ -107,6 +111,11 @@ export function resetAppSettingsPersistenceQueueForTests(): void {
 function applyPanelVisibilityToUi(panel: PanelSettingKey, visible: boolean): void {
   if (panel === 'sidebarVisible') {
     useSidebarStore.getState().setVisible(visible)
+    return
+  }
+
+  if (panel === 'filerVisible') {
+    useFilerStore.getState().setVisible(visible)
     return
   }
 
@@ -141,6 +150,7 @@ export function useAppSettingsLoader(): void {
 
       useSidebarStore.getState().setVisible(settings.sidebarVisible)
       useFileExplorerStore.getState().setVisible(settings.fileExplorerVisible)
+      useFilerStore.getState().setVisible(settings.filerVisible)
 
       // Apply orphan detection settings to PtyManager after settings load
       try {
@@ -206,6 +216,7 @@ export function useResetAppSettings(): () => Promise<void> {
     resetToDefaults()
     useSidebarStore.getState().setVisible(DEFAULT_APP_SETTINGS.sidebarVisible)
     useFileExplorerStore.getState().setVisible(DEFAULT_APP_SETTINGS.fileExplorerVisible)
+    useFilerStore.getState().setVisible(DEFAULT_APP_SETTINGS.filerVisible)
 
     const result = await persistenceApi.write(APP_SETTINGS_KEY, DEFAULT_APP_SETTINGS)
     if (result.success) {

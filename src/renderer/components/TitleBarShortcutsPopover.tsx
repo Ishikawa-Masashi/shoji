@@ -16,6 +16,7 @@ const QUICK_SHORTCUT_IDS = [
   'newTerminal',
   'newBrowserTab',
   'toggleFileExplorer',
+  'toggleFiler',
   'sidebarToggle',
   'zoomIn',
   'zoomOut',

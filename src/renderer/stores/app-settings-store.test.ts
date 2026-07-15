@@ -113,6 +113,7 @@ describe("app-settings-store", () => {
 				terminalUrlOpenMode: "termul" as const,
 				sidebarVisible: false,
 				fileExplorerVisible: true,
+				filerVisible: false,
 			};
 
 			const { setSettings } = useAppSettingsStore.getState();
@@ -142,6 +143,7 @@ describe("app-settings-store", () => {
 					terminalUrlOpenMode: "termul",
 					sidebarVisible: false,
 					fileExplorerVisible: false,
+					filerVisible: false,
 				},
 				isLoaded: true,
 			});

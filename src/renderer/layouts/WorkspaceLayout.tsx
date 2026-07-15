@@ -52,6 +52,8 @@ import {
 	browserTabId,
 } from "@/stores/workspace-store";
 import { useBrowserSessionStore } from "@/stores/browser-session-store";
+import { useFilerVisible } from "@/stores/filer-store";
+import { FilerSidebar } from "@/components/filer/FilerSidebar";
 import { useCreateSnapshot, useSnapshotLoader } from "@/hooks/use-snapshots";
 import { useRecentCommandsLoader } from "@/hooks/use-recent-commands";
 import {
@@ -156,6 +158,7 @@ export default function WorkspaceLayout(): React.JSX.Element {
 
 	// File explorer & editor state
 	const isExplorerVisible = useFileExplorerVisible();
+	const isFilerVisible = useFilerVisible();
 	const isSidebarVisible = useSidebarVisible();
 	const activeTab = useActiveTab();
 	const fullscreenPaneId = useFullscreenPaneId();
@@ -636,6 +639,23 @@ export default function WorkspaceLayout(): React.JSX.Element {
 				return;
 			}
 
+			// Toggle Filer (Ctrl+Shift+E / ⌘+Shift+E) — skip when in editor/input/terminal
+			if (matchesShortcut(e, getActiveKey("toggleFiler"))) {
+				if (!isInEditor && !isInInput && !isInTerminal) {
+					e.preventDefault();
+					void updatePanelVisibility("filerVisible", !isFilerVisible).catch(
+						(error) => {
+							toast.error(
+								error instanceof Error
+									? error.message
+									: "Failed to update filer visibility",
+							);
+						},
+					);
+				}
+				return;
+			}
+
 			if (matchesShortcut(e, getActiveKey("sidebarToggle"))) {
 				if (!isInEditor && !isInInput) {
 					e.preventDefault();
@@ -807,6 +827,7 @@ export default function WorkspaceLayout(): React.JSX.Element {
 		handleNewBrowserTab,
 		updatePanelVisibility,
 		isExplorerVisible,
+		isFilerVisible,
 		isSidebarVisible,
 	]);
 
@@ -1194,6 +1215,13 @@ export default function WorkspaceLayout(): React.JSX.Element {
 						{isExplorerVisible && activeProject?.path && (
 							<div className="flex-shrink-0 ml-2">
 								<FileExplorer side="right" />
+							</div>
+						)}
+
+						{/* Dual-pane Filer - separate floating panel */}
+						{isFilerVisible && activeProject?.path && (
+							<div className="flex-shrink-0 ml-2">
+								<FilerSidebar filerId={activeProject.id} />
 							</div>
 						)}
 					</div>

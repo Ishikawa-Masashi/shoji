@@ -52,6 +52,7 @@ export interface AppSettings {
 	terminalUrlOpenMode: TerminalUrlOpenMode; // Controls how Ctrl/Cmd+Click terminal URLs are opened
 	sidebarVisible: boolean;
 	fileExplorerVisible: boolean;
+	filerVisible: boolean;
 }
 
 // Terminal buffer size options
@@ -123,6 +124,7 @@ export const DEFAULT_APP_SETTINGS: AppSettings = {
 	terminalUrlOpenMode: "system",
 	sidebarVisible: true,
 	fileExplorerVisible: true,
+	filerVisible: false,
 };
 
 // Persistence key for app settings
@@ -239,6 +241,12 @@ export const DEFAULT_KEYBOARD_SHORTCUTS: KeyboardShortcutsConfig = {
 		label: "Toggle File Explorer",
 		description: "Show or hide the file explorer panel",
 		defaultKey: "ctrl+b",
+	},
+	toggleFiler: {
+		id: "toggleFiler",
+		label: "Toggle Filer",
+		description: "Show or hide the dual-pane filer panel",
+		defaultKey: "ctrl+shift+e",
 	},
 	fileExplorerRename: {
 		id: "fileExplorerRename",

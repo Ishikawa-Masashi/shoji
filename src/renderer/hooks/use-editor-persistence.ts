@@ -7,12 +7,12 @@ import { useTerminalStore } from '@/stores/terminal-store'
 import {
   useWorkspaceStore,
   findPaneById,
-  getAllLeafPanes,
   editorTabId,
   terminalTabId,
   browserTabId
 } from '@/stores/workspace-store'
 import { useBrowserSessionStore } from '@/stores/browser-session-store'
+import { useFilerStore } from '@/stores/filer-store'
 import { loadPersistedTerminals } from './useTerminalAutoSave'
 import type { EditorFileState } from '@/stores/editor-store'
 import type { PaneNode, SplitNode, PaneDirection } from '@/types/workspace.types'
@@ -83,6 +83,8 @@ interface PersistedEditorState {
   // v2: pane layout
   paneLayout?: PersistedPaneNodeInput
   activePaneId?: string
+  // Sidebar dual-pane filer working directories
+  filerCwds?: { left: string; right: string }
 }
 
 function editorStateKey(projectId: string): string {
@@ -430,9 +432,17 @@ export function useEditorPersistence(projectId: string): void {
           return
         }
 
+        const rootPath = useProjectStore
+          .getState()
+          .projects.find((project) => project.id === projectId)?.path
+
         if (!result.success || !result.data) {
           // No persisted state — reset to single empty pane
           useWorkspaceStore.getState().resetLayout()
+          if (rootPath) {
+            // Initialize the sidebar filer at the project root
+            void useFilerStore.getState().createFiler(projectId, rootPath)
+          }
           return
         }
 
@@ -441,12 +451,19 @@ export function useEditorPersistence(projectId: string): void {
         // Restore expanded dirs for this project root
         const explorerStore = useFileExplorerStore.getState()
 
-        const rootPath = useProjectStore
-          .getState()
-          .projects.find((project) => project.id === projectId)?.path
-
         const filteredExpandedDirs = filterExpandedDirsByRoot(persisted.expandedDirs, rootPath)
         explorerStore.setExpandedDirs(new Set(filteredExpandedDirs))
+
+        // Restore the sidebar filer with its last working directories.
+        // createFiler is a no-op when the instance already exists, so switching
+        // back to a project keeps its in-memory cursor and marks.
+        if (rootPath) {
+          void useFilerStore.getState().createFiler(
+            projectId,
+            persisted.filerCwds?.left ?? rootPath,
+            persisted.filerCwds?.right ?? rootPath
+          )
+        }
 
         // Restore open files
         const editorStore = useEditorStore.getState()
@@ -560,12 +577,18 @@ export function useEditorPersistence(projectId: string): void {
         schedulePersist()
       }
     })
+    const unsubFilers = useFilerStore.subscribe((state, prevState) => {
+      if (state.filers !== prevState.filers) {
+        schedulePersist()
+      }
+    })
 
     return () => {
       unsubEditor()
       unsubExplorer()
       unsubWorkspace()
       unsubBrowserSessions()
+      unsubFilers()
       if (persistTimeoutId) clearTimeout(persistTimeoutId)
     }
   }, [projectId])
@@ -604,6 +627,12 @@ export function persistState(projectId: string): void {
     })(),
     paneLayout: serializePaneTree(workspaceState.root),
     activePaneId: workspaceState.activePaneId
+  }
+
+  // The sidebar filer instance is keyed by project id
+  const filer = useFilerStore.getState().filers.get(projectId)
+  if (filer) {
+    data.filerCwds = { left: filer.left.cwd, right: filer.right.cwd }
   }
 
   persistenceApi.writeDebounced(editorStateKey(projectId), data)
