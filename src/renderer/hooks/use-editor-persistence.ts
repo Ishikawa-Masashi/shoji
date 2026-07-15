@@ -578,7 +578,12 @@ export function useEditorPersistence(projectId: string): void {
       }
     })
     const unsubFilers = useFilerStore.subscribe((state, prevState) => {
-      if (state.filers !== prevState.filers) {
+      if (state.filers === prevState.filers) return
+      // Only the cwds are persisted — skip cursor/mark/sort-only mutations so
+      // keyboard navigation doesn't keep re-arming the persistence debounce.
+      const next = state.filers.get(projectId)
+      const prev = prevState.filers.get(projectId)
+      if (next?.left.cwd !== prev?.left.cwd || next?.right.cwd !== prev?.right.cwd) {
         schedulePersist()
       }
     })

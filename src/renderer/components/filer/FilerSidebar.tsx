@@ -1,9 +1,10 @@
-import { useCallback, useEffect, useRef, useState } from 'react'
+import { useCallback, useEffect, useState } from 'react'
 import { Columns2, Rows2, Square, SquareSplitHorizontal, X } from 'lucide-react'
 import { toast } from 'sonner'
 import { FilerPanel } from './FilerPanel'
 import { useFilerVisible } from '@/stores/filer-store'
 import { useUpdatePanelVisibility } from '@/hooks/use-app-settings'
+import { usePanelResize } from '@/hooks/use-panel-resize'
 
 const FILER_MIN_WIDTH = 280
 const FILER_MAX_WIDTH = 960
@@ -17,72 +18,65 @@ const FILER_PANE_MODE_STORAGE_KEY = 'termul:filer-pane-mode'
 type FilerOrientation = 'horizontal' | 'vertical'
 type FilerPaneMode = 'single' | 'dual'
 
-function loadStoredOrientation(): FilerOrientation {
-  try {
-    const saved = window.localStorage?.getItem(FILER_ORIENTATION_STORAGE_KEY)
-    return saved === 'horizontal' ? 'horizontal' : 'vertical'
-  } catch {
-    return 'vertical'
-  }
-}
+/** useState persisted to localStorage, constrained to a known set of choices */
+function usePersistedChoice<T extends string>(
+  storageKey: string,
+  choices: readonly T[],
+  fallback: T
+): [T, React.Dispatch<React.SetStateAction<T>>] {
+  const [value, setValue] = useState<T>(() => {
+    try {
+      const saved = window.localStorage?.getItem(storageKey)
+      return choices.includes(saved as T) ? (saved as T) : fallback
+    } catch {
+      return fallback
+    }
+  })
 
-function loadStoredPaneMode(): FilerPaneMode {
-  try {
-    const saved = window.localStorage?.getItem(FILER_PANE_MODE_STORAGE_KEY)
-    return saved === 'single' ? 'single' : 'dual'
-  } catch {
-    return 'dual'
-  }
+  useEffect(() => {
+    try {
+      window.localStorage?.setItem(storageKey, value)
+    } catch {
+      // Ignore localStorage access failures in restricted environments.
+    }
+  }, [storageKey, value])
+
+  return [value, setValue]
 }
 
 interface FilerSidebarProps {
   /** One filer instance per project — the project id doubles as the filer id */
   filerId: string
+  /** Which side of the main content the panel sits on — controls the resize handle */
+  side?: 'left' | 'right'
 }
 
-export function FilerSidebar({ filerId }: FilerSidebarProps): React.JSX.Element {
+export function FilerSidebar({ filerId, side = 'right' }: FilerSidebarProps): React.JSX.Element {
   const isVisible = useFilerVisible()
   const updatePanelVisibility = useUpdatePanelVisibility()
 
-  const [filerWidth, setFilerWidth] = useState(() => {
-    try {
-      const savedWidth = window.localStorage?.getItem(FILER_WIDTH_STORAGE_KEY)
-      if (!savedWidth) return FILER_DEFAULT_WIDTH
-      const parsed = Number.parseInt(savedWidth, 10)
-      if (Number.isNaN(parsed)) return FILER_DEFAULT_WIDTH
-      return Math.max(FILER_MIN_WIDTH, Math.min(FILER_MAX_WIDTH, parsed))
-    } catch {
-      return FILER_DEFAULT_WIDTH
-    }
+  const {
+    width: filerWidth,
+    setWidth: setFilerWidth,
+    handleResizeMouseDown,
+    handleResizeKeyDown
+  } = usePanelResize({
+    side,
+    storageKey: FILER_WIDTH_STORAGE_KEY,
+    minWidth: FILER_MIN_WIDTH,
+    maxWidth: FILER_MAX_WIDTH,
+    defaultWidth: FILER_DEFAULT_WIDTH
   })
-  const [orientation, setOrientation] = useState<FilerOrientation>(loadStoredOrientation)
-  const [paneMode, setPaneMode] = useState<FilerPaneMode>(loadStoredPaneMode)
-  const resizeStateRef = useRef<{ startX: number; startWidth: number } | null>(null)
-  const resizeCleanupRef = useRef<(() => void) | null>(null)
-
-  useEffect(() => {
-    try {
-      window.localStorage?.setItem(FILER_WIDTH_STORAGE_KEY, String(filerWidth))
-    } catch {
-      // Ignore localStorage access failures in restricted environments.
-    }
-  }, [filerWidth])
-
-  useEffect(() => {
-    try {
-      window.localStorage?.setItem(FILER_ORIENTATION_STORAGE_KEY, orientation)
-    } catch {
-      // Ignore localStorage access failures in restricted environments.
-    }
-  }, [orientation])
-
-  useEffect(() => {
-    try {
-      window.localStorage?.setItem(FILER_PANE_MODE_STORAGE_KEY, paneMode)
-    } catch {
-      // Ignore localStorage access failures in restricted environments.
-    }
-  }, [paneMode])
+  const [orientation, setOrientation] = usePersistedChoice<FilerOrientation>(
+    FILER_ORIENTATION_STORAGE_KEY,
+    ['horizontal', 'vertical'],
+    'vertical'
+  )
+  const [paneMode, setPaneMode] = usePersistedChoice<FilerPaneMode>(
+    FILER_PANE_MODE_STORAGE_KEY,
+    ['single', 'dual'],
+    'dual'
+  )
 
   const toggleOrientation = useCallback(() => {
     setOrientation((current) => {
@@ -93,7 +87,7 @@ export function FilerSidebar({ filerId }: FilerSidebarProps): React.JSX.Element 
       }
       return next
     })
-  }, [])
+  }, [setOrientation, setFilerWidth])
 
   const togglePaneMode = useCallback(() => {
     setPaneMode((current) => {
@@ -104,84 +98,7 @@ export function FilerSidebar({ filerId }: FilerSidebarProps): React.JSX.Element 
       }
       return next
     })
-  }, [orientation])
-
-  const finalizeResizeDrag = useCallback(() => {
-    resizeStateRef.current = null
-    document.body.style.userSelect = ''
-    if (resizeCleanupRef.current) {
-      resizeCleanupRef.current()
-      resizeCleanupRef.current = null
-    }
-  }, [])
-
-  useEffect(() => finalizeResizeDrag, [finalizeResizeDrag])
-
-  const applyResizedWidth = useCallback((rawWidth: number) => {
-    const nextWidth = Math.max(FILER_MIN_WIDTH, Math.min(FILER_MAX_WIDTH, rawWidth))
-    setFilerWidth(nextWidth)
-  }, [])
-
-  const handleResizeMouseDown = useCallback(
-    (event: React.MouseEvent<HTMLButtonElement>) => {
-      event.preventDefault()
-      document.body.style.userSelect = 'none'
-      resizeStateRef.current = { startX: event.clientX, startWidth: filerWidth }
-
-      const onMouseMove = (moveEvent: MouseEvent): void => {
-        const state = resizeStateRef.current
-        if (!state) return
-        // Panel sits on the right edge, so dragging left grows the panel
-        const delta = moveEvent.clientX - state.startX
-        applyResizedWidth(state.startWidth - delta)
-      }
-
-      const onMouseUp = (): void => {
-        finalizeResizeDrag()
-      }
-
-      const onWindowBlur = (): void => {
-        finalizeResizeDrag()
-      }
-
-      document.addEventListener('mousemove', onMouseMove)
-      document.addEventListener('mouseup', onMouseUp)
-      window.addEventListener('blur', onWindowBlur)
-      resizeCleanupRef.current = () => {
-        document.removeEventListener('mousemove', onMouseMove)
-        document.removeEventListener('mouseup', onMouseUp)
-        window.removeEventListener('blur', onWindowBlur)
-      }
-    },
-    [applyResizedWidth, filerWidth, finalizeResizeDrag]
-  )
-
-  const handleResizeKeyDown = useCallback(
-    (event: React.KeyboardEvent<HTMLButtonElement>) => {
-      if (
-        event.key !== 'ArrowLeft' &&
-        event.key !== 'ArrowRight' &&
-        event.key !== 'Home' &&
-        event.key !== 'End'
-      ) {
-        return
-      }
-      event.preventDefault()
-      const step = 16
-      if (event.key === 'Home') {
-        applyResizedWidth(FILER_MIN_WIDTH)
-        return
-      }
-      if (event.key === 'End') {
-        applyResizedWidth(FILER_MAX_WIDTH)
-        return
-      }
-      // Panel is on the right edge: ArrowLeft grows it, ArrowRight shrinks it
-      const delta = event.key === 'ArrowLeft' ? step : -step
-      applyResizedWidth(filerWidth + delta)
-    },
-    [applyResizedWidth, filerWidth]
-  )
+  }, [orientation, setPaneMode, setFilerWidth])
 
   const handleClose = useCallback(() => {
     void updatePanelVisibility('filerVisible', false).catch((error) => {
@@ -265,7 +182,7 @@ export function FilerSidebar({ filerId }: FilerSidebarProps): React.JSX.Element 
         type="button"
         onMouseDown={handleResizeMouseDown}
         onKeyDown={handleResizeKeyDown}
-        className="absolute left-0 top-0 h-full w-1 cursor-col-resize bg-transparent hover:bg-primary/20"
+        className={`absolute ${side === 'right' ? 'left-0' : 'right-0'} top-0 h-full w-1 cursor-col-resize bg-transparent hover:bg-primary/20`}
         title="Drag to resize filer"
         aria-label="Resize filer panel"
         role="separator"

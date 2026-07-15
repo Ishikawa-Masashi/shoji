@@ -92,7 +92,6 @@ export interface FilerState {
 
   setVisible: (visible: boolean) => void
   createFiler: (filerId: string, leftCwd: string, rightCwd?: string) => Promise<void>
-  removeFiler: (filerId: string) => void
   setActiveSide: (filerId: string, side: FilerSide) => void
   toggleActiveSide: (filerId: string) => void
   navigateTo: (filerId: string, side: FilerSide, path: string) => Promise<void>
@@ -210,15 +209,6 @@ export const useFilerStore = create<FilerState>((set, get) => {
         loadDirectory(filerId, 'left', left.cwd),
         loadDirectory(filerId, 'right', right.cwd)
       ])
-    },
-
-    removeFiler: (filerId: string): void => {
-      set((state) => {
-        if (!state.filers.has(filerId)) return state
-        const newFilers = new Map(state.filers)
-        newFilers.delete(filerId)
-        return { filers: newFilers }
-      })
     },
 
     setActiveSide: (filerId: string, side: FilerSide): void => {
@@ -343,7 +333,6 @@ export function useFilerVisible(): boolean {
 export function useFilerActions(): Pick<
   FilerState,
   | 'createFiler'
-  | 'removeFiler'
   | 'setActiveSide'
   | 'toggleActiveSide'
   | 'navigateTo'
@@ -359,7 +348,6 @@ export function useFilerActions(): Pick<
   return useFilerStore(
     useShallow((state) => ({
       createFiler: state.createFiler,
-      removeFiler: state.removeFiler,
       setActiveSide: state.setActiveSide,
       toggleActiveSide: state.toggleActiveSide,
       navigateTo: state.navigateTo,

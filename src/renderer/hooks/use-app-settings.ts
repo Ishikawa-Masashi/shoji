@@ -9,6 +9,17 @@ import { DEFAULT_APP_SETTINGS, APP_SETTINGS_KEY } from '@/types/settings'
 
 type PanelSettingKey = 'sidebarVisible' | 'fileExplorerVisible' | 'filerVisible'
 
+// Registry of persisted panel-visibility settings and how each applies to the
+// UI store. Adding a toggleable panel means adding a single entry here — the
+// write queue, snapshot, loader, and reset logic all derive from this map.
+const PANEL_VISIBILITY_APPLIERS: Record<PanelSettingKey, (visible: boolean) => void> = {
+  sidebarVisible: (visible) => useSidebarStore.getState().setVisible(visible),
+  fileExplorerVisible: (visible) => useFileExplorerStore.getState().setVisible(visible),
+  filerVisible: (visible) => useFilerStore.getState().setVisible(visible)
+}
+
+const PANEL_SETTING_KEYS = Object.keys(PANEL_VISIBILITY_APPLIERS) as PanelSettingKey[]
+
 type PanelWriteRequest = {
   panel: PanelSettingKey
   visible: boolean
@@ -17,11 +28,9 @@ type PanelWriteRequest = {
 }
 
 let panelWriteChain: Promise<void> = Promise.resolve()
-const panelWriteRequestIds: Record<PanelSettingKey, number> = {
-  sidebarVisible: 0,
-  fileExplorerVisible: 0,
-  filerVisible: 0
-}
+const panelWriteRequestIds = Object.fromEntries(
+  PANEL_SETTING_KEYS.map((key) => [key, 0])
+) as Record<PanelSettingKey, number>
 let panelWriteRevision = 0
 let lastSuccessfulPanelWriteRevision = 0
 let persistedPanelSettingsSnapshot: AppSettings = { ...DEFAULT_APP_SETTINGS }
@@ -47,9 +56,9 @@ function buildPanelWriteSnapshot(request: PanelWriteRequest): AppSettings {
 
   return {
     ...currentSettings,
-    sidebarVisible: persistedPanelSettingsSnapshot.sidebarVisible,
-    fileExplorerVisible: persistedPanelSettingsSnapshot.fileExplorerVisible,
-    filerVisible: persistedPanelSettingsSnapshot.filerVisible,
+    ...(Object.fromEntries(
+      PANEL_SETTING_KEYS.map((key) => [key, persistedPanelSettingsSnapshot[key]])
+    ) as Record<PanelSettingKey, boolean>),
     [request.panel]: request.visible
   }
 }
@@ -98,9 +107,9 @@ export async function waitForPendingAppSettingsPersistence(): Promise<void> {
 
 export function resetAppSettingsPersistenceQueueForTests(): void {
   panelWriteChain = Promise.resolve()
-  panelWriteRequestIds.sidebarVisible = 0
-  panelWriteRequestIds.fileExplorerVisible = 0
-  panelWriteRequestIds.filerVisible = 0
+  for (const key of PANEL_SETTING_KEYS) {
+    panelWriteRequestIds[key] = 0
+  }
   panelWriteRevision = 0
   lastSuccessfulPanelWriteRevision = 0
   persistedPanelSettingsSnapshot = { ...DEFAULT_APP_SETTINGS }
@@ -109,17 +118,7 @@ export function resetAppSettingsPersistenceQueueForTests(): void {
 }
 
 function applyPanelVisibilityToUi(panel: PanelSettingKey, visible: boolean): void {
-  if (panel === 'sidebarVisible') {
-    useSidebarStore.getState().setVisible(visible)
-    return
-  }
-
-  if (panel === 'filerVisible') {
-    useFilerStore.getState().setVisible(visible)
-    return
-  }
-
-  useFileExplorerStore.getState().setVisible(visible)
+  PANEL_VISIBILITY_APPLIERS[panel](visible)
 }
 
 export function useAppSettingsLoader(): void {
@@ -148,9 +147,9 @@ export function useAppSettingsLoader(): void {
 
       syncPersistedPanelSettingsSnapshot(settings)
 
-      useSidebarStore.getState().setVisible(settings.sidebarVisible)
-      useFileExplorerStore.getState().setVisible(settings.fileExplorerVisible)
-      useFilerStore.getState().setVisible(settings.filerVisible)
+      for (const key of PANEL_SETTING_KEYS) {
+        applyPanelVisibilityToUi(key, settings[key])
+      }
 
       // Apply orphan detection settings to PtyManager after settings load
       try {
@@ -214,9 +213,9 @@ export function useResetAppSettings(): () => Promise<void> {
 
   return useCallback(async () => {
     resetToDefaults()
-    useSidebarStore.getState().setVisible(DEFAULT_APP_SETTINGS.sidebarVisible)
-    useFileExplorerStore.getState().setVisible(DEFAULT_APP_SETTINGS.fileExplorerVisible)
-    useFilerStore.getState().setVisible(DEFAULT_APP_SETTINGS.filerVisible)
+    for (const key of PANEL_SETTING_KEYS) {
+      applyPanelVisibilityToUi(key, DEFAULT_APP_SETTINGS[key])
+    }
 
     const result = await persistenceApi.write(APP_SETTINGS_KEY, DEFAULT_APP_SETTINGS)
     if (result.success) {

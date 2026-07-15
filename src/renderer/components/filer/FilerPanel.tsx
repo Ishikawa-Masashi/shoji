@@ -3,7 +3,7 @@ import { Loader2 } from 'lucide-react'
 import { cn } from '@/lib/utils'
 import { useEditorStore } from '@/stores/editor-store'
 import { useWorkspaceStore } from '@/stores/workspace-store'
-import { useFilerActions, useFilerInstance } from '@/stores/filer-store'
+import { useFilerActions, useFilerInstance, useFilerStore } from '@/stores/filer-store'
 import { FilerPane } from './FilerPane'
 import type { FilerSortKey } from '@/stores/filer-store'
 import type { DirectoryEntry } from '@shared/types/filesystem.types'
@@ -49,11 +49,14 @@ export function FilerPanel({
     }
   }, [isVisible])
 
+  // Read the filer via getState so this callback stays referentially stable —
+  // it is passed to the memoized FilerPane below.
   const openEntry = useCallback(
     (entry: DirectoryEntry): void => {
-      if (!filer) return
+      const current = useFilerStore.getState().filers.get(filerId)
+      if (!current) return
       if (entry.type === 'directory') {
-        void navigateTo(filerId, filer.activeSide, entry.path)
+        void navigateTo(filerId, current.activeSide, entry.path)
         return
       }
       void (async () => {
@@ -61,7 +64,7 @@ export function FilerPanel({
         useWorkspaceStore.getState().addEditorTab(entry.path)
       })()
     },
-    [filer, filerId, navigateTo]
+    [filerId, navigateTo]
   )
 
   const handleKeyDown = useCallback(
@@ -169,38 +172,19 @@ export function FilerPanel({
           orientation === 'vertical' && 'flex-col'
         )}
       >
-        {paneMode === 'single' ? (
-          // Single-pane mode shows only the active side; Tab flips to the other one
-          <div className="flex-1 min-w-0 min-h-0">
-            <FilerPane
-              filerId={filerId}
-              side={filer.activeSide}
-              pane={filer[filer.activeSide]}
-              isActiveSide
-              onOpenEntry={openEntry}
-            />
-          </div>
-        ) : (
-          <>
-            <div className="flex-1 min-w-0 min-h-0">
+        {/* Single-pane mode shows only the active side; Tab flips to the other one */}
+        {(paneMode === 'single' ? [filer.activeSide] : (['left', 'right'] as const)).map(
+          (side) => (
+            <div key={side} className="flex-1 min-w-0 min-h-0">
               <FilerPane
                 filerId={filerId}
-                side="left"
-                pane={filer.left}
-                isActiveSide={filer.activeSide === 'left'}
+                side={side}
+                pane={filer[side]}
+                isActiveSide={filer.activeSide === side}
                 onOpenEntry={openEntry}
               />
             </div>
-            <div className="flex-1 min-w-0 min-h-0">
-              <FilerPane
-                filerId={filerId}
-                side="right"
-                pane={filer.right}
-                isActiveSide={filer.activeSide === 'right'}
-                onOpenEntry={openEntry}
-              />
-            </div>
-          </>
+          )
         )}
       </div>
 

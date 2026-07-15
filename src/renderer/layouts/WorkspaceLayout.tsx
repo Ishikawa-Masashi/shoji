@@ -1145,6 +1145,20 @@ export default function WorkspaceLayout(): React.JSX.Element {
 				{/* Main Content and File Explorer Container */}
 				<PaneDndProvider>
 					<div className="flex-1 flex min-h-0 h-full gap-0 overflow-hidden min-w-0">
+						{/* File Explorer - separate floating panel */}
+						{isExplorerVisible && activeProject?.path && (
+							<div className="flex-shrink-0 mr-2">
+								<FileExplorer side="left" />
+							</div>
+						)}
+
+						{/* Dual-pane Filer - separate floating panel */}
+						{isFilerVisible && activeProject?.path && (
+							<div className="flex-shrink-0 mr-2">
+								<FilerSidebar filerId={activeProject.id} side="left" />
+							</div>
+						)}
+
 						{/* Main Content Area */}
 						<main className="flex-1 flex flex-col min-w-0 rounded-xl bg-card overflow-hidden">
 							{projects.length === 0 ? (
@@ -1210,20 +1224,6 @@ export default function WorkspaceLayout(): React.JSX.Element {
 								</>
 							)}
 						</main>
-
-						{/* File Explorer - separate floating panel */}
-						{isExplorerVisible && activeProject?.path && (
-							<div className="flex-shrink-0 ml-2">
-								<FileExplorer side="right" />
-							</div>
-						)}
-
-						{/* Dual-pane Filer - separate floating panel */}
-						{isFilerVisible && activeProject?.path && (
-							<div className="flex-shrink-0 ml-2">
-								<FilerSidebar filerId={activeProject.id} />
-							</div>
-						)}
 					</div>
 				</PaneDndProvider>
 			</div>

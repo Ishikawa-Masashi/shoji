@@ -277,16 +277,6 @@ describe('filer-store', () => {
     })
   })
 
-  describe('removal', () => {
-    it('removeFiler deletes the instance', async () => {
-      await useFilerStore.getState().createFiler('f1', '/project')
-
-      useFilerStore.getState().removeFiler('f1')
-
-      expect(useFilerStore.getState().filers.has('f1')).toBe(false)
-    })
-  })
-
   describe('visibility', () => {
     it('setVisible toggles panel visibility', () => {
       useFilerStore.getState().setVisible(true)

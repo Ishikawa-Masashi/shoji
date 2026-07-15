@@ -1,4 +1,4 @@
-import { useEffect, useRef } from 'react'
+import { memo, useEffect, useRef } from 'react'
 import { Virtuoso, VirtuosoHandle } from 'react-virtuoso'
 import { ArrowUp, ChevronDown, ChevronUp, Loader2 } from 'lucide-react'
 import { cn } from '@/lib/utils'
@@ -21,7 +21,9 @@ const SORT_COLUMNS: { key: FilerSortKey; label: string; className: string }[] = 
   { key: 'modifiedAt', label: 'Modified', className: 'w-32 text-right' }
 ]
 
-export function FilerPane({
+// Memoized so a mutation in one pane doesn't re-render its untouched sibling —
+// only the mutated side receives a new `pane` object from the store.
+export const FilerPane = memo(function FilerPane({
   filerId,
   side,
   pane,
@@ -125,4 +127,4 @@ export function FilerPane({
       </div>
     </div>
   )
-}
+})

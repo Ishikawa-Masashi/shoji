@@ -9,6 +9,7 @@ import {
 	useFileExplorerStore,
 } from "@/stores/file-explorer-store";
 import { useEditorStore } from "@/stores/editor-store";
+import { usePanelResize } from "@/hooks/use-panel-resize";
 import { useWorkspaceStore, editorTabId } from "@/stores/workspace-store";
 import { useTerminalStore } from "@/stores/terminal-store";
 import { useProjectStore } from "@/stores/project-store";
@@ -78,23 +79,21 @@ export function FileExplorer({ side = "right" }: FileExplorerProps): React.JSX.E
 	);
 	const [searchResultTab, setSearchResultTab] = useState<"content" | "files">("content");
 	const [expandedSearchResultPaths, setExpandedSearchResultPaths] = useState<Set<string>>(new Set());
-	const [explorerWidth, setExplorerWidth] = useState(() => {
-		try {
-			const savedWidth = window.localStorage?.getItem("termul:file-explorer-width");
-			if (!savedWidth) return 256;
-			const parsed = Number.parseInt(savedWidth, 10);
-			if (Number.isNaN(parsed)) return 256;
-			return Math.max(220, Math.min(560, parsed));
-		} catch {
-			return 256;
-		}
+	const {
+		width: explorerWidth,
+		handleResizeMouseDown,
+		handleResizeKeyDown,
+	} = usePanelResize({
+		side,
+		storageKey: "termul:file-explorer-width",
+		minWidth: 220,
+		maxWidth: 560,
+		defaultWidth: 256,
 	});
 	const inputRef = useRef<HTMLInputElement>(null);
 	const containerRef = useRef<HTMLDivElement>(null);
 	const searchDebounceRef = useRef<number | null>(null);
 	const searchRequestIdRef = useRef(0);
-	const resizeStateRef = useRef<{ startX: number; startWidth: number } | null>(null);
-	const resizeCleanupRef = useRef<(() => void) | null>(null);
 	const userSelectedTabRef = useRef(false);
 
 	const rootEntries = rootPath ? directoryContents.get(rootPath) : undefined;
@@ -138,78 +137,6 @@ export function FileExplorer({ side = "right" }: FileExplorerProps): React.JSX.E
 		}
 	}, [safeSearchFileNameMatches.length, searchResultTab, safeSearchResults.length, searchLoading, searchLastCompletedQuery]);
 
-	useEffect(() => {
-		try {
-			window.localStorage?.setItem("termul:file-explorer-width", String(explorerWidth));
-		} catch {
-			// Ignore localStorage access failures in restricted environments.
-		}
-	}, [explorerWidth]);
-
-	const finalizeResizeDrag = useCallback(() => {
-		resizeStateRef.current = null;
-		document.body.style.userSelect = "";
-		if (resizeCleanupRef.current) {
-			resizeCleanupRef.current();
-			resizeCleanupRef.current = null;
-		}
-	}, []);
-
-	const applyResizedWidth = useCallback((rawWidth: number) => {
-		const nextWidth = Math.max(220, Math.min(560, rawWidth));
-		setExplorerWidth(nextWidth);
-	}, []);
-
-	const handleResizeMouseDown = useCallback((event: React.MouseEvent<HTMLButtonElement>) => {
-		event.preventDefault();
-		document.body.style.userSelect = "none";
-		resizeStateRef.current = { startX: event.clientX, startWidth: explorerWidth };
-
-		const onMouseMove = (moveEvent: MouseEvent) => {
-			const state = resizeStateRef.current;
-			if (!state) return;
-			const delta = moveEvent.clientX - state.startX;
-			const rawWidth = side === "right" ? state.startWidth - delta : state.startWidth + delta;
-			applyResizedWidth(rawWidth);
-		};
-
-		const onMouseUp = () => {
-			finalizeResizeDrag();
-		};
-
-		const onWindowBlur = () => {
-			finalizeResizeDrag();
-		};
-
-		document.addEventListener("mousemove", onMouseMove);
-		document.addEventListener("mouseup", onMouseUp);
-		window.addEventListener("blur", onWindowBlur);
-		resizeCleanupRef.current = () => {
-			document.removeEventListener("mousemove", onMouseMove);
-			document.removeEventListener("mouseup", onMouseUp);
-			window.removeEventListener("blur", onWindowBlur);
-		};
-	}, [applyResizedWidth, explorerWidth, finalizeResizeDrag, side]);
-
-	const handleResizeKeyDown = useCallback((event: React.KeyboardEvent<HTMLButtonElement>) => {
-		if (event.key !== "ArrowLeft" && event.key !== "ArrowRight" && event.key !== "Home" && event.key !== "End") {
-			return;
-		}
-		event.preventDefault();
-		const step = 16;
-		if (event.key === "Home") {
-			applyResizedWidth(220);
-			return;
-		}
-		if (event.key === "End") {
-			applyResizedWidth(560);
-			return;
-		}
-		const directionalDelta = event.key === "ArrowLeft" ? -step : step;
-		const signedDelta = side === "right" ? -directionalDelta : directionalDelta;
-		applyResizedWidth(explorerWidth + signedDelta);
-	}, [applyResizedWidth, explorerWidth, side]);
-
 	// Auto-expand root directory on mount
 	useEffect(() => {
 		if (rootPath && !directoryContents.has(rootPath) && !rootLoadError) {
@@ -246,12 +173,6 @@ export function FileExplorer({ side = "right" }: FileExplorerProps): React.JSX.E
 			}
 		};
 	}, [rootPath, normalizedSearchQuery, searchInRoot, trimmedSearchQuery.length]);
-
-	useEffect(() => {
-		return () => {
-			finalizeResizeDrag();
-		};
-	}, [finalizeResizeDrag]);
 
 	// Focus inline input when it appears
 	useEffect(() => {
