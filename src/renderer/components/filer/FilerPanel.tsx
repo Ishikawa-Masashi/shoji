@@ -3,7 +3,12 @@ import { Loader2 } from 'lucide-react'
 import { cn } from '@/lib/utils'
 import { useEditorStore } from '@/stores/editor-store'
 import { useWorkspaceStore } from '@/stores/workspace-store'
-import { useFilerActions, useFilerInstance, useFilerStore } from '@/stores/filer-store'
+import {
+  getVisibleRows,
+  useFilerActions,
+  useFilerInstance,
+  useFilerStore
+} from '@/stores/filer-store'
 import { FilerPane } from './FilerPane'
 import type { FilerSortKey } from '@/stores/filer-store'
 import type { DirectoryEntry } from '@shared/types/filesystem.types'
@@ -38,7 +43,9 @@ export function FilerPanel({
     toggleMarkAtCursor,
     clearMarks,
     setSort,
-    syncOtherPane
+    syncOtherPane,
+    toggleViewMode,
+    toggleTreeDir
   } = useFilerActions()
   const containerRef = useRef<HTMLDivElement>(null)
 
@@ -74,6 +81,8 @@ export function FilerPanel({
 
       const side = filer.activeSide
       const pane = filer[side]
+      const visibleRows = getVisibleRows(pane)
+      const cursorRow = visibleRows[pane.cursorIndex]
       let handled = true
 
       switch (e.key) {
@@ -82,6 +91,54 @@ export function FilerPanel({
           break
         case 'ArrowDown':
           moveCursor(filerId, side, 1)
+          break
+        case 'ArrowRight':
+          // Column view: descend into the previewed directory
+          if (pane.viewMode === 'column') {
+            if (cursorRow?.entry.type === 'directory') {
+              void navigateTo(filerId, side, cursorRow.entry.path)
+            } else {
+              handled = false
+            }
+            break
+          }
+          // Tree view: expand the directory under the cursor
+          if (
+            pane.viewMode === 'tree' &&
+            cursorRow?.entry.type === 'directory' &&
+            !pane.expandedDirs.has(cursorRow.entry.path)
+          ) {
+            void toggleTreeDir(filerId, side, cursorRow.entry.path)
+          } else {
+            handled = false
+          }
+          break
+        case 'ArrowLeft':
+          // Column view: ascend into the parent column
+          if (pane.viewMode === 'column') {
+            void navigateUp(filerId, side)
+            break
+          }
+          // Tree view: collapse the expanded directory, or jump to the parent row
+          if (pane.viewMode !== 'tree' || !cursorRow) {
+            handled = false
+            break
+          }
+          if (
+            cursorRow.entry.type === 'directory' &&
+            pane.expandedDirs.has(cursorRow.entry.path)
+          ) {
+            void toggleTreeDir(filerId, side, cursorRow.entry.path)
+          } else if (cursorRow.depth > 0) {
+            for (let i = pane.cursorIndex - 1; i >= 0; i--) {
+              if (visibleRows[i].depth < cursorRow.depth) {
+                setCursor(filerId, side, i)
+                break
+              }
+            }
+          } else {
+            handled = false
+          }
           break
         case 'PageUp':
           moveCursor(filerId, side, -PAGE_SIZE)
@@ -93,14 +150,19 @@ export function FilerPanel({
           setCursor(filerId, side, 0)
           break
         case 'End':
-          setCursor(filerId, side, pane.entries.length - 1)
+          setCursor(filerId, side, visibleRows.length - 1)
           break
         case 'Tab':
           toggleActiveSide(filerId)
           break
         case 'Enter': {
-          const entry = pane.entries[pane.cursorIndex]
-          if (entry) openEntry(entry)
+          if (!cursorRow) break
+          // Tree view expands directories in place instead of navigating
+          if (pane.viewMode === 'tree' && cursorRow.entry.type === 'directory') {
+            void toggleTreeDir(filerId, side, cursorRow.entry.path)
+          } else {
+            openEntry(cursorRow.entry)
+          }
           break
         }
         case 'Backspace':
@@ -124,6 +186,9 @@ export function FilerPanel({
           setSort(filerId, side, nextKey)
           break
         }
+        case 't':
+          toggleViewMode(filerId, side)
+          break
         default:
           handled = false
       }
@@ -137,6 +202,7 @@ export function FilerPanel({
       filer,
       filerId,
       moveCursor,
+      navigateTo,
       setCursor,
       toggleActiveSide,
       openEntry,
@@ -145,7 +211,9 @@ export function FilerPanel({
       clearMarks,
       syncOtherPane,
       refreshPane,
-      setSort
+      setSort,
+      toggleViewMode,
+      toggleTreeDir
     ]
   )
 
@@ -207,6 +275,9 @@ export function FilerPanel({
         </span>
         <span>
           <kbd className="text-foreground">S</kbd> Sort
+        </span>
+        <span>
+          <kbd className="text-foreground">T</kbd> View
         </span>
         <span>
           <kbd className="text-foreground">R</kbd> Refresh

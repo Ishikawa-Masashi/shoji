@@ -1,10 +1,16 @@
-import { memo, useEffect, useRef } from 'react'
+import { memo, useEffect, useMemo, useRef } from 'react'
 import { Virtuoso, VirtuosoHandle } from 'react-virtuoso'
-import { ArrowUp, ChevronDown, ChevronUp, Loader2 } from 'lucide-react'
+import { ArrowUp, ChevronDown, ChevronUp, Columns3, List, ListTree, Loader2 } from 'lucide-react'
 import { cn } from '@/lib/utils'
-import { useFilerActions } from '@/stores/filer-store'
+import { getVisibleRows, nextViewMode, useFilerActions } from '@/stores/filer-store'
 import { FilerRow } from './FilerRow'
-import type { FilerPaneState, FilerSide, FilerSortKey } from '@/stores/filer-store'
+import { FilerColumnView } from './FilerColumnView'
+import type {
+  FilerPaneState,
+  FilerSide,
+  FilerSortKey,
+  FilerViewMode
+} from '@/stores/filer-store'
 import type { DirectoryEntry } from '@shared/types/filesystem.types'
 
 interface FilerPaneProps {
@@ -21,6 +27,22 @@ const SORT_COLUMNS: { key: FilerSortKey; label: string; className: string }[] = 
   { key: 'modifiedAt', label: 'Modified', className: 'w-32 text-right' }
 ]
 
+const VIEW_MODE_LABELS: Record<FilerViewMode, string> = {
+  list: 'list',
+  tree: 'tree',
+  column: 'column'
+}
+
+const VIEW_MODE_ICONS: Record<FilerViewMode, typeof List> = {
+  list: List,
+  tree: ListTree,
+  column: Columns3
+}
+
+/** Debounce before previewing the cursor's directory, so held arrow keys don't
+ *  fire a directory read per row. */
+const PREVIEW_DEBOUNCE_MS = 80
+
 // Memoized so a mutation in one pane doesn't re-render its untouched sibling —
 // only the mutated side receives a new `pane` object from the store.
 export const FilerPane = memo(function FilerPane({
@@ -30,18 +52,53 @@ export const FilerPane = memo(function FilerPane({
   isActiveSide,
   onOpenEntry
 }: FilerPaneProps): React.JSX.Element {
-  const { setActiveSide, setCursor, setSort, navigateUp } = useFilerActions()
+  const {
+    setActiveSide,
+    setCursor,
+    setSort,
+    navigateTo,
+    navigateUp,
+    toggleViewMode,
+    toggleTreeDir,
+    syncColumns
+  } = useFilerActions()
   const virtuosoRef = useRef<VirtuosoHandle>(null)
 
-  // Keep the cursor row visible while navigating with the keyboard
+  const isTreeView = pane.viewMode === 'tree'
+  const isColumnView = pane.viewMode === 'column'
+  const visibleRows = useMemo(() => getVisibleRows(pane), [pane])
+
+  // Keep the cursor row visible while navigating with the keyboard.
+  // Column view scrolls its own middle column instead.
   useEffect(() => {
-    if (pane.entries.length === 0) return
+    if (isColumnView || visibleRows.length === 0) return
     virtuosoRef.current?.scrollIntoView({ index: pane.cursorIndex })
-  }, [pane.cursorIndex, pane.entries.length])
+  }, [isColumnView, pane.cursorIndex, visibleRows.length])
+
+  // Column view derives its outer two columns from the cwd and the cursor,
+  // so re-sync whenever either moves
+  const cursorPath = visibleRows[pane.cursorIndex]?.entry.path
+  useEffect(() => {
+    if (!isColumnView) return
+    const timer = setTimeout(() => void syncColumns(filerId, side), PREVIEW_DEBOUNCE_MS)
+    return () => clearTimeout(timer)
+  }, [isColumnView, pane.cwd, cursorPath, filerId, side, syncColumns])
+
+  const nextMode = nextViewMode(pane.viewMode)
+  const NextModeIcon = VIEW_MODE_ICONS[nextMode]
 
   const handleRowClick = (index: number): void => {
     setActiveSide(filerId, side)
     setCursor(filerId, side, index)
+  }
+
+  const handleRowDoubleClick = (entry: DirectoryEntry): void => {
+    // Tree view expands directories in place instead of navigating into them
+    if (isTreeView && entry.type === 'directory') {
+      void toggleTreeDir(filerId, side, entry.path)
+      return
+    }
+    onOpenEntry(entry)
   }
 
   return (
@@ -67,6 +124,14 @@ export const FilerPane = memo(function FilerPane({
         >
           <ArrowUp size={12} />
         </button>
+        <button
+          onClick={() => toggleViewMode(filerId, side)}
+          className="h-5 w-5 flex items-center justify-center rounded hover:bg-secondary text-muted-foreground hover:text-foreground transition-colors shrink-0"
+          title={`Switch to ${VIEW_MODE_LABELS[nextMode]} view (T)`}
+          aria-label={`Switch to ${VIEW_MODE_LABELS[nextMode]} view`}
+        >
+          <NextModeIcon size={12} />
+        </button>
         <span className="truncate font-medium" dir="rtl" title={pane.cwd}>
           {pane.cwd}
         </span>
@@ -75,8 +140,14 @@ export const FilerPane = memo(function FilerPane({
         )}
       </div>
 
-      {/* Column headers */}
-      <div className="flex items-center h-6 px-2 border-b border-border bg-card/50 text-[10px] font-medium text-muted-foreground shrink-0">
+      {/* Sort headers — column view has no room for the size/modified columns
+          and labels its three columns by directory name instead */}
+      <div
+        className={cn(
+          'flex items-center h-6 px-2 border-b border-border bg-card/50 text-[10px] font-medium text-muted-foreground shrink-0',
+          isColumnView && 'hidden'
+        )}
+      >
         {SORT_COLUMNS.map((column) => (
           <button
             key={column.key}
@@ -96,22 +167,37 @@ export const FilerPane = memo(function FilerPane({
 
       {/* Entry list */}
       <div className="flex-1 min-h-0">
-        {pane.error ? (
+        {isColumnView ? (
+          <FilerColumnView
+            pane={pane}
+            isActiveSide={isActiveSide}
+            onOpenEntry={onOpenEntry}
+            onNavigate={(path) => {
+              setActiveSide(filerId, side)
+              void navigateTo(filerId, side, path)
+            }}
+            onSetCursor={(index) => handleRowClick(index)}
+          />
+        ) : pane.error ? (
           <div className="p-3 text-xs text-destructive">{pane.error}</div>
-        ) : pane.entries.length === 0 && !pane.loading ? (
+        ) : visibleRows.length === 0 && !pane.loading ? (
           <div className="p-3 text-xs text-muted-foreground">Empty directory</div>
         ) : (
           <Virtuoso
             ref={virtuosoRef}
-            data={pane.entries}
-            itemContent={(index, entry) => (
+            data={visibleRows}
+            itemContent={(index, row) => (
               <FilerRow
-                entry={entry}
+                entry={row.entry}
+                depth={row.depth}
+                showTwistie={isTreeView}
+                isExpanded={pane.expandedDirs.has(row.entry.path)}
                 isCursor={index === pane.cursorIndex}
-                isMarked={pane.markedPaths.has(entry.path)}
+                isMarked={pane.markedPaths.has(row.entry.path)}
                 isActivePane={isActiveSide}
                 onClick={() => handleRowClick(index)}
-                onDoubleClick={() => onOpenEntry(entry)}
+                onDoubleClick={() => handleRowDoubleClick(row.entry)}
+                onToggleExpand={() => void toggleTreeDir(filerId, side, row.entry.path)}
               />
             )}
           />
@@ -120,7 +206,7 @@ export const FilerPane = memo(function FilerPane({
 
       {/* Status bar */}
       <div className="flex items-center h-5 px-2 border-t border-border bg-card/50 text-[10px] text-muted-foreground shrink-0">
-        <span>{pane.entries.length} items</span>
+        <span>{visibleRows.length} items</span>
         {pane.markedPaths.size > 0 && (
           <span className="ml-auto text-amber-500">{pane.markedPaths.size} marked</span>
         )}

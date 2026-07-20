@@ -27,6 +27,14 @@ export function getParentPath(path: string): string | null {
 export type FilerSide = 'left' | 'right'
 export type FilerSortKey = 'name' | 'size' | 'modifiedAt'
 export type FilerSortOrder = 'asc' | 'desc'
+export type FilerViewMode = 'list' | 'tree' | 'column'
+
+/** Column view cycles list -> tree -> column -> list */
+const VIEW_MODE_CYCLE: FilerViewMode[] = ['list', 'tree', 'column']
+
+export function nextViewMode(mode: FilerViewMode): FilerViewMode {
+  return VIEW_MODE_CYCLE[(VIEW_MODE_CYCLE.indexOf(mode) + 1) % VIEW_MODE_CYCLE.length]
+}
 
 export interface FilerPaneState {
   cwd: string
@@ -37,6 +45,52 @@ export interface FilerPaneState {
   sortOrder: FilerSortOrder
   loading: boolean
   error: string | null
+  viewMode: FilerViewMode
+  /** Tree view: directories expanded under the cwd */
+  expandedDirs: Set<string>
+  /** Tree view: loaded children per expanded directory */
+  treeContents: Map<string, DirectoryEntry[]>
+  /** Column view: the cwd's parent, or null at the filesystem root */
+  parentPath: string | null
+  /** Column view: listing of parentPath */
+  parentEntries: DirectoryEntry[]
+  /** Column view: directory under the cursor whose contents are previewed */
+  previewPath: string | null
+  /** Column view: listing of previewPath, null when the cursor is not on a directory */
+  previewEntries: DirectoryEntry[] | null
+  previewLoading: boolean
+}
+
+/** One visible row in a pane — depth > 0 only occurs in tree view */
+export interface FilerVisibleRow {
+  entry: DirectoryEntry
+  depth: number
+}
+
+/**
+ * Flatten a pane's listing into the rows currently visible.
+ * List and column views: the cwd entries. Tree view: expanded directories
+ * inlined depth-first beneath their parents. In column view these rows are the
+ * middle column only — the parent and preview columns are not cursorable.
+ * Cursor and marks operate on this order.
+ */
+export function getVisibleRows(pane: FilerPaneState): FilerVisibleRow[] {
+  if (pane.viewMode !== 'tree') {
+    return pane.entries.map((entry) => ({ entry, depth: 0 }))
+  }
+
+  const rows: FilerVisibleRow[] = []
+  const walk = (entries: DirectoryEntry[], depth: number): void => {
+    for (const entry of entries) {
+      rows.push({ entry, depth })
+      if (entry.type === 'directory' && pane.expandedDirs.has(entry.path)) {
+        const children = pane.treeContents.get(entry.path)
+        if (children) walk(children, depth + 1)
+      }
+    }
+  }
+  walk(pane.entries, 0)
+  return rows
 }
 
 export interface FilerInstance {
@@ -82,7 +136,15 @@ function createPaneState(cwd: string): FilerPaneState {
     sortKey: 'name',
     sortOrder: 'asc',
     loading: false,
-    error: null
+    error: null,
+    viewMode: 'list',
+    expandedDirs: new Set<string>(),
+    treeContents: new Map<string, DirectoryEntry[]>(),
+    parentPath: null,
+    parentEntries: [],
+    previewPath: null,
+    previewEntries: null,
+    previewLoading: false
   }
 }
 
@@ -103,6 +165,9 @@ export interface FilerState {
   clearMarks: (filerId: string, side: FilerSide) => void
   setSort: (filerId: string, side: FilerSide, key: FilerSortKey) => void
   syncOtherPane: (filerId: string) => Promise<void>
+  toggleViewMode: (filerId: string, side: FilerSide) => void
+  toggleTreeDir: (filerId: string, side: FilerSide, path: string) => Promise<void>
+  syncColumns: (filerId: string, side: FilerSide) => Promise<void>
 }
 
 function updateFiler(
@@ -180,7 +245,10 @@ export const useFilerStore = create<FilerState>((set, get) => {
           cursorIndex: targetIndex >= 0 ? targetIndex : 0,
           markedPaths: new Set<string>(),
           loading: false,
-          error: null
+          error: null,
+          // Navigating to a new directory discards the old tree expansion
+          expandedDirs: new Set<string>(),
+          treeContents: new Map<string, DirectoryEntry[]>()
         }
       })
     }))
@@ -246,15 +314,79 @@ export const useFilerStore = create<FilerState>((set, get) => {
       const filer = get().filers.get(filerId)
       if (!filer) return
       const pane = filer[side]
-      const cursorEntry = pane.entries[pane.cursorIndex]
-      await loadDirectory(filerId, side, pane.cwd, cursorEntry?.path)
+      const cursorPath = getVisibleRows(pane)[pane.cursorIndex]?.entry.path
+      const expandedPaths = Array.from(pane.expandedDirs)
+
+      set((state) => ({
+        filers: updatePane(state.filers, filerId, side, (current) => ({
+          ...current,
+          loading: true,
+          error: null
+        }))
+      }))
+
+      // Re-read the cwd and every expanded directory in parallel; expansions
+      // whose directory can no longer be read are silently dropped.
+      const [rootResult, ...childResults] = await Promise.all([
+        filesystemApi.readDirectory(pane.cwd).catch(() => null),
+        ...expandedPaths.map((dir) => filesystemApi.readDirectory(dir).catch(() => null))
+      ])
+
+      set((state) => ({
+        filers: updatePane(state.filers, filerId, side, (current) => {
+          if (!rootResult?.success) {
+            return {
+              ...current,
+              loading: false,
+              error: rootResult && !rootResult.success ? rootResult.error : 'Failed to read directory'
+            }
+          }
+
+          const newExpanded = new Set<string>()
+          const newContents = new Map<string, DirectoryEntry[]>()
+          expandedPaths.forEach((dir, i) => {
+            const result = childResults[i]
+            if (result?.success) {
+              newExpanded.add(dir)
+              newContents.set(dir, sortFilerEntries(result.data, current.sortKey, current.sortOrder))
+            }
+          })
+
+          const refreshed: FilerPaneState = {
+            ...current,
+            entries: sortFilerEntries(rootResult.data, current.sortKey, current.sortOrder),
+            expandedDirs: newExpanded,
+            treeContents: newContents,
+            loading: false,
+            error: null
+          }
+          const rows = getVisibleRows(refreshed)
+          const targetIndex = cursorPath
+            ? rows.findIndex((row) => row.entry.path === cursorPath)
+            : -1
+          return { ...refreshed, cursorIndex: targetIndex >= 0 ? targetIndex : 0 }
+        })
+      }))
+
+      // Column view caches the parent and preview listings — drop them so the
+      // refresh re-reads those too, not just the cwd.
+      if (get().filers.get(filerId)?.[side].viewMode === 'column') {
+        set((state) => ({
+          filers: updatePane(state.filers, filerId, side, (current) => ({
+            ...current,
+            parentPath: null,
+            previewPath: null
+          }))
+        }))
+        await get().syncColumns(filerId, side)
+      }
     },
 
     setCursor: (filerId: string, side: FilerSide, index: number): void => {
       set((state) => ({
         filers: updatePane(state.filers, filerId, side, (pane) => ({
           ...pane,
-          cursorIndex: clampCursor(index, pane.entries.length)
+          cursorIndex: clampCursor(index, getVisibleRows(pane).length)
         }))
       }))
     },
@@ -263,7 +395,7 @@ export const useFilerStore = create<FilerState>((set, get) => {
       set((state) => ({
         filers: updatePane(state.filers, filerId, side, (pane) => ({
           ...pane,
-          cursorIndex: clampCursor(pane.cursorIndex + delta, pane.entries.length)
+          cursorIndex: clampCursor(pane.cursorIndex + delta, getVisibleRows(pane).length)
         }))
       }))
     },
@@ -271,7 +403,8 @@ export const useFilerStore = create<FilerState>((set, get) => {
     toggleMarkAtCursor: (filerId: string, side: FilerSide): void => {
       set((state) => ({
         filers: updatePane(state.filers, filerId, side, (pane) => {
-          const entry = pane.entries[pane.cursorIndex]
+          const rows = getVisibleRows(pane)
+          const entry = rows[pane.cursorIndex]?.entry
           if (!entry) return pane
           const newMarked = new Set(pane.markedPaths)
           if (newMarked.has(entry.path)) {
@@ -283,7 +416,7 @@ export const useFilerStore = create<FilerState>((set, get) => {
             ...pane,
             markedPaths: newMarked,
             // Advance the cursor after marking (classic filer behavior)
-            cursorIndex: clampCursor(pane.cursorIndex + 1, pane.entries.length)
+            cursorIndex: clampCursor(pane.cursorIndex + 1, rows.length)
           }
         })
       }))
@@ -302,12 +435,28 @@ export const useFilerStore = create<FilerState>((set, get) => {
         filers: updatePane(state.filers, filerId, side, (pane) => {
           const sortOrder: FilerSortOrder =
             pane.sortKey === key && pane.sortOrder === 'asc' ? 'desc' : 'asc'
-          const cursorEntry = pane.entries[pane.cursorIndex]
-          const sorted = sortFilerEntries(pane.entries, key, sortOrder)
-          const cursorIndex = cursorEntry
-            ? Math.max(0, sorted.findIndex((entry) => entry.path === cursorEntry.path))
+          const cursorPath = getVisibleRows(pane)[pane.cursorIndex]?.entry.path
+
+          // Sorting applies at every level of the tree
+          const newContents = new Map<string, DirectoryEntry[]>()
+          pane.treeContents.forEach((children, dir) => {
+            newContents.set(dir, sortFilerEntries(children, key, sortOrder))
+          })
+
+          const sorted: FilerPaneState = {
+            ...pane,
+            sortKey: key,
+            sortOrder,
+            entries: sortFilerEntries(pane.entries, key, sortOrder),
+            treeContents: newContents
+          }
+          const cursorIndex = cursorPath
+            ? Math.max(
+                0,
+                getVisibleRows(sorted).findIndex((row) => row.entry.path === cursorPath)
+              )
             : 0
-          return { ...pane, sortKey: key, sortOrder, entries: sorted, cursorIndex }
+          return { ...sorted, cursorIndex }
         })
       }))
     },
@@ -317,6 +466,153 @@ export const useFilerStore = create<FilerState>((set, get) => {
       if (!filer) return
       const activeCwd = filer[filer.activeSide].cwd
       await loadDirectory(filerId, otherSide(filer.activeSide), activeCwd)
+    },
+
+    toggleViewMode: (filerId: string, side: FilerSide): void => {
+      set((state) => ({
+        filers: updatePane(state.filers, filerId, side, (pane) => {
+          const cursorPath = getVisibleRows(pane)[pane.cursorIndex]?.entry.path
+          const switched: FilerPaneState = {
+            ...pane,
+            viewMode: nextViewMode(pane.viewMode)
+          }
+          // Keep the cursor on the same entry when it remains visible
+          const targetIndex = cursorPath
+            ? getVisibleRows(switched).findIndex((row) => row.entry.path === cursorPath)
+            : -1
+          return { ...switched, cursorIndex: targetIndex >= 0 ? targetIndex : 0 }
+        })
+      }))
+    },
+
+    toggleTreeDir: async (filerId: string, side: FilerSide, path: string): Promise<void> => {
+      const normalized = normalizePath(path)
+      const filer = get().filers.get(filerId)
+      if (!filer) return
+      const pane = filer[side]
+
+      if (pane.expandedDirs.has(normalized)) {
+        // Collapse this directory and any expanded descendants
+        set((state) => ({
+          filers: updatePane(state.filers, filerId, side, (current) => {
+            const cursorPath = getVisibleRows(current)[current.cursorIndex]?.entry.path
+            const newExpanded = new Set<string>()
+            const newContents = new Map(current.treeContents)
+            newContents.delete(normalized)
+            current.expandedDirs.forEach((dir) => {
+              if (dir === normalized || dir.startsWith(`${normalized}/`)) {
+                newContents.delete(dir)
+              } else {
+                newExpanded.add(dir)
+              }
+            })
+            const collapsed: FilerPaneState = {
+              ...current,
+              expandedDirs: newExpanded,
+              treeContents: newContents
+            }
+            const rows = getVisibleRows(collapsed)
+            const targetIndex = cursorPath
+              ? rows.findIndex((row) => row.entry.path === cursorPath)
+              : -1
+            // A cursor inside the collapsed subtree falls back to the directory itself
+            const fallbackIndex = rows.findIndex((row) => row.entry.path === normalized)
+            return {
+              ...collapsed,
+              cursorIndex: targetIndex >= 0 ? targetIndex : Math.max(0, fallbackIndex)
+            }
+          })
+        }))
+        return
+      }
+
+      // Expand: load the directory's children
+      let children: DirectoryEntry[] | null = null
+      try {
+        const result = await filesystemApi.readDirectory(normalized)
+        if (result.success) children = result.data
+      } catch {
+        // Leave the directory collapsed when it cannot be read
+      }
+      if (children === null) return
+      const loadedChildren = children
+
+      set((state) => ({
+        filers: updatePane(state.filers, filerId, side, (current) => {
+          const newExpanded = new Set(current.expandedDirs)
+          newExpanded.add(normalized)
+          const newContents = new Map(current.treeContents)
+          newContents.set(
+            normalized,
+            sortFilerEntries(loadedChildren, current.sortKey, current.sortOrder)
+          )
+          return { ...current, expandedDirs: newExpanded, treeContents: newContents }
+        })
+      }))
+    },
+
+    syncColumns: async (filerId: string, side: FilerSide): Promise<void> => {
+      const filer = get().filers.get(filerId)
+      if (!filer) return
+      const pane = filer[side]
+      if (pane.viewMode !== 'column') return
+
+      const parentPath = getParentPath(pane.cwd)
+      const cursorEntry = getVisibleRows(pane)[pane.cursorIndex]?.entry
+      // Only directories have contents to preview; files show metadata instead
+      const previewPath = cursorEntry?.type === 'directory' ? cursorEntry.path : null
+
+      const needParent = parentPath !== pane.parentPath
+      const needPreview = previewPath !== pane.previewPath
+      if (!needParent && !needPreview) return
+
+      if (needPreview && previewPath) {
+        set((state) => ({
+          filers: updatePane(state.filers, filerId, side, (current) => ({
+            ...current,
+            previewLoading: true
+          }))
+        }))
+      }
+
+      const [parentResult, previewResult] = await Promise.all([
+        needParent && parentPath
+          ? filesystemApi.readDirectory(parentPath).catch(() => null)
+          : null,
+        needPreview && previewPath
+          ? filesystemApi.readDirectory(previewPath).catch(() => null)
+          : null
+      ])
+
+      set((state) => ({
+        filers: updatePane(state.filers, filerId, side, (current) => {
+          // The pane may have navigated away while these reads were in flight
+          if (current.cwd !== pane.cwd) return current
+          const next = { ...current }
+
+          if (needParent) {
+            next.parentPath = parentPath
+            next.parentEntries = parentResult?.success
+              ? sortFilerEntries(parentResult.data, current.sortKey, current.sortOrder)
+              : []
+          }
+
+          // Apply the preview only if the cursor still points at what we loaded,
+          // so out-of-order responses from fast cursor movement cannot win
+          const currentEntry = getVisibleRows(current)[current.cursorIndex]?.entry
+          const currentPreviewTarget =
+            currentEntry?.type === 'directory' ? currentEntry.path : null
+          if (needPreview && currentPreviewTarget === previewPath) {
+            next.previewPath = previewPath
+            next.previewEntries = previewResult?.success
+              ? sortFilerEntries(previewResult.data, current.sortKey, current.sortOrder)
+              : null
+            next.previewLoading = false
+          }
+
+          return next
+        })
+      }))
     }
   }
 })
@@ -344,6 +640,9 @@ export function useFilerActions(): Pick<
   | 'clearMarks'
   | 'setSort'
   | 'syncOtherPane'
+  | 'toggleViewMode'
+  | 'toggleTreeDir'
+  | 'syncColumns'
 > {
   return useFilerStore(
     useShallow((state) => ({
@@ -358,7 +657,10 @@ export function useFilerActions(): Pick<
       toggleMarkAtCursor: state.toggleMarkAtCursor,
       clearMarks: state.clearMarks,
       setSort: state.setSort,
-      syncOtherPane: state.syncOtherPane
+      syncOtherPane: state.syncOtherPane,
+      toggleViewMode: state.toggleViewMode,
+      toggleTreeDir: state.toggleTreeDir,
+      syncColumns: state.syncColumns
     }))
   )
 }
