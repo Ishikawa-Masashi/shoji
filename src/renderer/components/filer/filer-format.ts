@@ -2,6 +2,27 @@
  * Formatting helpers for the dual-pane filer.
  */
 
+import { cn } from '@/lib/utils'
+
+/**
+ * Selection/mark styling shared by every filer row, in both the list/tree rows
+ * and the narrower column-view rows. Kept in one place so the two never drift
+ * apart visually — a mismatch here is invisible to tests.
+ */
+export function filerRowStateClasses(state: {
+  isSelected: boolean
+  /** Selection in the focused pane is highlighted more strongly */
+  isStrongSelection: boolean
+  isMarked: boolean
+}): string {
+  return cn(
+    state.isSelected && state.isStrongSelection && 'bg-accent text-accent-foreground',
+    state.isSelected && !state.isStrongSelection && 'bg-secondary/70',
+    !state.isSelected && 'hover:bg-secondary/40',
+    state.isMarked && 'text-amber-500'
+  )
+}
+
 export function formatFileSize(size: number): string {
   if (size < 1024) return `${size} B`
   const units = ['KB', 'MB', 'GB', 'TB']

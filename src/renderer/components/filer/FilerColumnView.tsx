@@ -3,7 +3,8 @@ import { Virtuoso, VirtuosoHandle } from 'react-virtuoso'
 import { ChevronRight, Loader2 } from 'lucide-react'
 import { cn } from '@/lib/utils'
 import { getFileIcon } from '@/components/file-explorer/file-icon-map'
-import { formatFileSize, formatModifiedAt } from './filer-format'
+import { basename } from '@/stores/filer-store'
+import { filerRowStateClasses, formatFileSize, formatModifiedAt } from './filer-format'
 import type { FilerPaneState } from '@/stores/filer-store'
 import type { DirectoryEntry } from '@shared/types/filesystem.types'
 
@@ -45,10 +46,7 @@ function ColumnEntryRow({
     <div
       className={cn(
         'flex items-center h-6 pl-1 pr-0.5 cursor-pointer text-xs select-none transition-colors',
-        isSelected && isStrongSelection && 'bg-accent text-accent-foreground',
-        isSelected && !isStrongSelection && 'bg-secondary/70',
-        !isSelected && 'hover:bg-secondary/40',
-        isMarked && 'text-amber-500'
+        filerRowStateClasses({ isSelected, isStrongSelection, isMarked })
       )}
       onClick={onClick}
       onDoubleClick={onDoubleClick}
@@ -83,6 +81,86 @@ function Column({ label, children }: ColumnProps): React.JSX.Element {
 
 function EmptyColumn({ message }: { message: string }): React.JSX.Element {
   return <div className="p-2 text-[10px] text-muted-foreground">{message}</div>
+}
+
+interface NavColumnListProps {
+  entries: DirectoryEntry[]
+  /** Row to highlight, or -1 for none */
+  selectedIndex?: number
+  onNavigate: (path: string) => void
+  onOpenEntry: (entry: DirectoryEntry) => void
+}
+
+/**
+ * The parent and preview columns: a plain listing that navigates on click.
+ * Neither carries the cursor or marks — those belong to the middle column.
+ */
+function NavColumnList({
+  entries,
+  selectedIndex = -1,
+  onNavigate,
+  onOpenEntry
+}: NavColumnListProps): React.JSX.Element {
+  return (
+    <Virtuoso
+      data={entries}
+      initialTopMostItemIndex={Math.max(0, selectedIndex)}
+      itemContent={(index, entry) => (
+        <ColumnEntryRow
+          entry={entry}
+          isSelected={index === selectedIndex}
+          isStrongSelection={false}
+          isMarked={false}
+          // A single click is enough to walk into a directory; files need the
+          // double click so a click-through cannot open an editor tab by accident
+          onClick={() => {
+            if (entry.type === 'directory') onNavigate(entry.path)
+          }}
+          onDoubleClick={() => {
+            if (entry.type !== 'directory') onOpenEntry(entry)
+          }}
+        />
+      )}
+    />
+  )
+}
+
+/** Contents of the rightmost column, which tracks whatever the cursor is on */
+function PreviewColumnBody({
+  pane,
+  cursorEntry,
+  onNavigate,
+  onOpenEntry
+}: {
+  pane: FilerPaneState
+  cursorEntry: DirectoryEntry | undefined
+  onNavigate: (path: string) => void
+  onOpenEntry: (entry: DirectoryEntry) => void
+}): React.JSX.Element {
+  if (!cursorEntry) return <EmptyColumn message="Nothing selected" />
+  if (cursorEntry.type === 'file') return <FilePreview entry={cursorEntry} />
+
+  // Covers both the in-flight read and the debounce window before it starts,
+  // so a stale listing is never shown under a new heading
+  if (pane.previewPath !== cursorEntry.path) {
+    return (
+      <div className="p-2 flex items-center gap-1.5 text-[10px] text-muted-foreground">
+        <Loader2 size={11} className="animate-spin" />
+        Loading...
+      </div>
+    )
+  }
+
+  if (pane.previewEntries === null) return <EmptyColumn message="Cannot read directory" />
+  if (pane.previewEntries.length === 0) return <EmptyColumn message="Empty" />
+
+  return (
+    <NavColumnList
+      entries={pane.previewEntries}
+      onNavigate={onNavigate}
+      onOpenEntry={onOpenEntry}
+    />
+  )
 }
 
 /** Metadata card shown in the preview column when the cursor sits on a file */
@@ -128,39 +206,24 @@ export function FilerColumnView({
     currentRef.current?.scrollIntoView({ index: pane.cursorIndex })
   }, [pane.cursorIndex, pane.entries.length])
 
-  const parentLabel = pane.parentPath?.split('/').filter(Boolean).pop() ?? '/'
-  const currentLabel = pane.cwd.split('/').filter(Boolean).pop() ?? '/'
-
   return (
     <div className="h-full flex">
-      <Column label={parentLabel}>
+      <Column label={pane.parentPath === null ? '/' : basename(pane.parentPath)}>
         {pane.parentPath === null ? (
           <EmptyColumn message="At root" />
         ) : pane.parentEntries.length === 0 ? (
           <EmptyColumn message="Empty" />
         ) : (
-          <Virtuoso
-            data={pane.parentEntries}
-            initialTopMostItemIndex={Math.max(0, parentSelectedIndex)}
-            itemContent={(index, entry) => (
-              <ColumnEntryRow
-                entry={entry}
-                isSelected={index === parentSelectedIndex}
-                isStrongSelection={false}
-                isMarked={false}
-                onClick={() => {
-                  if (entry.type === 'directory') onNavigate(entry.path)
-                }}
-                onDoubleClick={() => {
-                  if (entry.type !== 'directory') onOpenEntry(entry)
-                }}
-              />
-            )}
+          <NavColumnList
+            entries={pane.parentEntries}
+            selectedIndex={parentSelectedIndex}
+            onNavigate={onNavigate}
+            onOpenEntry={onOpenEntry}
           />
         )}
       </Column>
 
-      <Column label={currentLabel}>
+      <Column label={basename(pane.cwd)}>
         {pane.error ? (
           <div className="p-2 text-[10px] text-destructive">{pane.error}</div>
         ) : pane.entries.length === 0 && !pane.loading ? (
@@ -184,38 +247,12 @@ export function FilerColumnView({
       </Column>
 
       <Column label={cursorEntry ? cursorEntry.name : 'Preview'}>
-        {!cursorEntry ? (
-          <EmptyColumn message="Nothing selected" />
-        ) : cursorEntry.type === 'file' ? (
-          <FilePreview entry={cursorEntry} />
-        ) : pane.previewPath !== cursorEntry.path ? (
-          // Covers both the in-flight read and the debounce window before it
-          // starts, so a stale listing is never shown under a new heading
-          <div className="p-2 flex items-center gap-1.5 text-[10px] text-muted-foreground">
-            <Loader2 size={11} className="animate-spin" />
-            Loading...
-          </div>
-        ) : pane.previewEntries === null ? (
-          <EmptyColumn message="Cannot read directory" />
-        ) : pane.previewEntries.length === 0 ? (
-          <EmptyColumn message="Empty" />
-        ) : (
-          <Virtuoso
-            data={pane.previewEntries}
-            itemContent={(_index, entry) => (
-              <ColumnEntryRow
-                entry={entry}
-                isSelected={false}
-                isStrongSelection={false}
-                isMarked={false}
-                onClick={() => {
-                  if (entry.type === 'directory') onNavigate(entry.path)
-                }}
-                onDoubleClick={() => onOpenEntry(entry)}
-              />
-            )}
-          />
-        )}
+        <PreviewColumnBody
+          pane={pane}
+          cursorEntry={cursorEntry}
+          onNavigate={onNavigate}
+          onOpenEntry={onOpenEntry}
+        />
       </Column>
     </div>
   )

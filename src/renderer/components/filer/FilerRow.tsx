@@ -1,7 +1,7 @@
 import { ChevronRight } from 'lucide-react'
 import { cn } from '@/lib/utils'
 import { getFileIcon } from '@/components/file-explorer/file-icon-map'
-import { formatFileSize, formatModifiedAt } from './filer-format'
+import { filerRowStateClasses, formatFileSize, formatModifiedAt } from './filer-format'
 import type { DirectoryEntry } from '@shared/types/filesystem.types'
 
 interface FilerRowProps {
@@ -38,10 +38,11 @@ export function FilerRow({
     <div
       className={cn(
         'flex items-center h-6 px-2 cursor-pointer text-xs select-none transition-colors',
-        isCursor && isActivePane && 'bg-accent text-accent-foreground',
-        isCursor && !isActivePane && 'bg-secondary/70',
-        !isCursor && 'hover:bg-secondary/40',
-        isMarked && 'text-amber-500'
+        filerRowStateClasses({
+          isSelected: isCursor,
+          isStrongSelection: isActivePane,
+          isMarked
+        })
       )}
       onClick={onClick}
       onDoubleClick={onDoubleClick}

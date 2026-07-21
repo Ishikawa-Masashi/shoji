@@ -21,7 +21,10 @@ vi.mock('@/lib/api', () => ({
 
 import {
   useFilerStore,
+  basename,
+  findParentRowIndex,
   getParentPath,
+  getVisibleRowCount,
   getVisibleRows,
   sortFilerEntries,
   otherSide
@@ -57,6 +60,36 @@ describe('getParentPath', () => {
     expect(getParentPath('C:/Users')).toBe('C:/')
     expect(getParentPath('C:/')).toBeNull()
     expect(getParentPath('C:\\Users\\test')).toBe('C:/Users')
+  })
+})
+
+describe('basename', () => {
+  it('returns the trailing segment', () => {
+    expect(basename('/project/src')).toBe('src')
+    expect(basename('C:\\Users\\test')).toBe('test')
+  })
+
+  it('returns / for root paths', () => {
+    expect(basename('/')).toBe('/')
+  })
+})
+
+describe('findParentRowIndex', () => {
+  const rows = [
+    { entry: mockEntries[0], depth: 0 }, // src
+    { entry: srcChildren[0], depth: 1 }, // src/lib
+    { entry: srcChildren[1], depth: 2 }, // nested under lib
+    { entry: mockEntries[1], depth: 0 }
+  ]
+
+  it('finds the nearest shallower row', () => {
+    expect(findParentRowIndex(rows, 2)).toBe(1)
+    expect(findParentRowIndex(rows, 1)).toBe(0)
+  })
+
+  it('returns -1 at the top level or out of range', () => {
+    expect(findParentRowIndex(rows, 0)).toBe(-1)
+    expect(findParentRowIndex(rows, 99)).toBe(-1)
   })
 })
 
@@ -527,6 +560,24 @@ describe('filer-store', () => {
       await useFilerStore.getState().syncColumns('f1', 'left')
 
       expect(mockApi.filesystem.readDirectory.mock.calls.length).toBe(callsAfterFirstSync)
+    })
+
+    it('force re-reads both listings even though the paths are unchanged', async () => {
+      await setupColumnPane()
+      await useFilerStore.getState().syncColumns('f1', 'left')
+      const callsAfterFirstSync = mockApi.filesystem.readDirectory.mock.calls.length
+
+      await useFilerStore.getState().syncColumns('f1', 'left', { force: true })
+
+      // One read for the parent, one for the preview
+      expect(mockApi.filesystem.readDirectory.mock.calls.length).toBe(callsAfterFirstSync + 2)
+    })
+
+    it('getVisibleRowCount matches the row count without building them', async () => {
+      await setupColumnPane()
+
+      const pane = useFilerStore.getState().filers.get('f1')!.left
+      expect(getVisibleRowCount(pane)).toBe(getVisibleRows(pane).length)
     })
 
     it('keeps the cursor entries cursorable in column view', async () => {

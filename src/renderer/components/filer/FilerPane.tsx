@@ -27,12 +27,6 @@ const SORT_COLUMNS: { key: FilerSortKey; label: string; className: string }[] = 
   { key: 'modifiedAt', label: 'Modified', className: 'w-32 text-right' }
 ]
 
-const VIEW_MODE_LABELS: Record<FilerViewMode, string> = {
-  list: 'list',
-  tree: 'tree',
-  column: 'column'
-}
-
 const VIEW_MODE_ICONS: Record<FilerViewMode, typeof List> = {
   list: List,
   tree: ListTree,
@@ -66,7 +60,13 @@ export const FilerPane = memo(function FilerPane({
 
   const isTreeView = pane.viewMode === 'tree'
   const isColumnView = pane.viewMode === 'column'
-  const visibleRows = useMemo(() => getVisibleRows(pane), [pane])
+  // Keyed on what actually shapes the rows — the pane object itself gets a new
+  // identity on every cursor move, which would defeat the memo entirely
+  const visibleRows = useMemo(
+    () => getVisibleRows(pane),
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+    [pane.viewMode, pane.entries, pane.expandedDirs, pane.treeContents]
+  )
 
   // Keep the cursor row visible while navigating with the keyboard.
   // Column view scrolls its own middle column instead.
@@ -127,8 +127,8 @@ export const FilerPane = memo(function FilerPane({
         <button
           onClick={() => toggleViewMode(filerId, side)}
           className="h-5 w-5 flex items-center justify-center rounded hover:bg-secondary text-muted-foreground hover:text-foreground transition-colors shrink-0"
-          title={`Switch to ${VIEW_MODE_LABELS[nextMode]} view (T)`}
-          aria-label={`Switch to ${VIEW_MODE_LABELS[nextMode]} view`}
+          title={`Switch to ${nextMode} view (T)`}
+          aria-label={`Switch to ${nextMode} view`}
         >
           <NextModeIcon size={12} />
         </button>

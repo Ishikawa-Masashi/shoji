@@ -24,6 +24,11 @@ export function getParentPath(path: string): string | null {
   return parent
 }
 
+/** Trailing path segment, e.g. '/a/b' -> 'b'. Returns '/' for a root path. */
+export function basename(path: string): string {
+  return normalizePath(path).split('/').filter(Boolean).pop() ?? '/'
+}
+
 export type FilerSide = 'left' | 'right'
 export type FilerSortKey = 'name' | 'size' | 'modifiedAt'
 export type FilerSortOrder = 'asc' | 'desc'
@@ -58,7 +63,6 @@ export interface FilerPaneState {
   previewPath: string | null
   /** Column view: listing of previewPath, null when the cursor is not on a directory */
   previewEntries: DirectoryEntry[] | null
-  previewLoading: boolean
 }
 
 /** One visible row in a pane — depth > 0 only occurs in tree view */
@@ -91,6 +95,47 @@ export function getVisibleRows(pane: FilerPaneState): FilerVisibleRow[] {
   }
   walk(pane.entries, 0)
   return rows
+}
+
+/**
+ * Number of visible rows, without materializing them. Cursor movement runs on
+ * every keypress and only needs the count.
+ */
+export function getVisibleRowCount(pane: FilerPaneState): number {
+  return pane.viewMode === 'tree' ? getVisibleRows(pane).length : pane.entries.length
+}
+
+/**
+ * Index of the row that encloses the one at `index` — the nearest preceding row
+ * at a shallower depth. Returns -1 at the top level or when out of range.
+ */
+export function findParentRowIndex(rows: FilerVisibleRow[], index: number): number {
+  const depth = rows[index]?.depth
+  if (depth === undefined || depth === 0) return -1
+  for (let i = index - 1; i >= 0; i--) {
+    if (rows[i].depth < depth) return i
+  }
+  return -1
+}
+
+/**
+ * Keep the cursor on the entry it was on before a pane was rebuilt, falling back
+ * to `fallbackPath` (then to the top) when that entry is no longer visible.
+ */
+function restoreCursor(
+  previous: FilerPaneState,
+  next: FilerPaneState,
+  fallbackPath?: string
+): FilerPaneState {
+  const cursorPath = getVisibleRows(previous)[previous.cursorIndex]?.entry.path
+  const rows = getVisibleRows(next)
+  const targetIndex = cursorPath ? rows.findIndex((row) => row.entry.path === cursorPath) : -1
+  if (targetIndex >= 0) return { ...next, cursorIndex: targetIndex }
+
+  const fallbackIndex = fallbackPath
+    ? rows.findIndex((row) => row.entry.path === fallbackPath)
+    : -1
+  return { ...next, cursorIndex: Math.max(0, fallbackIndex) }
 }
 
 export interface FilerInstance {
@@ -143,8 +188,7 @@ function createPaneState(cwd: string): FilerPaneState {
     parentPath: null,
     parentEntries: [],
     previewPath: null,
-    previewEntries: null,
-    previewLoading: false
+    previewEntries: null
   }
 }
 
@@ -167,7 +211,11 @@ export interface FilerState {
   syncOtherPane: (filerId: string) => Promise<void>
   toggleViewMode: (filerId: string, side: FilerSide) => void
   toggleTreeDir: (filerId: string, side: FilerSide, path: string) => Promise<void>
-  syncColumns: (filerId: string, side: FilerSide) => Promise<void>
+  syncColumns: (
+    filerId: string,
+    side: FilerSide,
+    options?: { force?: boolean }
+  ) => Promise<void>
 }
 
 function updateFiler(
@@ -314,7 +362,6 @@ export const useFilerStore = create<FilerState>((set, get) => {
       const filer = get().filers.get(filerId)
       if (!filer) return
       const pane = filer[side]
-      const cursorPath = getVisibleRows(pane)[pane.cursorIndex]?.entry.path
       const expandedPaths = Array.from(pane.expandedDirs)
 
       set((state) => ({
@@ -360,25 +407,14 @@ export const useFilerStore = create<FilerState>((set, get) => {
             loading: false,
             error: null
           }
-          const rows = getVisibleRows(refreshed)
-          const targetIndex = cursorPath
-            ? rows.findIndex((row) => row.entry.path === cursorPath)
-            : -1
-          return { ...refreshed, cursorIndex: targetIndex >= 0 ? targetIndex : 0 }
+          return restoreCursor(pane, refreshed)
         })
       }))
 
-      // Column view caches the parent and preview listings — drop them so the
-      // refresh re-reads those too, not just the cwd.
+      // The parent and preview listings are cached by path, so a refresh has to
+      // force them — the paths themselves have not changed.
       if (get().filers.get(filerId)?.[side].viewMode === 'column') {
-        set((state) => ({
-          filers: updatePane(state.filers, filerId, side, (current) => ({
-            ...current,
-            parentPath: null,
-            previewPath: null
-          }))
-        }))
-        await get().syncColumns(filerId, side)
+        await get().syncColumns(filerId, side, { force: true })
       }
     },
 
@@ -386,7 +422,7 @@ export const useFilerStore = create<FilerState>((set, get) => {
       set((state) => ({
         filers: updatePane(state.filers, filerId, side, (pane) => ({
           ...pane,
-          cursorIndex: clampCursor(index, getVisibleRows(pane).length)
+          cursorIndex: clampCursor(index, getVisibleRowCount(pane))
         }))
       }))
     },
@@ -395,7 +431,7 @@ export const useFilerStore = create<FilerState>((set, get) => {
       set((state) => ({
         filers: updatePane(state.filers, filerId, side, (pane) => ({
           ...pane,
-          cursorIndex: clampCursor(pane.cursorIndex + delta, getVisibleRows(pane).length)
+          cursorIndex: clampCursor(pane.cursorIndex + delta, getVisibleRowCount(pane))
         }))
       }))
     },
@@ -435,7 +471,6 @@ export const useFilerStore = create<FilerState>((set, get) => {
         filers: updatePane(state.filers, filerId, side, (pane) => {
           const sortOrder: FilerSortOrder =
             pane.sortKey === key && pane.sortOrder === 'asc' ? 'desc' : 'asc'
-          const cursorPath = getVisibleRows(pane)[pane.cursorIndex]?.entry.path
 
           // Sorting applies at every level of the tree
           const newContents = new Map<string, DirectoryEntry[]>()
@@ -450,13 +485,7 @@ export const useFilerStore = create<FilerState>((set, get) => {
             entries: sortFilerEntries(pane.entries, key, sortOrder),
             treeContents: newContents
           }
-          const cursorIndex = cursorPath
-            ? Math.max(
-                0,
-                getVisibleRows(sorted).findIndex((row) => row.entry.path === cursorPath)
-              )
-            : 0
-          return { ...sorted, cursorIndex }
+          return restoreCursor(pane, sorted)
         })
       }))
     },
@@ -470,18 +499,10 @@ export const useFilerStore = create<FilerState>((set, get) => {
 
     toggleViewMode: (filerId: string, side: FilerSide): void => {
       set((state) => ({
-        filers: updatePane(state.filers, filerId, side, (pane) => {
-          const cursorPath = getVisibleRows(pane)[pane.cursorIndex]?.entry.path
-          const switched: FilerPaneState = {
-            ...pane,
-            viewMode: nextViewMode(pane.viewMode)
-          }
+        filers: updatePane(state.filers, filerId, side, (pane) =>
           // Keep the cursor on the same entry when it remains visible
-          const targetIndex = cursorPath
-            ? getVisibleRows(switched).findIndex((row) => row.entry.path === cursorPath)
-            : -1
-          return { ...switched, cursorIndex: targetIndex >= 0 ? targetIndex : 0 }
-        })
+          restoreCursor(pane, { ...pane, viewMode: nextViewMode(pane.viewMode) })
+        )
       }))
     },
 
@@ -495,7 +516,6 @@ export const useFilerStore = create<FilerState>((set, get) => {
         // Collapse this directory and any expanded descendants
         set((state) => ({
           filers: updatePane(state.filers, filerId, side, (current) => {
-            const cursorPath = getVisibleRows(current)[current.cursorIndex]?.entry.path
             const newExpanded = new Set<string>()
             const newContents = new Map(current.treeContents)
             newContents.delete(normalized)
@@ -511,16 +531,8 @@ export const useFilerStore = create<FilerState>((set, get) => {
               expandedDirs: newExpanded,
               treeContents: newContents
             }
-            const rows = getVisibleRows(collapsed)
-            const targetIndex = cursorPath
-              ? rows.findIndex((row) => row.entry.path === cursorPath)
-              : -1
             // A cursor inside the collapsed subtree falls back to the directory itself
-            const fallbackIndex = rows.findIndex((row) => row.entry.path === normalized)
-            return {
-              ...collapsed,
-              cursorIndex: targetIndex >= 0 ? targetIndex : Math.max(0, fallbackIndex)
-            }
+            return restoreCursor(current, collapsed, normalized)
           })
         }))
         return
@@ -551,7 +563,11 @@ export const useFilerStore = create<FilerState>((set, get) => {
       }))
     },
 
-    syncColumns: async (filerId: string, side: FilerSide): Promise<void> => {
+    syncColumns: async (
+      filerId: string,
+      side: FilerSide,
+      options?: { force?: boolean }
+    ): Promise<void> => {
       const filer = get().filers.get(filerId)
       if (!filer) return
       const pane = filer[side]
@@ -562,18 +578,11 @@ export const useFilerStore = create<FilerState>((set, get) => {
       // Only directories have contents to preview; files show metadata instead
       const previewPath = cursorEntry?.type === 'directory' ? cursorEntry.path : null
 
-      const needParent = parentPath !== pane.parentPath
-      const needPreview = previewPath !== pane.previewPath
+      // Both listings are cached by path; `force` re-reads them even when the
+      // paths are unchanged, which is what a refresh needs.
+      const needParent = options?.force || parentPath !== pane.parentPath
+      const needPreview = options?.force || previewPath !== pane.previewPath
       if (!needParent && !needPreview) return
-
-      if (needPreview && previewPath) {
-        set((state) => ({
-          filers: updatePane(state.filers, filerId, side, (current) => ({
-            ...current,
-            previewLoading: true
-          }))
-        }))
-      }
 
       const [parentResult, previewResult] = await Promise.all([
         needParent && parentPath
@@ -607,7 +616,6 @@ export const useFilerStore = create<FilerState>((set, get) => {
             next.previewEntries = previewResult?.success
               ? sortFilerEntries(previewResult.data, current.sortKey, current.sortOrder)
               : null
-            next.previewLoading = false
           }
 
           return next

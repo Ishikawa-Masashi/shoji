@@ -4,13 +4,15 @@ import { cn } from '@/lib/utils'
 import { useEditorStore } from '@/stores/editor-store'
 import { useWorkspaceStore } from '@/stores/workspace-store'
 import {
+  findParentRowIndex,
+  getVisibleRowCount,
   getVisibleRows,
   useFilerActions,
   useFilerInstance,
   useFilerStore
 } from '@/stores/filer-store'
 import { FilerPane } from './FilerPane'
-import type { FilerSortKey } from '@/stores/filer-store'
+import type { FilerSortKey, FilerVisibleRow } from '@/stores/filer-store'
 import type { DirectoryEntry } from '@shared/types/filesystem.types'
 
 interface FilerPanelProps {
@@ -81,8 +83,14 @@ export function FilerPanel({
 
       const side = filer.activeSide
       const pane = filer[side]
-      const visibleRows = getVisibleRows(pane)
-      const cursorRow = visibleRows[pane.cursorIndex]
+      // Built on demand and reused — most keys (plain cursor movement above
+      // all) never need the flattened rows, and this runs on every keystroke
+      let cachedRows: FilerVisibleRow[] | null = null
+      const rows = (): FilerVisibleRow[] => {
+        if (cachedRows === null) cachedRows = getVisibleRows(pane)
+        return cachedRows
+      }
+      const cursorRow = (): FilerVisibleRow | undefined => rows()[pane.cursorIndex]
       let handled = true
 
       switch (e.key) {
@@ -95,22 +103,26 @@ export function FilerPanel({
         case 'ArrowRight':
           // Column view: descend into the previewed directory
           if (pane.viewMode === 'column') {
-            if (cursorRow?.entry.type === 'directory') {
-              void navigateTo(filerId, side, cursorRow.entry.path)
+            const row = cursorRow()
+            if (row?.entry.type === 'directory') {
+              void navigateTo(filerId, side, row.entry.path)
             } else {
               handled = false
             }
             break
           }
           // Tree view: expand the directory under the cursor
-          if (
-            pane.viewMode === 'tree' &&
-            cursorRow?.entry.type === 'directory' &&
-            !pane.expandedDirs.has(cursorRow.entry.path)
-          ) {
-            void toggleTreeDir(filerId, side, cursorRow.entry.path)
-          } else {
-            handled = false
+          {
+            const row = cursorRow()
+            if (
+              pane.viewMode === 'tree' &&
+              row?.entry.type === 'directory' &&
+              !pane.expandedDirs.has(row.entry.path)
+            ) {
+              void toggleTreeDir(filerId, side, row.entry.path)
+            } else {
+              handled = false
+            }
           }
           break
         case 'ArrowLeft':
@@ -120,24 +132,22 @@ export function FilerPanel({
             break
           }
           // Tree view: collapse the expanded directory, or jump to the parent row
-          if (pane.viewMode !== 'tree' || !cursorRow) {
-            handled = false
-            break
-          }
-          if (
-            cursorRow.entry.type === 'directory' &&
-            pane.expandedDirs.has(cursorRow.entry.path)
-          ) {
-            void toggleTreeDir(filerId, side, cursorRow.entry.path)
-          } else if (cursorRow.depth > 0) {
-            for (let i = pane.cursorIndex - 1; i >= 0; i--) {
-              if (visibleRows[i].depth < cursorRow.depth) {
-                setCursor(filerId, side, i)
-                break
-              }
+          {
+            const row = cursorRow()
+            if (pane.viewMode !== 'tree' || !row) {
+              handled = false
+              break
             }
-          } else {
-            handled = false
+            if (row.entry.type === 'directory' && pane.expandedDirs.has(row.entry.path)) {
+              void toggleTreeDir(filerId, side, row.entry.path)
+              break
+            }
+            const parentIndex = findParentRowIndex(rows(), pane.cursorIndex)
+            if (parentIndex >= 0) {
+              setCursor(filerId, side, parentIndex)
+            } else {
+              handled = false
+            }
           }
           break
         case 'PageUp':
@@ -150,18 +160,19 @@ export function FilerPanel({
           setCursor(filerId, side, 0)
           break
         case 'End':
-          setCursor(filerId, side, visibleRows.length - 1)
+          setCursor(filerId, side, getVisibleRowCount(pane) - 1)
           break
         case 'Tab':
           toggleActiveSide(filerId)
           break
         case 'Enter': {
-          if (!cursorRow) break
+          const row = cursorRow()
+          if (!row) break
           // Tree view expands directories in place instead of navigating
-          if (pane.viewMode === 'tree' && cursorRow.entry.type === 'directory') {
-            void toggleTreeDir(filerId, side, cursorRow.entry.path)
+          if (pane.viewMode === 'tree' && row.entry.type === 'directory') {
+            void toggleTreeDir(filerId, side, row.entry.path)
           } else {
-            openEntry(cursorRow.entry)
+            openEntry(row.entry)
           }
           break
         }
