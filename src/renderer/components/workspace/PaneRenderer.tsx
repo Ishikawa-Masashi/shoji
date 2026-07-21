@@ -1,4 +1,5 @@
-import { useCallback, useEffect, useRef, memo } from "react";
+import { useCallback, memo } from "react";
+import type { Orientation } from "react-resizable-panels";
 import {
 	ResizablePanelGroup,
 	ResizablePanel,
@@ -121,56 +122,34 @@ const PaneSplitRenderer = memo(
 		defaultShell,
 	}: PaneSplitRendererProps): React.JSX.Element => {
 		const updatePaneSizes = useWorkspaceStore((state) => state.updatePaneSizes);
-		const pendingSizesRef = useRef<number[] | null>(null);
-		const isDraggingRef = useRef(false);
 
-		const handleLayout = useCallback(
-			(sizes: number[]) => {
-				pendingSizesRef.current = sizes;
-				// Only commit to store when not actively dragging to prevent
-				// re-render feedback loop that fights with the drag direction
-				if (!isDraggingRef.current) {
-					updatePaneSizes(node.id, sizes);
-					pendingSizesRef.current = null;
-				}
+		// v4 reports layout as an id→percentage map and only calls
+		// `onLayoutChanged` once a drag settles (the native equivalent of the old
+		// onDragging/pending-sizes dance), so we translate the map back to a
+		// positional size array in the children's order and persist it.
+		const handleLayoutChanged = useCallback(
+			(layout: Record<string, number>) => {
+				const sizes = node.children.map(
+					(child, index) => layout[child.id] ?? node.sizes[index] ?? 50,
+				);
+				updatePaneSizes(node.id, sizes);
 			},
-			[node.id, updatePaneSizes],
+			[node.id, node.children, node.sizes, updatePaneSizes],
 		);
-
-		const handleDragging = useCallback(
-			(dragging: boolean) => {
-				isDraggingRef.current = dragging;
-				if (!dragging && pendingSizesRef.current) {
-					// Drag ended — flush pending sizes to the store
-					updatePaneSizes(node.id, pendingSizesRef.current);
-					pendingSizesRef.current = null;
-				}
-			},
-			[node.id, updatePaneSizes],
-		);
-
-		useEffect(() => {
-			return () => {
-				// If this split unmounts while a drag is active, do not leak drag state
-				isDraggingRef.current = false;
-				pendingSizesRef.current = null;
-			};
-		}, []);
 
 		return (
 			<ResizablePanelGroup
 				id={node.id}
-				direction={node.direction}
-				onLayout={handleLayout}
+				orientation={node.direction}
+				onLayoutChanged={handleLayoutChanged}
 			>
 				{node.children.map((child, index) => (
 					<PaneRendererPanel
 						key={child.id}
 						child={child}
-						panelOrder={index}
 						defaultSize={node.sizes[index] ?? 50}
+						orientation={node.direction}
 						isLast={index === node.children.length - 1}
-						onDragging={handleDragging}
 						onAddTerminal={onAddTerminal}
 						onAddBrowserTab={onAddBrowserTab}
 						onCloseTerminal={onCloseTerminal}
@@ -187,10 +166,9 @@ const PaneSplitRenderer = memo(
 
 interface PaneRendererPanelProps {
 	child: PaneNode;
-	panelOrder: number;
 	defaultSize: number;
+	orientation: Orientation;
 	isLast: boolean;
-	onDragging: (isDragging: boolean) => void;
 	onAddTerminal?: (paneId: string, shell?: ShellInfo) => void;
 	onAddBrowserTab?: (paneId: string) => void;
 	onCloseTerminal?: (id: string, tabId: string) => void;
@@ -203,10 +181,9 @@ interface PaneRendererPanelProps {
 const PaneRendererPanel = memo(
 	({
 		child,
-		panelOrder,
 		defaultSize,
+		orientation,
 		isLast,
-		onDragging,
 		onAddTerminal,
 		onAddBrowserTab,
 		onCloseTerminal,
@@ -217,12 +194,9 @@ const PaneRendererPanel = memo(
 	}: PaneRendererPanelProps): React.JSX.Element => {
 		return (
 			<>
-				<ResizablePanel
-					id={child.id}
-					order={panelOrder}
-					defaultSize={defaultSize}
-					minSize={10}
-				>
+				{/* v4 orders panels by DOM order (the old `order` prop is gone) and
+				    interprets bare numbers as pixels, so sizes are percentage strings. */}
+				<ResizablePanel id={child.id} defaultSize={`${defaultSize}%`} minSize="10%">
 					<PaneRenderer
 						node={child}
 						onAddTerminal={onAddTerminal}
@@ -234,7 +208,7 @@ const PaneRendererPanel = memo(
 						defaultShell={defaultShell}
 					/>
 				</ResizablePanel>
-				{!isLast && <ResizableHandle onDragging={onDragging} />}
+				{!isLast && <ResizableHandle orientation={orientation} />}
 			</>
 		);
 	},

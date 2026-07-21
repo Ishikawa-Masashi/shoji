@@ -1,6 +1,6 @@
 import { useState, useEffect, useRef, useCallback, useMemo } from 'react'
 import { useShallow } from 'zustand/shallow'
-import type { ImperativePanelGroupHandle, PanelOnResize } from 'react-resizable-panels'
+import type { GroupImperativeHandle, OnPanelResize } from 'react-resizable-panels'
 import { useBlockNote } from '@/hooks/use-blocknote'
 import { BlockNoteViewRaw } from '@blocknote/react'
 import { TocPanel } from './TocPanel'
@@ -72,7 +72,7 @@ export function MarkdownEditor({
   const isDark = useIsDark()
   const layoutRef = useRef<HTMLDivElement>(null)
   const blockNoteScrollRootRef = useRef<HTMLDivElement>(null)
-  const panelGroupRef = useRef<ImperativePanelGroupHandle>(null)
+  const panelGroupRef = useRef<GroupImperativeHandle>(null)
   const [blockNoteContainer, setBlockNoteContainer] = useState<HTMLDivElement | null>(null)
   const [layoutWidth, setLayoutWidth] = useState(0)
   const { isTocHydrated, isTocVisible, tocWidth, setTocWidth } = useTocSettingsStore(
@@ -100,8 +100,10 @@ export function MarkdownEditor({
   const tocPanelDefaultSize = useMemo(() => getTocPanelSizePercent(), [getTocPanelSizePercent])
   const canRenderToc = isTocHydrated && isTocVisible
 
-  const handleTocResize = useCallback<PanelOnResize>(
-    (size, prevSize): void => {
+  const handleTocResize = useCallback<NonNullable<OnPanelResize>>(
+    (panelSize, _id, prevPanelSize): void => {
+      const size = panelSize.asPercentage
+      const prevSize = prevPanelSize?.asPercentage
       const panelWidth = getPanelWidth()
       const { minPercent, maxPercent } = getTocPercentBounds(panelWidth)
       const clampedSize = Math.min(maxPercent, Math.max(minPercent, size))
@@ -173,13 +175,13 @@ export function MarkdownEditor({
     }
 
     const tocSize = getTocPanelSizePercent()
-    const currentTocSize = group.getLayout()[1]
+    const currentTocSize = group.getLayout()['toc']
 
     if (currentTocSize !== undefined && Math.abs(currentTocSize - tocSize) < 0.5) {
       return
     }
 
-    group.setLayout([100 - tocSize, tocSize])
+    group.setLayout({ content: 100 - tocSize, toc: tocSize })
   }, [canRenderToc, getTocPanelSizePercent])
 
   return (
@@ -187,8 +189,12 @@ export function MarkdownEditor({
       className={isVisible ? 'w-full h-full' : 'absolute inset-0 invisible pointer-events-none overflow-hidden'}
     >
       <div ref={layoutRef} className="h-full w-full">
-        <ResizablePanelGroup ref={panelGroupRef} direction="horizontal">
-          <ResizablePanel defaultSize={canRenderToc ? 100 - tocPanelDefaultSize : 100} minSize={60}>
+        <ResizablePanelGroup groupRef={panelGroupRef} orientation="horizontal">
+          <ResizablePanel
+            id="content"
+            defaultSize={`${canRenderToc ? 100 - tocPanelDefaultSize : 100}%`}
+            minSize="60%"
+          >
             <div ref={blockNoteScrollRootRef} className="h-full overflow-auto">
               <BlockNoteViewRaw
                 editor={editor}
@@ -208,9 +214,10 @@ export function MarkdownEditor({
             <>
               <ResizableHandle />
               <ResizablePanel
-                defaultSize={tocPanelDefaultSize}
-                minSize={tocPanelBounds.minPercent}
-                maxSize={tocPanelBounds.maxPercent}
+                id="toc"
+                defaultSize={`${tocPanelDefaultSize}%`}
+                minSize={`${tocPanelBounds.minPercent}%`}
+                maxSize={`${tocPanelBounds.maxPercent}%`}
                 onResize={handleTocResize}
               >
                 <div
