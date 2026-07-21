@@ -65,12 +65,7 @@ const router = createHashRouter(
       ]
     },
     { path: '*', element: <NotFound /> }
-  ],
-  {
-    future: {
-      v7_relativeSplatPath: true
-    }
-  }
+  ]
 )
 
 export default function TauriApp(): React.JSX.Element {
@@ -100,7 +95,7 @@ export default function TauriApp(): React.JSX.Element {
           <AppEffects />
           <Toaster />
           <Sonner />
-          <RouterProvider router={router} future={{ v7_startTransition: true }} />
+          <RouterProvider router={router} />
         </ErrorBoundary>
       </TooltipProvider>
     </QueryClientProvider>

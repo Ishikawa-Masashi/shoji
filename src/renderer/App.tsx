@@ -109,12 +109,7 @@ const router = createHashRouter(
       ]
     },
     { path: '*', element: <NotFound /> }
-  ],
-  {
-    future: {
-      v7_relativeSplatPath: true
-    }
-  }
+  ]
 )
 
 const App = () => (
@@ -123,7 +118,7 @@ const App = () => (
       <AppEffects />
       <Toaster />
       <Sonner />
-      <RouterProvider router={router} future={{ v7_startTransition: true }} />
+      <RouterProvider router={router} />
     </TooltipProvider>
   </QueryClientProvider>
 )
