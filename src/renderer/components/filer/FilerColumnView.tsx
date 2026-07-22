@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useRef } from 'react'
+import { useTranslation } from 'react-i18next'
 import { Virtuoso, VirtuosoHandle } from 'react-virtuoso'
 import { ChevronRight, Loader2 } from 'lucide-react'
 import { cn } from '@/lib/utils'
@@ -137,7 +138,8 @@ function PreviewColumnBody({
   onNavigate: (path: string) => void
   onOpenEntry: (entry: DirectoryEntry) => void
 }): React.JSX.Element {
-  if (!cursorEntry) return <EmptyColumn message="Nothing selected" />
+  const { t } = useTranslation('filer')
+  if (!cursorEntry) return <EmptyColumn message={t('nothingSelected')} />
   if (cursorEntry.type === 'file') return <FilePreview entry={cursorEntry} />
 
   // Covers both the in-flight read and the debounce window before it starts,
@@ -146,13 +148,13 @@ function PreviewColumnBody({
     return (
       <div className="p-2 flex items-center gap-1.5 text-[10px] text-muted-foreground">
         <Loader2 size={11} className="animate-spin" />
-        Loading...
+        {t('loading')}
       </div>
     )
   }
 
-  if (pane.previewEntries === null) return <EmptyColumn message="Cannot read directory" />
-  if (pane.previewEntries.length === 0) return <EmptyColumn message="Empty" />
+  if (pane.previewEntries === null) return <EmptyColumn message={t('cannotReadDirectory')} />
+  if (pane.previewEntries.length === 0) return <EmptyColumn message={t('empty')} />
 
   return (
     <NavColumnList
@@ -192,6 +194,7 @@ export function FilerColumnView({
   onNavigate,
   onSetCursor
 }: FilerColumnViewProps): React.JSX.Element {
+  const { t } = useTranslation('filer')
   const currentRef = useRef<VirtuosoHandle>(null)
 
   const cursorEntry = pane.entries[pane.cursorIndex]
@@ -210,9 +213,9 @@ export function FilerColumnView({
     <div className="h-full flex">
       <Column label={pane.parentPath === null ? '/' : basename(pane.parentPath)}>
         {pane.parentPath === null ? (
-          <EmptyColumn message="At root" />
+          <EmptyColumn message={t('atRoot')} />
         ) : pane.parentEntries.length === 0 ? (
-          <EmptyColumn message="Empty" />
+          <EmptyColumn message={t('empty')} />
         ) : (
           <NavColumnList
             entries={pane.parentEntries}
@@ -227,7 +230,7 @@ export function FilerColumnView({
         {pane.error ? (
           <div className="p-2 text-[10px] text-destructive">{pane.error}</div>
         ) : pane.entries.length === 0 && !pane.loading ? (
-          <EmptyColumn message="Empty directory" />
+          <EmptyColumn message={t('emptyDirectory')} />
         ) : (
           <Virtuoso
             ref={currentRef}
@@ -246,7 +249,7 @@ export function FilerColumnView({
         )}
       </Column>
 
-      <Column label={cursorEntry ? cursorEntry.name : 'Preview'}>
+      <Column label={cursorEntry ? cursorEntry.name : t('preview')}>
         <PreviewColumnBody
           pane={pane}
           cursorEntry={cursorEntry}

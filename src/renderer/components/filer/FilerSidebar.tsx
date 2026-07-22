@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useState } from 'react'
+import { useTranslation } from 'react-i18next'
 import { Columns2, Rows2, Square, SquareSplitHorizontal, X } from 'lucide-react'
 import { toast } from 'sonner'
 import { FilerPanel } from './FilerPanel'
@@ -52,6 +53,7 @@ interface FilerSidebarProps {
 }
 
 export function FilerSidebar({ filerId, side = 'right' }: FilerSidebarProps): React.JSX.Element {
+  const { t } = useTranslation('filer')
   const isVisible = useFilerVisible()
   const updatePanelVisibility = useUpdatePanelVisibility()
 
@@ -119,16 +121,16 @@ export function FilerSidebar({ filerId, side = 'right' }: FilerSidebarProps): Re
       {/* Header */}
       <div className="flex items-center justify-between px-3 h-10 border-b border-border flex-shrink-0 rounded-t-xl">
         <span className="text-xs font-semibold text-muted-foreground uppercase tracking-wider">
-          Filer
+          {t('title')}
         </span>
         <div className="flex items-center gap-1">
           <button
             type="button"
             onClick={togglePaneMode}
             className="text-muted-foreground hover:text-foreground transition-colors p-0.5"
-            title={paneMode === 'dual' ? 'Switch to single pane' : 'Switch to dual pane'}
+            title={paneMode === 'dual' ? t('paneMode.toSingle') : t('paneMode.toDual')}
             aria-label={
-              paneMode === 'dual' ? 'Switch to single pane' : 'Switch to dual pane'
+              paneMode === 'dual' ? t('paneMode.toSingle') : t('paneMode.toDual')
             }
           >
             {paneMode === 'dual' ? (
@@ -144,13 +146,13 @@ export function FilerSidebar({ filerId, side = 'right' }: FilerSidebarProps): Re
               className="text-muted-foreground hover:text-foreground transition-colors p-0.5"
               title={
                 orientation === 'vertical'
-                  ? 'Switch to side-by-side panes'
-                  : 'Switch to stacked panes'
+                  ? t('orientation.toSideBySide')
+                  : t('orientation.toStacked')
               }
               aria-label={
                 orientation === 'vertical'
-                  ? 'Switch to side-by-side panes'
-                  : 'Switch to stacked panes'
+                  ? t('orientation.toSideBySide')
+                  : t('orientation.toStacked')
               }
             >
               {orientation === 'vertical' ? <Columns2 size={14} /> : <Rows2 size={14} />}
@@ -160,8 +162,8 @@ export function FilerSidebar({ filerId, side = 'right' }: FilerSidebarProps): Re
             type="button"
             onClick={handleClose}
             className="text-muted-foreground hover:text-foreground transition-colors p-0.5"
-            title="Close Filer"
-            aria-label="Close filer panel"
+            title={t('close')}
+            aria-label={t('close')}
           >
             <X size={14} />
           </button>

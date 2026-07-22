@@ -100,6 +100,7 @@ describe("app-settings-store", () => {
 	describe("setSettings", () => {
 		it("should replace all settings and set isLoaded to true", () => {
 			const newSettings = {
+				language: "system" as const,
 				terminalFontFamily: 'Monaco, Menlo, "Courier New", monospace',
 				terminalFontSize: 16,
 				defaultShell: "bash",
@@ -130,6 +131,7 @@ describe("app-settings-store", () => {
 			// First modify settings
 			useAppSettingsStore.setState({
 				settings: {
+					language: "system",
 					terminalFontFamily: "Fira Code",
 					terminalFontSize: 20,
 					defaultShell: "zsh",

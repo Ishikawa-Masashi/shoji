@@ -21,6 +21,7 @@ import { useGitStatus } from './hooks/use-git-status'
 import { useExitCode } from './hooks/use-exit-code'
 import { useContextBarSettings } from './hooks/use-context-bar-settings'
 import { useAppSettingsLoader } from './hooks/use-app-settings'
+import { useSyncLanguage } from './hooks/use-language'
 import { useKeyboardShortcutsLoader } from './hooks/use-keyboard-shortcuts'
 import { useProjectsLoader, useProjectsAutoSave } from './hooks/use-projects-persistence'
 import { useMenuUpdaterListener } from './hooks/use-menu-updater-listener'
@@ -42,6 +43,7 @@ function AppEffects(): null {
   useExitCode()
   useContextBarSettings()
   useAppSettingsLoader()
+  useSyncLanguage()
   useKeyboardShortcutsLoader()
   useProjectsLoader()
   useProjectsAutoSave()

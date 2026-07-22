@@ -19,6 +19,7 @@ import { useGitStatus } from './hooks/use-git-status'
 import { useExitCode } from './hooks/use-exit-code'
 import { useContextBarSettings } from './hooks/use-context-bar-settings'
 import { useAppSettingsLoader } from './hooks/use-app-settings'
+import { useSyncLanguage } from './hooks/use-language'
 
 // PRODUCTION GUARDRAIL: This branch targets xterm 6.1-beta (the line VS Code
 // ships in production). The 6.1 beta track includes memory leak fixes
@@ -86,6 +87,7 @@ function AppEffects(): null {
   useExitCode()
   useContextBarSettings()
   useAppSettingsLoader()
+  useSyncLanguage()
   useKeyboardShortcutsLoader()
   useProjectsLoader()
   useProjectsAutoSave()

@@ -30,6 +30,8 @@ export const useAppSettingsStore = create<AppSettingsState>((set) => ({
 // Selectors
 export const useAppSettings = () =>
 	useAppSettingsStore((state) => state.settings);
+export const useLanguageSetting = () =>
+	useAppSettingsStore((state) => state.settings.language);
 export const useAppSettingsLoaded = () =>
 	useAppSettingsStore((state) => state.isLoaded);
 export const useTerminalFontFamily = () =>

@@ -1,3 +1,5 @@
+import type { LanguagePreference } from "@/i18n/config";
+
 // Context bar visibility settings
 export interface ContextBarSettings {
 	showGitBranch: boolean;
@@ -39,6 +41,7 @@ export type TerminalUrlOpenMode = "system" | "termul";
 
 // Application-wide settings
 export interface AppSettings {
+	language: LanguagePreference; // UI language; "system" follows the OS locale
 	terminalFontFamily: string;
 	terminalFontSize: number;
 	terminalBufferSize: number; // Scrollback buffer size in lines
@@ -111,6 +114,7 @@ export const TERMINAL_URL_OPEN_MODE_OPTIONS: Array<{
 
 // Default application settings
 export const DEFAULT_APP_SETTINGS: AppSettings = {
+	language: "system",
 	terminalFontFamily: 'Menlo, Monaco, "Courier New", monospace',
 	terminalFontSize: 14,
 	terminalBufferSize: 10000,

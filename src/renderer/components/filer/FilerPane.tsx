@@ -1,4 +1,5 @@
 import { memo, useEffect, useMemo, useRef } from 'react'
+import { useTranslation } from 'react-i18next'
 import { Virtuoso, VirtuosoHandle } from 'react-virtuoso'
 import { ArrowUp, ChevronDown, ChevronUp, Columns3, List, ListTree, Loader2 } from 'lucide-react'
 import { cn } from '@/lib/utils'
@@ -21,16 +22,22 @@ interface FilerPaneProps {
   onOpenEntry: (entry: DirectoryEntry) => void
 }
 
-const SORT_COLUMNS: { key: FilerSortKey; label: string; className: string }[] = [
-  { key: 'name', label: 'Name', className: 'flex-1 text-left pl-7' },
-  { key: 'size', label: 'Size', className: 'w-20 text-right' },
-  { key: 'modifiedAt', label: 'Modified', className: 'w-32 text-right' }
+const SORT_COLUMNS: { key: FilerSortKey; labelKey: string; className: string }[] = [
+  { key: 'name', labelKey: 'columns.name', className: 'flex-1 text-left pl-7' },
+  { key: 'size', labelKey: 'columns.size', className: 'w-20 text-right' },
+  { key: 'modifiedAt', labelKey: 'columns.modified', className: 'w-32 text-right' }
 ]
 
 const VIEW_MODE_ICONS: Record<FilerViewMode, typeof List> = {
   list: List,
   tree: ListTree,
   column: Columns3
+}
+
+const VIEW_MODE_TITLE_KEYS: Record<FilerViewMode, string> = {
+  list: 'viewMode.toList',
+  tree: 'viewMode.toTree',
+  column: 'viewMode.toColumn'
 }
 
 /** Debounce before previewing the cursor's directory, so held arrow keys don't
@@ -46,6 +53,7 @@ export const FilerPane = memo(function FilerPane({
   isActiveSide,
   onOpenEntry
 }: FilerPaneProps): React.JSX.Element {
+  const { t } = useTranslation('filer')
   const {
     setActiveSide,
     setCursor,
@@ -119,16 +127,16 @@ export const FilerPane = memo(function FilerPane({
         <button
           onClick={() => void navigateUp(filerId, side)}
           className="h-5 w-5 flex items-center justify-center rounded hover:bg-secondary text-muted-foreground hover:text-foreground transition-colors shrink-0"
-          title="Go to parent directory (Backspace)"
-          aria-label="Go to parent directory"
+          title={t('parentDirectory')}
+          aria-label={t('parentDirectoryAria')}
         >
           <ArrowUp size={12} />
         </button>
         <button
           onClick={() => toggleViewMode(filerId, side)}
           className="h-5 w-5 flex items-center justify-center rounded hover:bg-secondary text-muted-foreground hover:text-foreground transition-colors shrink-0"
-          title={`Switch to ${nextMode} view (T)`}
-          aria-label={`Switch to ${nextMode} view`}
+          title={t(VIEW_MODE_TITLE_KEYS[nextMode])}
+          aria-label={t(VIEW_MODE_TITLE_KEYS[nextMode])}
         >
           <NextModeIcon size={12} />
         </button>
@@ -158,7 +166,7 @@ export const FilerPane = memo(function FilerPane({
               column.key !== 'name' && 'justify-end'
             )}
           >
-            <span>{column.label}</span>
+            <span>{t(column.labelKey)}</span>
             {pane.sortKey === column.key &&
               (pane.sortOrder === 'asc' ? <ChevronUp size={10} /> : <ChevronDown size={10} />)}
           </button>
@@ -181,7 +189,7 @@ export const FilerPane = memo(function FilerPane({
         ) : pane.error ? (
           <div className="p-3 text-xs text-destructive">{pane.error}</div>
         ) : visibleRows.length === 0 && !pane.loading ? (
-          <div className="p-3 text-xs text-muted-foreground">Empty directory</div>
+          <div className="p-3 text-xs text-muted-foreground">{t('emptyDirectory')}</div>
         ) : (
           <Virtuoso
             ref={virtuosoRef}
@@ -206,9 +214,11 @@ export const FilerPane = memo(function FilerPane({
 
       {/* Status bar */}
       <div className="flex items-center h-5 px-2 border-t border-border bg-card/50 text-[10px] text-muted-foreground shrink-0">
-        <span>{visibleRows.length} items</span>
+        <span>{t('itemCount', { count: visibleRows.length })}</span>
         {pane.markedPaths.size > 0 && (
-          <span className="ml-auto text-amber-500">{pane.markedPaths.size} marked</span>
+          <span className="ml-auto text-amber-500">
+            {t('markedCount', { count: pane.markedPaths.size })}
+          </span>
         )}
       </div>
     </div>

@@ -11,8 +11,15 @@ import {
   useConfirmTerminalClose,
   useOrphanDetectionEnabled,
   useOrphanDetectionTimeout,
-  useTerminalUrlOpenMode
+  useTerminalUrlOpenMode,
+  useLanguageSetting
 } from '@/stores/app-settings-store'
+import { useTranslation } from 'react-i18next'
+import {
+  SUPPORTED_LANGUAGES,
+  LANGUAGE_LABELS,
+  type LanguagePreference
+} from '@/i18n/config'
 import { useUpdateAppSetting, useResetAppSettings } from '@/hooks/use-app-settings'
 import {
   FONT_FAMILY_OPTIONS,
@@ -51,9 +58,15 @@ export default function AppPreferences(): React.JSX.Element {
   const orphanDetectionTimeout = useOrphanDetectionTimeout()
   const confirmTerminalClose = useConfirmTerminalClose()
   const terminalUrlOpenMode = useTerminalUrlOpenMode()
+  const language = useLanguageSetting()
+  const { t } = useTranslation('settings')
 
   const updateSetting = useUpdateAppSetting()
   const resetSettings = useResetAppSettings()
+
+  const handleLanguageChange = (value: LanguagePreference): void => {
+    void updateSetting('language', value)
+  }
 
   const [availableShells, setAvailableShells] = useState<DetectedShells | null>(null)
   const [isResetDialogOpen, setIsResetDialogOpen] = useState(false)
@@ -191,6 +204,37 @@ export default function AppPreferences(): React.JSX.Element {
         {/* Content */}
         <div className="flex-1 overflow-y-auto p-8 pb-32">
           <div className="max-w-4xl mx-auto space-y-12">
+          {/* Language Section */}
+          <section>
+            <div className="flex items-start gap-6 border-b border-border pb-8">
+              <div className="w-1/3 pt-1">
+                <h2 className="text-lg font-medium text-foreground">{t('language.label')}</h2>
+              </div>
+              <div className="w-2/3 space-y-6">
+                <div>
+                  <label className="block text-sm font-medium text-secondary-foreground mb-2">
+                    {t('language.label')}
+                  </label>
+                  <select
+                    value={language}
+                    onChange={(e) => handleLanguageChange(e.target.value as LanguagePreference)}
+                    className="w-full bg-secondary/50 border border-border rounded-lg px-3 py-2 text-sm text-foreground focus:ring-2 focus:ring-primary focus:border-transparent outline-none transition-shadow"
+                  >
+                    <option value="system">{t('language.system')}</option>
+                    {SUPPORTED_LANGUAGES.map((lng) => (
+                      <option key={lng} value={lng}>
+                        {LANGUAGE_LABELS[lng]}
+                      </option>
+                    ))}
+                  </select>
+                  <p className="text-xs text-muted-foreground mt-1">
+                    {t('language.description')}
+                  </p>
+                </div>
+              </div>
+            </div>
+          </section>
+
           {/* Terminal Appearance Section */}
           <section>
             <div className="flex items-start gap-6 border-b border-border pb-8">

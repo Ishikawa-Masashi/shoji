@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useRef } from 'react'
+import { useTranslation } from 'react-i18next'
 import { Loader2 } from 'lucide-react'
 import { cn } from '@/lib/utils'
 import { useEditorStore } from '@/stores/editor-store'
@@ -34,6 +35,7 @@ export function FilerPanel({
   orientation = 'horizontal',
   paneMode = 'dual'
 }: FilerPanelProps): React.JSX.Element {
+  const { t } = useTranslation('filer')
   const filer = useFilerInstance(filerId)
   const {
     toggleActiveSide,
@@ -270,28 +272,28 @@ export function FilerPanel({
       {/* Key hint bar */}
       <div className="h-6 shrink-0 border-t border-border bg-card flex items-center gap-3 px-2 text-[10px] text-muted-foreground overflow-x-auto scrollbar-hide whitespace-nowrap">
         <span>
-          <kbd className="text-foreground">Tab</kbd> Switch pane
+          <kbd className="text-foreground">Tab</kbd> {t('hints.switchPane')}
         </span>
         <span>
-          <kbd className="text-foreground">Enter</kbd> Open
+          <kbd className="text-foreground">Enter</kbd> {t('hints.open')}
         </span>
         <span>
-          <kbd className="text-foreground">Bksp</kbd> Parent
+          <kbd className="text-foreground">Bksp</kbd> {t('hints.parent')}
         </span>
         <span>
-          <kbd className="text-foreground">Space</kbd> Mark
+          <kbd className="text-foreground">Space</kbd> {t('hints.mark')}
         </span>
         <span>
-          <kbd className="text-foreground">O</kbd> Sync pane
+          <kbd className="text-foreground">O</kbd> {t('hints.syncPane')}
         </span>
         <span>
-          <kbd className="text-foreground">S</kbd> Sort
+          <kbd className="text-foreground">S</kbd> {t('hints.sort')}
         </span>
         <span>
-          <kbd className="text-foreground">T</kbd> View
+          <kbd className="text-foreground">T</kbd> {t('hints.view')}
         </span>
         <span>
-          <kbd className="text-foreground">R</kbd> Refresh
+          <kbd className="text-foreground">R</kbd> {t('hints.refresh')}
         </span>
       </div>
     </div>

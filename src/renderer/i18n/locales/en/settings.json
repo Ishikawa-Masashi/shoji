@@ -1,0 +1,7 @@
+{
+  "language": {
+    "label": "Language",
+    "description": "Language for the app interface. \"System\" follows your operating system.",
+    "system": "System"
+  }
+}

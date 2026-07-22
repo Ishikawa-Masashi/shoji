@@ -1,0 +1,45 @@
+{
+  "title": "Filer",
+  "paneMode": {
+    "toSingle": "Switch to single pane",
+    "toDual": "Switch to dual pane"
+  },
+  "orientation": {
+    "toSideBySide": "Switch to side-by-side panes",
+    "toStacked": "Switch to stacked panes"
+  },
+  "close": "Close Filer",
+  "parentDirectory": "Go to parent directory (Backspace)",
+  "parentDirectoryAria": "Go to parent directory",
+  "viewMode": {
+    "toList": "Switch to list view (T)",
+    "toTree": "Switch to tree view (T)",
+    "toColumn": "Switch to column view (T)"
+  },
+  "columns": {
+    "name": "Name",
+    "size": "Size",
+    "modified": "Modified"
+  },
+  "dir": "<DIR>",
+  "emptyDirectory": "Empty directory",
+  "empty": "Empty",
+  "atRoot": "At root",
+  "cannotReadDirectory": "Cannot read directory",
+  "nothingSelected": "Nothing selected",
+  "preview": "Preview",
+  "loading": "Loading...",
+  "itemCount_one": "{{count}} item",
+  "itemCount_other": "{{count}} items",
+  "markedCount": "{{count}} marked",
+  "hints": {
+    "switchPane": "Switch pane",
+    "open": "Open",
+    "parent": "Parent",
+    "mark": "Mark",
+    "syncPane": "Sync pane",
+    "sort": "Sort",
+    "view": "View",
+    "refresh": "Refresh"
+  }
+}

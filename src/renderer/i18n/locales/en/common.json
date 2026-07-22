@@ -1,0 +1,7 @@
+{
+  "actions": {
+    "close": "Close",
+    "cancel": "Cancel",
+    "save": "Save"
+  }
+}
