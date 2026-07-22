@@ -181,7 +181,13 @@ export function MarkdownEditor({
       return
     }
 
-    group.setLayout({ content: 100 - tocSize, toc: tocSize })
+    try {
+      group.setLayout({ content: 100 - tocSize, toc: tocSize })
+    } catch {
+      // react-resizable-panels v4 throws when a layout violates panel min/max
+      // constraints or before the panels have registered. This sync is
+      // best-effort — the panels keep their defaultSize when it is rejected.
+    }
   }, [canRenderToc, getTocPanelSizePercent])
 
   return (
