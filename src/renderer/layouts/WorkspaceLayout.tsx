@@ -54,6 +54,11 @@ import {
 import { useBrowserSessionStore } from "@/stores/browser-session-store";
 import { useFilerVisible } from "@/stores/filer-store";
 import { FilerSidebar } from "@/components/filer/FilerSidebar";
+import { TerminalPanel } from "@/components/terminal-panel/TerminalPanel";
+import {
+	useTerminalPanelStore,
+	useTerminalPanelVisible,
+} from "@/stores/terminal-panel-store";
 import { useCreateSnapshot, useSnapshotLoader } from "@/hooks/use-snapshots";
 import { useRecentCommandsLoader } from "@/hooks/use-recent-commands";
 import {
@@ -160,6 +165,32 @@ export default function WorkspaceLayout(): React.JSX.Element {
 	const isExplorerVisible = useFileExplorerVisible();
 	const isFilerVisible = useFilerVisible();
 	const isSidebarVisible = useSidebarVisible();
+	const isTerminalPanelVisible = useTerminalPanelVisible();
+	const terminalPanelHeight = useTerminalPanelStore((state) => state.height);
+
+	// Drag the top edge of the terminal dock to resize it (pixel height).
+	const handleTerminalDockResizeMouseDown = useCallback(
+		(e: React.MouseEvent): void => {
+			e.preventDefault();
+			const startY = e.clientY;
+			const startHeight = useTerminalPanelStore.getState().height;
+			const onMove = (ev: MouseEvent): void => {
+				// Dragging up (smaller clientY) grows the dock.
+				useTerminalPanelStore
+					.getState()
+					.setHeight(startHeight + (startY - ev.clientY));
+			};
+			const onUp = (): void => {
+				window.removeEventListener("mousemove", onMove);
+				window.removeEventListener("mouseup", onUp);
+				document.body.style.userSelect = "";
+			};
+			document.body.style.userSelect = "none";
+			window.addEventListener("mousemove", onMove);
+			window.addEventListener("mouseup", onUp);
+		},
+		[],
+	);
 	const activeTab = useActiveTab();
 	const fullscreenPaneId = useFullscreenPaneId();
 	const paneRoot = usePaneRoot();
@@ -283,7 +314,11 @@ export default function WorkspaceLayout(): React.JSX.Element {
 	const lastEnsuredTerminalIdsRef = useRef<string[]>([]);
 
 	useEffect(() => {
-		const terminalIds = terminals.map((terminal) => terminal.id);
+		// Panel-hosted terminals live in the terminal dock, not the pane tree,
+		// so exclude them from the workspace tab-ensuring pass.
+		const terminalIds = terminals
+			.filter((terminal) => (terminal.location ?? "workspace") === "workspace")
+			.map((terminal) => terminal.id);
 
 		const prevIds = lastEnsuredTerminalIdsRef.current;
 		if (
@@ -673,6 +708,24 @@ export default function WorkspaceLayout(): React.JSX.Element {
 				return;
 			}
 
+			// Toggle Terminal Panel (Ctrl+J / ⌘+J) — like the sidebar toggle, this
+			// works from terminal focus too (the terminal passthrough lets it through).
+			if (matchesShortcut(e, getActiveKey("toggleTerminalPanel"))) {
+				e.preventDefault();
+				e.stopPropagation();
+				void updatePanelVisibility(
+					"terminalPanelVisible",
+					!isTerminalPanelVisible,
+				).catch((error) => {
+					toast.error(
+						error instanceof Error
+							? error.message
+							: "Failed to update terminal panel visibility",
+					);
+				});
+				return;
+			}
+
 			// ── Global shortcuts — work from any focus context ────────────────
 			// These must be checked before the isInInput/isInEditor guard.
 			// They open overlays or perform workspace actions that should be
@@ -829,6 +882,7 @@ export default function WorkspaceLayout(): React.JSX.Element {
 		isExplorerVisible,
 		isFilerVisible,
 		isSidebarVisible,
+		isTerminalPanelVisible,
 	]);
 
 	// Listen for optional backend shortcut callbacks. In current Tauri fallback mode this is effectively a future-compat shim.
@@ -1215,6 +1269,23 @@ export default function WorkspaceLayout(): React.JSX.Element {
 										<div className="flex-1 overflow-hidden bg-background relative rounded-xl">
 											<div className="w-full h-full">
 												<Outlet />
+											</div>
+										</div>
+									)}
+
+									{/* Terminal dock — bottom panel, workspace route only */}
+									{isWorkspaceRoute && isTerminalPanelVisible && (
+										<div
+											className="shrink-0 min-h-0 flex flex-col border-t border-border"
+											style={{ height: terminalPanelHeight }}
+										>
+											{/* Drag the top edge to resize the dock */}
+											<div
+												onMouseDown={handleTerminalDockResizeMouseDown}
+												className="h-1 shrink-0 cursor-row-resize bg-transparent hover:bg-primary/20"
+											/>
+											<div className="flex-1 min-h-0">
+												<TerminalPanel />
 											</div>
 										</div>
 									)}

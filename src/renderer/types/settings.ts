@@ -56,6 +56,7 @@ export interface AppSettings {
 	sidebarVisible: boolean;
 	fileExplorerVisible: boolean;
 	filerVisible: boolean;
+	terminalPanelVisible: boolean;
 }
 
 // Terminal buffer size options
@@ -129,6 +130,7 @@ export const DEFAULT_APP_SETTINGS: AppSettings = {
 	sidebarVisible: true,
 	fileExplorerVisible: true,
 	filerVisible: false,
+	terminalPanelVisible: false,
 };
 
 // Persistence key for app settings
@@ -251,6 +253,12 @@ export const DEFAULT_KEYBOARD_SHORTCUTS: KeyboardShortcutsConfig = {
 		label: "Toggle Filer",
 		description: "Show or hide the dual-pane filer panel",
 		defaultKey: "ctrl+shift+e",
+	},
+	toggleTerminalPanel: {
+		id: "toggleTerminalPanel",
+		label: "Toggle Terminal Panel",
+		description: "Show or hide the bottom terminal panel",
+		defaultKey: "ctrl+j",
 	},
 	fileExplorerRename: {
 		id: "fileExplorerRename",

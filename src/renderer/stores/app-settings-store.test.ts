@@ -115,6 +115,7 @@ describe("app-settings-store", () => {
 				sidebarVisible: false,
 				fileExplorerVisible: true,
 				filerVisible: false,
+				terminalPanelVisible: false,
 			};
 
 			const { setSettings } = useAppSettingsStore.getState();
@@ -146,6 +147,7 @@ describe("app-settings-store", () => {
 					sidebarVisible: false,
 					fileExplorerVisible: false,
 					filerVisible: false,
+					terminalPanelVisible: false,
 				},
 				isLoaded: true,
 			});

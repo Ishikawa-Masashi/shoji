@@ -3,11 +3,16 @@ import { useAppSettingsStore } from '@/stores/app-settings-store'
 import { useSidebarStore } from '@/stores/sidebar-store'
 import { useFileExplorerStore } from '@/stores/file-explorer-store'
 import { useFilerStore } from '@/stores/filer-store'
+import { useTerminalPanelStore } from '@/stores/terminal-panel-store'
 import { persistenceApi, terminalApi } from '@/lib/api'
 import type { AppSettings } from '@/types/settings'
 import { DEFAULT_APP_SETTINGS, APP_SETTINGS_KEY } from '@/types/settings'
 
-type PanelSettingKey = 'sidebarVisible' | 'fileExplorerVisible' | 'filerVisible'
+type PanelSettingKey =
+  | 'sidebarVisible'
+  | 'fileExplorerVisible'
+  | 'filerVisible'
+  | 'terminalPanelVisible'
 
 // Registry of persisted panel-visibility settings and how each applies to the
 // UI store. Adding a toggleable panel means adding a single entry here — the
@@ -15,7 +20,8 @@ type PanelSettingKey = 'sidebarVisible' | 'fileExplorerVisible' | 'filerVisible'
 const PANEL_VISIBILITY_APPLIERS: Record<PanelSettingKey, (visible: boolean) => void> = {
   sidebarVisible: (visible) => useSidebarStore.getState().setVisible(visible),
   fileExplorerVisible: (visible) => useFileExplorerStore.getState().setVisible(visible),
-  filerVisible: (visible) => useFilerStore.getState().setVisible(visible)
+  filerVisible: (visible) => useFilerStore.getState().setVisible(visible),
+  terminalPanelVisible: (visible) => useTerminalPanelStore.getState().setVisible(visible)
 }
 
 const PANEL_SETTING_KEYS = Object.keys(PANEL_VISIBILITY_APPLIERS) as PanelSettingKey[]

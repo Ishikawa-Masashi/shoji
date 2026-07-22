@@ -362,6 +362,8 @@ export function useTerminalRestore(): void {
           const terminalIdToSelect = selectTerminalForProject(liveProjectTerminals, layout)
 
           for (const terminal of liveProjectTerminals) {
+            // Panel-hosted terminals are shown in the terminal dock, not panes.
+            if ((terminal.location ?? 'workspace') !== 'workspace') continue
             workspaceStore.ensureTerminalTab(
               terminal.id,
               undefined,
