@@ -83,6 +83,13 @@
     @apply border-border;
   }
 
+  html,
+  body {
+    /* Stop the whole window from rubber-banding / scroll-chaining when an inner
+       scroll area reaches its edge (macOS WKWebView overscroll bounce). */
+    overscroll-behavior: none;
+  }
+
   body {
     @apply bg-background text-foreground font-sans antialiased;
   }
