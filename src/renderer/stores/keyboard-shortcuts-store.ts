@@ -134,7 +134,10 @@ export function formatKeyForDisplay(key: string): string {
     .map((part) => {
       switch (part) {
         case 'ctrl':
-          return isMac ? '⌃' : 'Ctrl'
+          // App shortcuts stored as 'ctrl+…' are the primary command modifier;
+          // on macOS they fire on ⌘ (matchesShortcut rejects a literal Ctrl),
+          // so display ⌘ — not ⌃ — to match the key that actually triggers them.
+          return isMac ? '⌘' : 'Ctrl'
         case 'cmd':
           return isMac ? '⌘' : 'Meta'
         case 'alt':
