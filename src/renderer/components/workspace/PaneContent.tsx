@@ -2,11 +2,11 @@ import { useCallback, useMemo } from "react";
 import { cn } from "@/lib/utils";
 import { WorkspaceTabBar } from "./WorkspaceTabBar";
 import { DropZoneOverlay } from "./DropZoneOverlay";
-import { ConnectedTerminal } from "@/components/terminal/ConnectedTerminal";
+import { KeepAliveConnectedTerminal } from "@/components/terminal/KeepAliveConnectedTerminal";
 import { EditorPanel } from "@/components/editor/EditorPanel";
 import { BrowserPanel } from "@/components/browser/BrowserPanel";
 import { useWorkspaceStore, getAllLeafPanes } from "@/stores/workspace-store";
-import { useTerminalStore, useTerminalActions } from "@/stores/terminal-store";
+import { useTerminalStore } from "@/stores/terminal-store";
 import { usePaneDnd } from "@/hooks/use-pane-dnd";
 import type { LeafNode } from "@/types/workspace.types";
 import type { WorkspaceTab } from "@/stores/workspace-store";
@@ -68,7 +68,6 @@ export function PaneContent({
 		(state) => getAllLeafPanes(state.root).length > 1,
 	);
 
-	const { setTerminalPtyId } = useTerminalActions();
 	const { isDragging, previewTarget } = usePaneDnd();
 
 	const isFullscreenPane = fullscreenPaneId === pane.id;
@@ -198,33 +197,11 @@ export function PaneContent({
 								}
 								const isVisible = activeTab?.id === tab.id;
 								return (
-									<div
+									<KeepAliveConnectedTerminal
 										key={tab.id}
-										className={
-											isVisible
-												? "w-full h-full"
-												: "w-full h-full absolute inset-0 invisible"
-										}
-									>
-										<ConnectedTerminal
-											terminalId={terminal.ptyId}
-											storeTerminalId={terminal.id}
-											autoSpawn={false}
-											spawnOptions={{
-												projectId: terminal.projectId,
-												shell: terminal.shell,
-												cwd: terminal.cwd,
-											}}
-											onBoundToStoreTerminal={(ptyId) => {
-												if (terminal.ptyId !== ptyId) {
-													setTerminalPtyId(terminal.id, ptyId);
-												}
-											}}
-											initialScrollback={terminal.pendingScrollback}
-											className="w-full h-full"
-											isVisible={isVisible}
-										/>
-									</div>
+										terminal={terminal}
+										isVisible={isVisible}
+									/>
 								);
 							})}
 

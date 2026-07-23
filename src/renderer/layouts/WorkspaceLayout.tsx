@@ -58,6 +58,8 @@ import { TerminalPanel } from "@/components/terminal-panel/TerminalPanel";
 import {
 	useTerminalPanelStore,
 	useTerminalPanelVisible,
+	TERMINAL_PANEL_MIN_HEIGHT,
+	TERMINAL_PANEL_MAX_HEIGHT,
 } from "@/stores/terminal-panel-store";
 import { useCreateSnapshot, useSnapshotLoader } from "@/hooks/use-snapshots";
 import { useRecentCommandsLoader } from "@/hooks/use-recent-commands";
@@ -167,27 +169,40 @@ export default function WorkspaceLayout(): React.JSX.Element {
 	const isSidebarVisible = useSidebarVisible();
 	const isTerminalPanelVisible = useTerminalPanelVisible();
 	const terminalPanelHeight = useTerminalPanelStore((state) => state.height);
+	const terminalDockRef = useRef<HTMLDivElement>(null);
 
-	// Drag the top edge of the terminal dock to resize it (pixel height).
+	// Drag the top edge of the terminal dock to resize it. The height is applied
+	// imperatively to the dock element during the drag (no state update, so
+	// neither this large component nor localStorage churns per pointer frame) and
+	// committed to the store once on release.
 	const handleTerminalDockResizeMouseDown = useCallback(
 		(e: React.MouseEvent): void => {
 			e.preventDefault();
 			const startY = e.clientY;
 			const startHeight = useTerminalPanelStore.getState().height;
+			let latestHeight = startHeight;
 			const onMove = (ev: MouseEvent): void => {
 				// Dragging up (smaller clientY) grows the dock.
-				useTerminalPanelStore
-					.getState()
-					.setHeight(startHeight + (startY - ev.clientY));
+				latestHeight = Math.min(
+					TERMINAL_PANEL_MAX_HEIGHT,
+					Math.max(TERMINAL_PANEL_MIN_HEIGHT, startHeight + (startY - ev.clientY)),
+				);
+				if (terminalDockRef.current) {
+					terminalDockRef.current.style.height = `${latestHeight}px`;
+				}
 			};
-			const onUp = (): void => {
+			const onEnd = (): void => {
 				window.removeEventListener("mousemove", onMove);
-				window.removeEventListener("mouseup", onUp);
+				window.removeEventListener("mouseup", onEnd);
+				window.removeEventListener("blur", onEnd);
 				document.body.style.userSelect = "";
+				useTerminalPanelStore.getState().setHeight(latestHeight);
 			};
 			document.body.style.userSelect = "none";
 			window.addEventListener("mousemove", onMove);
-			window.addEventListener("mouseup", onUp);
+			window.addEventListener("mouseup", onEnd);
+			// Release if the window loses focus mid-drag so listeners don't leak.
+			window.addEventListener("blur", onEnd);
 		},
 		[],
 	);
@@ -1276,6 +1291,7 @@ export default function WorkspaceLayout(): React.JSX.Element {
 									{/* Terminal dock — bottom panel, workspace route only */}
 									{isWorkspaceRoute && isTerminalPanelVisible && (
 										<div
+											ref={terminalDockRef}
 											className="shrink-0 min-h-0 flex flex-col border-t border-border"
 											style={{ height: terminalPanelHeight }}
 										>

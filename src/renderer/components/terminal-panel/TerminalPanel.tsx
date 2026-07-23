@@ -1,7 +1,6 @@
 import { useCallback } from 'react'
 import { toast } from 'sonner'
-import { cn } from '@/lib/utils'
-import { ConnectedTerminal } from '@/components/terminal/ConnectedTerminal'
+import { KeepAliveConnectedTerminal } from '@/components/terminal/KeepAliveConnectedTerminal'
 import { TerminalTabBar } from '@/components/TerminalTabBar'
 import { useActiveProject, useActiveProjectId } from '@/stores/project-store'
 import { useTerminalStore, useTerminalActions } from '@/stores/terminal-store'
@@ -149,35 +148,13 @@ export function TerminalPanel(): React.JSX.Element {
             No terminals — press + to open one.
           </div>
         ) : (
-          panelTerminals.map((terminal) => {
-            const isVisible = terminal.id === activeTerminalId
-            return (
-              <div
-                key={terminal.id}
-                className={cn(
-                  'w-full h-full',
-                  !isVisible && 'absolute inset-0 invisible'
-                )}
-              >
-                <ConnectedTerminal
-                  terminalId={terminal.ptyId}
-                  storeTerminalId={terminal.id}
-                  autoSpawn={false}
-                  spawnOptions={{
-                    projectId: terminal.projectId,
-                    shell: terminal.shell,
-                    cwd: terminal.cwd
-                  }}
-                  onBoundToStoreTerminal={(ptyId) => {
-                    if (terminal.ptyId !== ptyId) setTerminalPtyId(terminal.id, ptyId)
-                  }}
-                  initialScrollback={terminal.pendingScrollback}
-                  className="w-full h-full"
-                  isVisible={isVisible}
-                />
-              </div>
-            )
-          })
+          panelTerminals.map((terminal) => (
+            <KeepAliveConnectedTerminal
+              key={terminal.id}
+              terminal={terminal}
+              isVisible={terminal.id === activeTerminalId}
+            />
+          ))
         )}
       </div>
     </div>
