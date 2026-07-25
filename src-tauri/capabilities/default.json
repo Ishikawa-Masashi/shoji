@@ -42,7 +42,9 @@
         { "path": "$TEMP/**" },
         { "path": "C:/**" },
         { "path": "D:/**" },
-        { "path": "E:/**" }
+        { "path": "E:/**" },
+        { "path": "/" },
+        { "path": "/**" }
       ]
     },
     "dialog:default",
