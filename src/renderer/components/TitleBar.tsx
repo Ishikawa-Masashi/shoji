@@ -1,10 +1,10 @@
 import { useState, useEffect } from 'react'
-import { Minus, Square, Copy, X, PanelLeft, PanelRight, Settings, SlidersHorizontal } from 'lucide-react'
+import { Minus, Square, Copy, X, PanelLeft, Settings, SlidersHorizontal } from 'lucide-react'
 import { TitleBarShortcutsPopover } from '@/components/TitleBarShortcutsPopover'
 import { useNavigate, useLocation } from 'react-router-dom'
 import { useSidebarVisible } from '@/stores/sidebar-store'
-import { useFileExplorerVisible } from '@/stores/file-explorer-store'
 import { useUpdatePanelVisibility } from '@/hooks/use-app-settings'
+import { useSidebarView } from '@/hooks/use-sidebar-view'
 import { windowApi } from '@/lib/api'
 import { toast } from 'sonner'
 import { isMac } from '@/lib/platform'
@@ -22,8 +22,9 @@ export function TitleBar({
 }: TitleBarProps = {}): React.JSX.Element {
   const [isMaximized, setIsMaximized] = useState(false)
   const isSidebarVisible = useSidebarVisible()
-  const isExplorerVisible = useFileExplorerVisible()
   const updatePanelVisibility = useUpdatePanelVisibility()
+  const { views: sidebarViews, activeView: activeSidebarView, toggle: toggleSidebarView } =
+    useSidebarView()
   const navigate = useNavigate()
   const location = useLocation()
 
@@ -33,15 +34,6 @@ export function TitleBar({
       await updatePanelVisibility('sidebarVisible', !isSidebarVisible)
     } catch (error) {
       toast.error(error instanceof Error ? error.message : 'Failed to update sidebar visibility')
-    }
-  }
-
-  const handleToggleFileExplorer = async (e: React.MouseEvent<HTMLButtonElement>): Promise<void> => {
-    e.stopPropagation()
-    try {
-      await updatePanelVisibility('fileExplorerVisible', !isExplorerVisible)
-    } catch (error) {
-      toast.error(error instanceof Error ? error.message : 'Failed to update file explorer visibility')
     }
   }
 
@@ -96,20 +88,33 @@ export function TitleBar({
           />
         </button>
 
-        <button
-          onClick={(e) => {
-            void handleToggleFileExplorer(e)
-          }}
-          className={focusableButtonClass}
-          title="Toggle file explorer"
-          aria-label={isExplorerVisible ? 'Hide file explorer' : 'Show file explorer'}
-          aria-pressed={isExplorerVisible}
-        >
-          <PanelRight
-            size={16}
-            className={isExplorerVisible ? 'text-foreground' : 'text-muted-foreground'}
-          />
-        </button>
+        {/* Sidebar view switcher — one button per tool view, mutually exclusive */}
+        {sidebarViews.map((view) => {
+          const Icon = view.icon
+          const isActive = activeSidebarView?.id === view.id
+          return (
+            <button
+              key={view.id}
+              onClick={(e) => {
+                e.stopPropagation()
+                void toggleSidebarView(view.settingKey).catch((error) => {
+                  toast.error(
+                    error instanceof Error ? error.message : 'Failed to update sidebar view'
+                  )
+                })
+              }}
+              className={focusableButtonClass}
+              title={view.title}
+              aria-label={`${isActive ? 'Hide' : 'Show'} ${view.title}`}
+              aria-pressed={isActive}
+            >
+              <Icon
+                size={16}
+                className={isActive ? 'text-foreground' : 'text-muted-foreground'}
+              />
+            </button>
+          )
+        })}
 
         <TitleBarShortcutsPopover
           buttonClassName={focusableButtonClass}

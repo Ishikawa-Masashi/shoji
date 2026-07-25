@@ -81,7 +81,13 @@ vi.mock('@/stores/app-settings-store', () => ({
   useMaxTerminalsPerProject: vi.fn(() => 10),
   useConfirmTerminalClose: vi.fn(() => true),
   useUpdateAppSetting: vi.fn(() => vi.fn()),
-  useDefaultProjectColor: vi.fn(() => 'blue')
+  useDefaultProjectColor: vi.fn(() => 'blue'),
+  useAppSettings: vi.fn(() => ({ fileExplorerVisible: false, filerVisible: false })),
+  useAppSettingsStore: {
+    getState: vi.fn(() => ({
+      settings: { fileExplorerVisible: false, filerVisible: false }
+    }))
+  }
 }))
 
 vi.mock('@/stores/keyboard-shortcuts-store', async () => {
@@ -655,7 +661,8 @@ describe('WorkspaceLayout - Empty States', () => {
 
       fireEvent.keyDown(window, { key: 'b', ctrlKey: true })
 
-      expect(mockUpdatePanelVisibility).toHaveBeenCalledWith('fileExplorerVisible', false)
+      // With the single-view switcher, Ctrl+B shows the (currently hidden) explorer view.
+      expect(mockUpdatePanelVisibility).toHaveBeenCalledWith('fileExplorerVisible', true)
     })
 
     it('toggles sidebar with configured sidebar shortcut and persists globally', () => {

@@ -58,7 +58,7 @@ describe('TitleBar', () => {
   it('toggles file explorer via persistence-aware updater on click', async () => {
     renderTitleBar()
 
-    fireEvent.click(screen.getByRole('button', { name: 'Hide file explorer' }))
+    fireEvent.click(screen.getByRole('button', { name: 'Hide File Explorer' }))
 
     await waitFor(() => {
       expect(mockUpdatePanelVisibility).toHaveBeenCalledWith('fileExplorerVisible', false)
@@ -82,7 +82,7 @@ describe('TitleBar', () => {
 
     renderTitleBar()
 
-    fireEvent.click(screen.getByRole('button', { name: 'Hide file explorer' }))
+    fireEvent.click(screen.getByRole('button', { name: 'Hide File Explorer' }))
 
     await waitFor(() => {
       expect(mockToastError).toHaveBeenCalledWith('persist failed')

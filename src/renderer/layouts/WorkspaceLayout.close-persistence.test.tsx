@@ -156,7 +156,11 @@ vi.mock('@/stores/app-settings-store', () => ({
   useTerminalFontSize: () => 14,
   useDefaultShell: () => 'bash',
   useMaxTerminalsPerProject: () => 10,
-  useConfirmTerminalClose: () => true
+  useConfirmTerminalClose: () => true,
+  useAppSettings: () => ({ fileExplorerVisible: false, filerVisible: false }),
+  useAppSettingsStore: {
+    getState: () => ({ settings: { fileExplorerVisible: false, filerVisible: false } })
+  }
 }))
 
 vi.mock('@/hooks/use-snapshots', () => ({

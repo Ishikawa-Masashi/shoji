@@ -12,7 +12,7 @@ import { CreateSnapshotModal } from "@/components/CreateSnapshotModal";
 import { CommandPalette } from "@/components/CommandPalette";
 import { CommandHistoryModal } from "@/components/CommandHistoryModal";
 import { ConfirmDialog } from "@/components/ConfirmDialog";
-import { FileExplorer } from "@/components/file-explorer/FileExplorer";
+import { useSidebarView } from "@/hooks/use-sidebar-view";
 import {
 	ResizablePanelGroup,
 	ResizablePanel,
@@ -32,10 +32,7 @@ import {
 	useTerminalActions,
 	useTerminalStore,
 } from "@/stores/terminal-store";
-import {
-	useFileExplorerStore,
-	useFileExplorerVisible,
-} from "@/stores/file-explorer-store";
+import { useFileExplorerStore } from "@/stores/file-explorer-store";
 import { useSidebarVisible } from "@/stores/sidebar-store";
 import { useEditorStore } from "@/stores/editor-store";
 import { useCommandHistoryStore } from "@/stores/command-history-store";
@@ -52,8 +49,6 @@ import {
 	browserTabId,
 } from "@/stores/workspace-store";
 import { useBrowserSessionStore } from "@/stores/browser-session-store";
-import { useFilerVisible } from "@/stores/filer-store";
-import { FilerSidebar } from "@/components/filer/FilerSidebar";
 import { TerminalPanel } from "@/components/terminal-panel/TerminalPanel";
 import {
 	useTerminalPanelStore,
@@ -164,8 +159,8 @@ export default function WorkspaceLayout(): React.JSX.Element {
 	const { addTerminal, closeTerminal, renameTerminal } = useTerminalActions();
 
 	// File explorer & editor state
-	const isExplorerVisible = useFileExplorerVisible();
-	const isFilerVisible = useFilerVisible();
+	const { activeView: activeSidebarView, toggle: toggleSidebarView } =
+		useSidebarView();
 	const isSidebarVisible = useSidebarVisible();
 	const isTerminalPanelVisible = useTerminalPanelVisible();
 	const terminalPanelHeight = useTerminalPanelStore((state) => state.height);
@@ -671,37 +666,22 @@ export default function WorkspaceLayout(): React.JSX.Element {
 				return;
 			}
 
-			// Toggle File Explorer (Ctrl+B / ⌘+B) — skip when in editor/input/terminal
+			// Switch to the File Explorer sidebar view (Ctrl+B / ⌘+B) —
+			// skip when in editor/input/terminal
 			if (matchesShortcut(e, getActiveKey("toggleFileExplorer"))) {
 				if (!isInEditor && !isInInput && !isInTerminal) {
 					e.preventDefault();
-					void updatePanelVisibility(
-						"fileExplorerVisible",
-						!isExplorerVisible,
-					).catch((error) => {
-						toast.error(
-							error instanceof Error
-								? error.message
-								: "Failed to update file explorer visibility",
-						);
-					});
+					toggleSidebarView("fileExplorerVisible");
 				}
 				return;
 			}
 
-			// Toggle Filer (Ctrl+Shift+E / ⌘+Shift+E) — skip when in editor/input/terminal
+			// Switch to the Filer sidebar view (Ctrl+Shift+E / ⌘+Shift+E) —
+			// skip when in editor/input/terminal
 			if (matchesShortcut(e, getActiveKey("toggleFiler"))) {
 				if (!isInEditor && !isInInput && !isInTerminal) {
 					e.preventDefault();
-					void updatePanelVisibility("filerVisible", !isFilerVisible).catch(
-						(error) => {
-							toast.error(
-								error instanceof Error
-									? error.message
-									: "Failed to update filer visibility",
-							);
-						},
-					);
+					toggleSidebarView("filerVisible");
 				}
 				return;
 			}
@@ -894,8 +874,7 @@ export default function WorkspaceLayout(): React.JSX.Element {
 		handleCreateTerminalInPane,
 		handleNewBrowserTab,
 		updatePanelVisibility,
-		isExplorerVisible,
-		isFilerVisible,
+		toggleSidebarView,
 		isSidebarVisible,
 		isTerminalPanelVisible,
 	]);
@@ -1214,17 +1193,10 @@ export default function WorkspaceLayout(): React.JSX.Element {
 				{/* Main Content and File Explorer Container */}
 				<PaneDndProvider>
 					<div className="flex-1 flex min-h-0 h-full gap-0 overflow-hidden min-w-0">
-						{/* File Explorer - separate floating panel */}
-						{isExplorerVisible && activeProject?.path && (
+						{/* Sidebar tool view — one switchable view at a time (Explorer/Filer/…) */}
+						{activeSidebarView && activeProject?.path && (
 							<div className="flex-shrink-0 mr-2">
-								<FileExplorer side="left" />
-							</div>
-						)}
-
-						{/* Dual-pane Filer - separate floating panel */}
-						{isFilerVisible && activeProject?.path && (
-							<div className="flex-shrink-0 mr-2">
-								<FilerSidebar filerId={activeProject.id} side="left" />
+								{activeSidebarView.render(activeProject)}
 							</div>
 						)}
 
