@@ -41,8 +41,15 @@ export function nextViewMode(mode: FilerViewMode): FilerViewMode {
   return VIEW_MODE_CYCLE[(VIEW_MODE_CYCLE.indexOf(mode) + 1) % VIEW_MODE_CYCLE.length]
 }
 
+/** Upper bound on a pane's navigation history — old entries drop off the front */
+const HISTORY_LIMIT = 100
+
 export interface FilerPaneState {
   cwd: string
+  /** Visited directories, oldest first. Always contains the current cwd. */
+  history: string[]
+  /** Position of the current cwd within `history` */
+  historyIndex: number
   entries: DirectoryEntry[]
   cursorIndex: number
   markedPaths: Set<string>
@@ -172,9 +179,21 @@ export function sortFilerEntries(
   })
 }
 
+/** True when the pane has somewhere to go back to / forward to */
+export function canGoBack(pane: FilerPaneState): boolean {
+  return pane.historyIndex > 0
+}
+
+export function canGoForward(pane: FilerPaneState): boolean {
+  return pane.historyIndex < pane.history.length - 1
+}
+
 function createPaneState(cwd: string): FilerPaneState {
+  const normalized = normalizePath(cwd)
   return {
-    cwd: normalizePath(cwd),
+    cwd: normalized,
+    history: [normalized],
+    historyIndex: 0,
     entries: [],
     cursorIndex: 0,
     markedPaths: new Set<string>(),
@@ -202,6 +221,8 @@ export interface FilerState {
   toggleActiveSide: (filerId: string) => void
   navigateTo: (filerId: string, side: FilerSide, path: string) => Promise<void>
   navigateUp: (filerId: string, side: FilerSide) => Promise<void>
+  goBack: (filerId: string, side: FilerSide) => Promise<void>
+  goForward: (filerId: string, side: FilerSide) => Promise<void>
   refreshPane: (filerId: string, side: FilerSide) => Promise<void>
   setCursor: (filerId: string, side: FilerSide, index: number) => void
   moveCursor: (filerId: string, side: FilerSide, delta: number) => void
@@ -247,12 +268,47 @@ function clampCursor(index: number, entryCount: number): number {
   return Math.max(0, Math.min(index, entryCount - 1))
 }
 
+/**
+ * History after a successful load of `path`. Landing on an explicit
+ * `targetIndex` (back/forward) only moves the pointer; anything else pushes a
+ * new entry, discarding the forward trail the way a browser does.
+ */
+function advanceHistory(
+  pane: FilerPaneState,
+  path: string,
+  targetIndex?: number
+): Pick<FilerPaneState, 'history' | 'historyIndex'> {
+  if (targetIndex !== undefined) {
+    return { history: pane.history, historyIndex: targetIndex }
+  }
+  // Re-reading the current directory (e.g. a failed navigation retried) is not
+  // a new history entry
+  if (pane.history[pane.historyIndex] === path) {
+    return { history: pane.history, historyIndex: pane.historyIndex }
+  }
+
+  const history = [...pane.history.slice(0, pane.historyIndex + 1), path]
+  const overflow = Math.max(0, history.length - HISTORY_LIMIT)
+  const trimmed = overflow > 0 ? history.slice(overflow) : history
+  return { history: trimmed, historyIndex: trimmed.length - 1 }
+}
+
+interface LoadDirectoryOptions {
+  /** Entry to put the cursor on after loading, when it is still present */
+  cursorTarget?: string
+  /**
+   * Move to an existing history position instead of pushing a new one —
+   * this is what back/forward do, so they don't append to the trail they walk.
+   */
+  historyIndex?: number
+}
+
 export const useFilerStore = create<FilerState>((set, get) => {
   async function loadDirectory(
     filerId: string,
     side: FilerSide,
     path: string,
-    cursorTarget?: string
+    options?: LoadDirectoryOptions
   ): Promise<void> {
     const normalized = normalizePath(path)
     set((state) => ({
@@ -283,12 +339,15 @@ export const useFilerStore = create<FilerState>((set, get) => {
           return { ...pane, loading: false, error }
         }
         const sorted = sortFilerEntries(entries, pane.sortKey, pane.sortOrder)
-        const targetIndex = cursorTarget
-          ? sorted.findIndex((entry) => entry.path === cursorTarget)
+        const targetIndex = options?.cursorTarget
+          ? sorted.findIndex((entry) => entry.path === options.cursorTarget)
           : -1
+        const { history, historyIndex } = advanceHistory(pane, normalized, options?.historyIndex)
         return {
           ...pane,
           cwd: normalized,
+          history,
+          historyIndex,
           entries: sorted,
           cursorIndex: targetIndex >= 0 ? targetIndex : 0,
           markedPaths: new Set<string>(),
@@ -355,7 +414,27 @@ export const useFilerStore = create<FilerState>((set, get) => {
       const parent = getParentPath(currentCwd)
       if (!parent) return
       // Place the cursor on the directory we came from (classic filer behavior)
-      await loadDirectory(filerId, side, parent, currentCwd)
+      await loadDirectory(filerId, side, parent, { cursorTarget: currentCwd })
+    },
+
+    goBack: async (filerId: string, side: FilerSide): Promise<void> => {
+      const pane = get().filers.get(filerId)?.[side]
+      if (!pane || !canGoBack(pane)) return
+      const targetIndex = pane.historyIndex - 1
+      // When stepping back to a parent, land the cursor on where we were
+      await loadDirectory(filerId, side, pane.history[targetIndex], {
+        cursorTarget: pane.cwd,
+        historyIndex: targetIndex
+      })
+    },
+
+    goForward: async (filerId: string, side: FilerSide): Promise<void> => {
+      const pane = get().filers.get(filerId)?.[side]
+      if (!pane || !canGoForward(pane)) return
+      const targetIndex = pane.historyIndex + 1
+      await loadDirectory(filerId, side, pane.history[targetIndex], {
+        historyIndex: targetIndex
+      })
     },
 
     refreshPane: async (filerId: string, side: FilerSide): Promise<void> => {
@@ -641,6 +720,8 @@ export function useFilerActions(): Pick<
   | 'toggleActiveSide'
   | 'navigateTo'
   | 'navigateUp'
+  | 'goBack'
+  | 'goForward'
   | 'refreshPane'
   | 'setCursor'
   | 'moveCursor'
@@ -659,6 +740,8 @@ export function useFilerActions(): Pick<
       toggleActiveSide: state.toggleActiveSide,
       navigateTo: state.navigateTo,
       navigateUp: state.navigateUp,
+      goBack: state.goBack,
+      goForward: state.goForward,
       refreshPane: state.refreshPane,
       setCursor: state.setCursor,
       moveCursor: state.moveCursor,

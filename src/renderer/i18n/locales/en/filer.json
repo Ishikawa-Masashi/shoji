@@ -11,6 +11,12 @@
   "close": "Close Filer",
   "parentDirectory": "Go to parent directory (Backspace)",
   "parentDirectoryAria": "Go to parent directory",
+  "history": {
+    "back": "Back (Alt+Left)",
+    "backAria": "Back",
+    "forward": "Forward (Alt+Right)",
+    "forwardAria": "Forward"
+  },
   "viewMode": {
     "toList": "Switch to list view (T)",
     "toTree": "Switch to tree view (T)",
@@ -36,6 +42,7 @@
     "switchPane": "Switch pane",
     "open": "Open",
     "parent": "Parent",
+    "history": "Back/Forward",
     "mark": "Mark",
     "syncPane": "Sync pane",
     "sort": "Sort",

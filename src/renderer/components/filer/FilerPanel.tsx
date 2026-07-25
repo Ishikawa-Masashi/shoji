@@ -41,6 +41,8 @@ export function FilerPanel({
     toggleActiveSide,
     navigateTo,
     navigateUp,
+    goBack,
+    goForward,
     refreshPane,
     setCursor,
     moveCursor,
@@ -81,6 +83,20 @@ export function FilerPanel({
   const handleKeyDown = useCallback(
     (e: React.KeyboardEvent<HTMLDivElement>): void => {
       if (!filer) return
+
+      // Alt+Arrow walks the history, matching browsers and file managers
+      if (e.altKey && !e.ctrlKey && !e.metaKey) {
+        if (e.key === 'ArrowLeft') {
+          void goBack(filerId, filer.activeSide)
+        } else if (e.key === 'ArrowRight') {
+          void goForward(filerId, filer.activeSide)
+        } else {
+          return
+        }
+        e.preventDefault()
+        e.stopPropagation()
+        return
+      }
       if (e.ctrlKey || e.metaKey || e.altKey) return
 
       const side = filer.activeSide
@@ -220,6 +236,8 @@ export function FilerPanel({
       toggleActiveSide,
       openEntry,
       navigateUp,
+      goBack,
+      goForward,
       toggleMarkAtCursor,
       clearMarks,
       syncOtherPane,
@@ -279,6 +297,9 @@ export function FilerPanel({
         </span>
         <span>
           <kbd className="text-foreground">Bksp</kbd> {t('hints.parent')}
+        </span>
+        <span>
+          <kbd className="text-foreground">Alt+←/→</kbd> {t('hints.history')}
         </span>
         <span>
           <kbd className="text-foreground">Space</kbd> {t('hints.mark')}

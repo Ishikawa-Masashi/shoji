@@ -1,9 +1,25 @@
 import { memo, useEffect, useMemo, useRef } from 'react'
 import { useTranslation } from 'react-i18next'
 import { Virtuoso, VirtuosoHandle } from 'react-virtuoso'
-import { ArrowUp, ChevronDown, ChevronUp, Columns3, List, ListTree, Loader2 } from 'lucide-react'
+import {
+  ArrowLeft,
+  ArrowRight,
+  ArrowUp,
+  ChevronDown,
+  ChevronUp,
+  Columns3,
+  List,
+  ListTree,
+  Loader2
+} from 'lucide-react'
 import { cn } from '@/lib/utils'
-import { getVisibleRows, nextViewMode, useFilerActions } from '@/stores/filer-store'
+import {
+  canGoBack,
+  canGoForward,
+  getVisibleRows,
+  nextViewMode,
+  useFilerActions
+} from '@/stores/filer-store'
 import { FilerRow } from './FilerRow'
 import { FilerColumnView } from './FilerColumnView'
 import type {
@@ -44,6 +60,9 @@ const VIEW_MODE_TITLE_KEYS: Record<FilerViewMode, string> = {
  *  fire a directory read per row. */
 const PREVIEW_DEBOUNCE_MS = 80
 
+const PATH_BAR_BUTTON_CLASS =
+  'h-5 w-5 flex items-center justify-center rounded hover:bg-secondary text-muted-foreground hover:text-foreground transition-colors shrink-0 disabled:opacity-30 disabled:hover:bg-transparent disabled:hover:text-muted-foreground disabled:cursor-default'
+
 // Memoized so a mutation in one pane doesn't re-render its untouched sibling —
 // only the mutated side receives a new `pane` object from the store.
 export const FilerPane = memo(function FilerPane({
@@ -60,6 +79,8 @@ export const FilerPane = memo(function FilerPane({
     setSort,
     navigateTo,
     navigateUp,
+    goBack,
+    goForward,
     toggleViewMode,
     toggleTreeDir,
     syncColumns
@@ -125,8 +146,26 @@ export const FilerPane = memo(function FilerPane({
         )}
       >
         <button
+          onClick={() => void goBack(filerId, side)}
+          disabled={!canGoBack(pane)}
+          className={PATH_BAR_BUTTON_CLASS}
+          title={t('history.back')}
+          aria-label={t('history.backAria')}
+        >
+          <ArrowLeft size={12} />
+        </button>
+        <button
+          onClick={() => void goForward(filerId, side)}
+          disabled={!canGoForward(pane)}
+          className={PATH_BAR_BUTTON_CLASS}
+          title={t('history.forward')}
+          aria-label={t('history.forwardAria')}
+        >
+          <ArrowRight size={12} />
+        </button>
+        <button
           onClick={() => void navigateUp(filerId, side)}
-          className="h-5 w-5 flex items-center justify-center rounded hover:bg-secondary text-muted-foreground hover:text-foreground transition-colors shrink-0"
+          className={PATH_BAR_BUTTON_CLASS}
           title={t('parentDirectory')}
           aria-label={t('parentDirectoryAria')}
         >
@@ -134,7 +173,7 @@ export const FilerPane = memo(function FilerPane({
         </button>
         <button
           onClick={() => toggleViewMode(filerId, side)}
-          className="h-5 w-5 flex items-center justify-center rounded hover:bg-secondary text-muted-foreground hover:text-foreground transition-colors shrink-0"
+          className={PATH_BAR_BUTTON_CLASS}
           title={t(VIEW_MODE_TITLE_KEYS[nextMode])}
           aria-label={t(VIEW_MODE_TITLE_KEYS[nextMode])}
         >

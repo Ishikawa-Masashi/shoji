@@ -22,6 +22,8 @@ vi.mock('@/lib/api', () => ({
 import {
   useFilerStore,
   basename,
+  canGoBack,
+  canGoForward,
   findParentRowIndex,
   getParentPath,
   getVisibleRowCount,
@@ -29,6 +31,7 @@ import {
   sortFilerEntries,
   otherSide
 } from './filer-store'
+import type { FilerPaneState } from './filer-store'
 
 const srcChildren: DirectoryEntry[] = [
   { name: 'lib', path: '/project/src/lib', type: 'directory', extension: null, size: 0, modifiedAt: 500 },
@@ -228,6 +231,112 @@ describe('filer-store', () => {
       await useFilerStore.getState().navigateUp('f1', 'left')
 
       expect(useFilerStore.getState().filers.get('f1')?.left.cwd).toBe('/')
+    })
+  })
+
+  describe('history', () => {
+    const leftPane = (): FilerPaneState => useFilerStore.getState().filers.get('f1')!.left
+
+    it('starts at the initial cwd with nowhere to go', async () => {
+      await useFilerStore.getState().createFiler('f1', '/project')
+
+      expect(leftPane().history).toEqual(['/project'])
+      expect(canGoBack(leftPane())).toBe(false)
+      expect(canGoForward(leftPane())).toBe(false)
+    })
+
+    it('goBack returns to the previous directory', async () => {
+      await useFilerStore.getState().createFiler('f1', '/project')
+      await useFilerStore.getState().navigateTo('f1', 'left', '/project/src')
+
+      expect(canGoBack(leftPane())).toBe(true)
+      await useFilerStore.getState().goBack('f1', 'left')
+
+      expect(leftPane().cwd).toBe('/project')
+      expect(canGoBack(leftPane())).toBe(false)
+      expect(canGoForward(leftPane())).toBe(true)
+    })
+
+    it('goBack places the cursor on the directory we came from', async () => {
+      await useFilerStore.getState().createFiler('f1', '/project')
+      await useFilerStore.getState().navigateTo('f1', 'left', '/project/src')
+
+      await useFilerStore.getState().goBack('f1', 'left')
+
+      const pane = leftPane()
+      expect(pane.entries[pane.cursorIndex]?.path).toBe('/project/src')
+    })
+
+    it('goForward replays a step undone by goBack', async () => {
+      await useFilerStore.getState().createFiler('f1', '/project')
+      await useFilerStore.getState().navigateTo('f1', 'left', '/project/src')
+      await useFilerStore.getState().goBack('f1', 'left')
+
+      await useFilerStore.getState().goForward('f1', 'left')
+
+      expect(leftPane().cwd).toBe('/project/src')
+      expect(canGoForward(leftPane())).toBe(false)
+      // Walking the trail must not append to it
+      expect(leftPane().history).toEqual(['/project', '/project/src'])
+    })
+
+    it('navigating after goBack discards the forward trail', async () => {
+      await useFilerStore.getState().createFiler('f1', '/project')
+      await useFilerStore.getState().navigateTo('f1', 'left', '/project/src')
+      await useFilerStore.getState().goBack('f1', 'left')
+
+      await useFilerStore.getState().navigateTo('f1', 'left', '/other')
+
+      expect(leftPane().history).toEqual(['/project', '/other'])
+      expect(canGoForward(leftPane())).toBe(false)
+    })
+
+    it('navigateUp records a history entry', async () => {
+      await useFilerStore.getState().createFiler('f1', '/project/src')
+
+      await useFilerStore.getState().navigateUp('f1', 'left')
+
+      expect(leftPane().history).toEqual(['/project/src', '/project'])
+    })
+
+    it('does nothing at either end of the history', async () => {
+      await useFilerStore.getState().createFiler('f1', '/project')
+
+      await useFilerStore.getState().goBack('f1', 'left')
+      await useFilerStore.getState().goForward('f1', 'left')
+
+      expect(leftPane().cwd).toBe('/project')
+      expect(leftPane().historyIndex).toBe(0)
+    })
+
+    it('leaves the history untouched when a navigation fails', async () => {
+      await useFilerStore.getState().createFiler('f1', '/project')
+      mockApi.filesystem.readDirectory.mockResolvedValue({
+        success: false,
+        error: 'Not found',
+        code: 'ENOENT'
+      })
+
+      await useFilerStore.getState().navigateTo('f1', 'left', '/missing')
+
+      expect(leftPane().history).toEqual(['/project'])
+      expect(canGoBack(leftPane())).toBe(false)
+    })
+
+    it('re-entering the current directory does not add a duplicate entry', async () => {
+      await useFilerStore.getState().createFiler('f1', '/project')
+
+      await useFilerStore.getState().navigateTo('f1', 'left', '/project')
+
+      expect(leftPane().history).toEqual(['/project'])
+    })
+
+    it('keeps each pane on its own history', async () => {
+      await useFilerStore.getState().createFiler('f1', '/project')
+
+      await useFilerStore.getState().navigateTo('f1', 'left', '/project/src')
+
+      expect(canGoBack(useFilerStore.getState().filers.get('f1')!.right)).toBe(false)
     })
   })
 

@@ -11,6 +11,12 @@
   "close": "ファイラーを閉じる",
   "parentDirectory": "親ディレクトリへ移動（Backspace）",
   "parentDirectoryAria": "親ディレクトリへ移動",
+  "history": {
+    "back": "戻る（Alt+←）",
+    "backAria": "戻る",
+    "forward": "進む（Alt+→）",
+    "forwardAria": "進む"
+  },
   "viewMode": {
     "toList": "リスト表示に切り替え（T）",
     "toTree": "ツリー表示に切り替え（T）",
@@ -36,6 +42,7 @@
     "switchPane": "画面切替",
     "open": "開く",
     "parent": "親へ",
+    "history": "戻る/進む",
     "mark": "マーク",
     "syncPane": "画面同期",
     "sort": "並べ替え",
