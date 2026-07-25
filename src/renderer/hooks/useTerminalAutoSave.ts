@@ -127,11 +127,7 @@ export function serializeTerminalsForProject(
   projectId: string,
   activeTerminalId: string
 ): PersistedTerminalLayout {
-  // Panel-hosted terminals are session-only for now — they are not part of the
-  // persisted workspace/pane layout, so exclude them from the snapshot.
-  const projectTerminals = terminals.filter(
-    (t) => t.projectId === projectId && (t.location ?? 'workspace') === 'workspace'
-  )
+  const projectTerminals = terminals.filter((t) => t.projectId === projectId)
 
   const terminalSnapshots = projectTerminals.map((terminal) =>
     toPersistedTerminalSnapshot(terminal)

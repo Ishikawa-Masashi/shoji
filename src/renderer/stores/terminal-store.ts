@@ -37,8 +37,7 @@ export interface TerminalState {
     projectId: string,
     shell?: Terminal['shell'],
     cwd?: string,
-    pendingScrollback?: string[],
-    location?: 'workspace' | 'panel'
+    pendingScrollback?: string[]
   ) => Terminal
   closeTerminal: (id: string, projectId: string) => void
   renameTerminal: (id: string, name: string) => void
@@ -88,8 +87,7 @@ export const useTerminalStore = create<TerminalState>((set, get) => ({
     projectId: string,
     shell: Terminal['shell'] = 'powershell',
     cwd?: string,
-    pendingScrollback?: string[],
-    location: 'workspace' | 'panel' = 'workspace'
+    pendingScrollback?: string[]
   ): Terminal => {
     // Check global terminal limit
     const { terminals } = get()
@@ -106,7 +104,6 @@ export const useTerminalStore = create<TerminalState>((set, get) => ({
       output: [],
       pendingScrollback,
       healthStatus: 'running',
-      location,
       isHidden: false
     }
     set((state) => ({

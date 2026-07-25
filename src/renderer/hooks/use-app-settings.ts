@@ -136,6 +136,8 @@ export function useAppSettingsLoader(): void {
       let settings: AppSettings
 
       if (result.success && result.data) {
+        const migratedToDockOnlyTerminals = result.data.terminalPanelMigrated === true
+
         // Merge with defaults to handle any missing keys from older versions
         settings = { ...DEFAULT_APP_SETTINGS, ...result.data }
 
@@ -143,6 +145,16 @@ export function useAppSettingsLoader(): void {
         // xterm 6.0 removed @xterm/addon-canvas; DOM is now the built-in fallback
         if ((settings as unknown as Record<string, unknown>).terminalRenderer === 'canvas') {
           settings = { ...settings, terminalRenderer: 'dom' as const }
+        }
+
+        // Terminals used to live in workspace panes. Reveal the dock once for
+        // settings saved before the move, then persist so a later hide sticks.
+        if (!migratedToDockOnlyTerminals) {
+          settings = { ...settings, terminalPanelVisible: true, terminalPanelMigrated: true }
+          const writeResult = await persistenceApi.write(APP_SETTINGS_KEY, settings)
+          if (!writeResult.success) {
+            console.error('Failed to persist terminal panel migration:', writeResult.error)
+          }
         }
 
         setSettings(settings)

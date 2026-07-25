@@ -48,9 +48,8 @@ export interface Terminal {
   detachedOutput?: string // Raw PTY output captured while no renderer is mounted
   rendererAttachmentCount?: number // Number of mounted renderers bound to this PTY
   healthStatus?: TerminalHealthStatus // Terminal health status
-  location?: 'workspace' | 'panel' // Where the terminal is hosted; defaults to 'workspace' when unset
-  isHidden?: boolean // Whether terminal is currently hidden within the workspace/pane model
-  hiddenSince?: number // Timestamp when terminal became hidden within the workspace/pane model
+  isHidden?: boolean // Whether terminal is currently hidden within the terminal panel
+  hiddenSince?: number // Timestamp when terminal became hidden within the terminal panel
   isAppHidden?: boolean // Whether the entire app/window is currently hidden or minimized
   appHiddenSince?: number // Timestamp when the app-hidden retention window started
   hasActivity?: boolean // Whether terminal has recent output activity

@@ -151,46 +151,17 @@ async function flushShellEffect(): Promise<void> {
 }
 
 describe('WorkspaceTabBar', () => {
-  it('shows pane plus action and no pane-close side control', async () => {
-    render(
-      <WorkspaceTabBar
-        paneId="pane-a"
-        tabs={[]}
-        activeTabId={null}
-        onAddTerminal={vi.fn()}
-      />
-    )
+  it('shows no pane-close side control', async () => {
+    render(<WorkspaceTabBar paneId="pane-a" tabs={[]} activeTabId={null} />)
 
     await flushShellEffect()
 
-    expect(screen.getByTitle('Open terminal menu')).toBeInTheDocument()
+    // Terminals live in the terminal panel, so the pane has no terminal action
+    expect(screen.queryByTitle('Open terminal menu')).not.toBeInTheDocument()
 
     await waitFor(() => {
       expect(screen.queryByTitle('Close pane')).not.toBeInTheDocument()
     })
-  })
-
-  it('calls pane-scoped onAddTerminal when a shell is selected from the terminal menu', async () => {
-    const onAddTerminal = vi.fn()
-
-    render(
-      <WorkspaceTabBar
-        paneId="pane-a"
-        tabs={[]}
-        activeTabId={null}
-        onAddTerminal={onAddTerminal}
-      />
-    )
-
-    await flushShellEffect()
-
-    fireEvent.click(screen.getByTitle('Open terminal menu'))
-    fireEvent.click(screen.getByText('Bash'))
-
-    expect(onAddTerminal).toHaveBeenCalledTimes(1)
-    expect(onAddTerminal).toHaveBeenCalledWith(
-      expect.objectContaining({ name: 'bash', displayName: 'Bash', path: '/bin/bash' })
-    )
   })
 
   it('calls pane-scoped onAddBrowserTab when browser action is clicked', async () => {
@@ -352,8 +323,8 @@ describe('WorkspaceTabBar', () => {
     expect(mockCloseTab).not.toHaveBeenCalled()
   })
 
-  it('calls startTabDrag when dragging a terminal tab', async () => {
-    const tabs: WorkspaceTab[] = [{ type: 'terminal', id: 'tab-1', terminalId: 'term-1' }]
+  it('calls startTabDrag when dragging a tab', async () => {
+    const tabs: WorkspaceTab[] = [{ type: 'editor', id: 'tab-1', filePath: '/tab-1.ts' }]
 
     const { container } = render(
       <WorkspaceTabBar
@@ -390,8 +361,8 @@ describe('WorkspaceTabBar', () => {
     })
 
     const tabs: WorkspaceTab[] = [
-      { type: 'terminal', id: 'tab-1', terminalId: 'term-1' },
-      { type: 'terminal', id: 'tab-2', terminalId: 'term-2' }
+      { type: 'editor', id: 'tab-1', filePath: '/tab-1.ts' },
+      { type: 'editor', id: 'tab-2', filePath: '/tab-2.ts' }
     ]
 
     const { container } = render(
@@ -443,8 +414,8 @@ describe('WorkspaceTabBar', () => {
     })
 
     const tabs: WorkspaceTab[] = [
-      { type: 'terminal', id: 'tab-1', terminalId: 'term-1' },
-      { type: 'terminal', id: 'tab-2', terminalId: 'term-2' }
+      { type: 'editor', id: 'tab-1', filePath: '/tab-1.ts' },
+      { type: 'editor', id: 'tab-2', filePath: '/tab-2.ts' }
     ]
 
     const { container } = render(
@@ -495,8 +466,8 @@ describe('WorkspaceTabBar', () => {
     })
 
     const tabs: WorkspaceTab[] = [
-      { type: 'terminal', id: 'tab-1', terminalId: 'term-1' },
-      { type: 'terminal', id: 'tab-2', terminalId: 'term-2' }
+      { type: 'editor', id: 'tab-1', filePath: '/tab-1.ts' },
+      { type: 'editor', id: 'tab-2', filePath: '/tab-2.ts' }
     ]
 
     const { container } = render(
@@ -546,8 +517,8 @@ describe('WorkspaceTabBar', () => {
     })
 
     const tabs: WorkspaceTab[] = [
-      { type: 'terminal', id: 'tab-1', terminalId: 'term-1' },
-      { type: 'terminal', id: 'tab-2', terminalId: 'term-2' }
+      { type: 'editor', id: 'tab-1', filePath: '/tab-1.ts' },
+      { type: 'editor', id: 'tab-2', filePath: '/tab-2.ts' }
     ]
 
     const { container } = render(
@@ -585,8 +556,8 @@ describe('WorkspaceTabBar', () => {
     })
 
     const tabs: WorkspaceTab[] = [
-      { type: 'terminal', id: 'tab-1', terminalId: 'term-1' },
-      { type: 'terminal', id: 'tab-2', terminalId: 'term-2' }
+      { type: 'editor', id: 'tab-1', filePath: '/tab-1.ts' },
+      { type: 'editor', id: 'tab-2', filePath: '/tab-2.ts' }
     ]
 
     const { container } = render(

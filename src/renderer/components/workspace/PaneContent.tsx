@@ -2,59 +2,27 @@ import { useCallback, useMemo } from "react";
 import { cn } from "@/lib/utils";
 import { WorkspaceTabBar } from "./WorkspaceTabBar";
 import { DropZoneOverlay } from "./DropZoneOverlay";
-import { KeepAliveConnectedTerminal } from "@/components/terminal/KeepAliveConnectedTerminal";
 import { EditorPanel } from "@/components/editor/EditorPanel";
 import { BrowserPanel } from "@/components/browser/BrowserPanel";
 import { useWorkspaceStore, getAllLeafPanes } from "@/stores/workspace-store";
-import { useTerminalStore } from "@/stores/terminal-store";
 import { usePaneDnd } from "@/hooks/use-pane-dnd";
 import type { LeafNode } from "@/types/workspace.types";
 import type { WorkspaceTab } from "@/stores/workspace-store";
-import type { ShellInfo } from "@shared/types/ipc.types";
 
 // Import useShallow for selective re-rendering
 import { useShallow } from "zustand/shallow";
 
 interface PaneContentProps {
 	pane: LeafNode;
-	onAddTerminal?: (paneId: string, shell?: ShellInfo) => void;
 	onAddBrowserTab?: (paneId: string) => void;
-	onCloseTerminal?: (id: string, tabId: string) => void;
-	onRenameTerminal?: (id: string, name: string) => void;
 	onCloseEditorTab?: (filePath: string) => void;
-	closingTerminalIds?: string[];
-	defaultShell?: string;
 }
 
 export function PaneContent({
 	pane,
-	onAddTerminal,
 	onAddBrowserTab,
-	onCloseTerminal,
-	onRenameTerminal,
 	onCloseEditorTab,
-	closingTerminalIds = [],
-	defaultShell,
 }: PaneContentProps): React.JSX.Element {
-	const paneId = pane.id;
-
-	// CRITICAL FIX: Get terminal IDs from this pane's tabs
-	const terminalIdsInPane = useMemo(
-		() =>
-			new Set(
-				pane.tabs.filter((t) => t.type === "terminal").map((t) => t.terminalId),
-			),
-		[pane.tabs],
-	);
-
-	// CRITICAL FIX: Only subscribe to terminals' essential properties (not output!)
-	// This prevents re-renders when terminal output changes
-	const terminalsInPane = useTerminalStore(
-		useShallow((state) =>
-			state.terminals.filter((t) => terminalIdsInPane.has(t.id)),
-		),
-	);
-
 	// FIX: Batch workspace store subscriptions with useShallow to prevent cascading re-renders
 	const { activePaneId, fullscreenPaneId, setActivePane } = useWorkspaceStore(
 		useShallow((state) => ({
@@ -119,19 +87,11 @@ export function PaneContent({
 				paneId={pane.id}
 				tabs={pane.tabs}
 				activeTabId={pane.activeTabId}
-				closingTerminalIds={closingTerminalIds}
-				onAddTerminal={useMemo(
-					() => (onAddTerminal ? (shell?: ShellInfo) => onAddTerminal(pane.id, shell) : undefined),
-					[onAddTerminal, pane.id],
-				)}
 				onAddBrowserTab={useMemo(
 					() => (onAddBrowserTab ? () => onAddBrowserTab(pane.id) : undefined),
 					[onAddBrowserTab, pane.id],
 				)}
-				onCloseTerminal={onCloseTerminal}
-				onRenameTerminal={onRenameTerminal}
 				onCloseEditorTab={onCloseEditorTab}
-				defaultShell={defaultShell}
 			/>
 
 			<div className="flex-1 overflow-hidden bg-terminal-bg relative h-full">
@@ -166,45 +126,6 @@ export function PaneContent({
 							previewTranslateClass,
 						)}
 					>
-						{pane.tabs
-							.filter(
-								(t): t is WorkspaceTab & { type: "terminal" } =>
-									t.type === "terminal",
-							)
-							.map((tab, index) => {
-								const terminal = terminalsInPane.find(
-									(t) => t.id === tab.terminalId,
-								);
-								if (!terminal) {
-									return null;
-								}
-								// CRITICAL: Skip rendering if terminal doesn't have a PTY ID yet
-								// This prevents spawn loops when workspace tabs aren't fully synced
-								if (!terminal.ptyId) {
-									const isVisible = activeTab?.id === tab.id;
-									return (
-										<div
-											key={tab.id}
-											className={
-												isVisible
-													? "w-full h-full flex items-center justify-center text-muted-foreground text-sm"
-													: "hidden"
-											}
-										>
-											Connecting...
-										</div>
-									);
-								}
-								const isVisible = activeTab?.id === tab.id;
-								return (
-									<KeepAliveConnectedTerminal
-										key={tab.id}
-										terminal={terminal}
-										isVisible={isVisible}
-									/>
-								);
-							})}
-
 						{pane.tabs
 							.filter(
 								(t): t is WorkspaceTab & { type: "editor" } =>

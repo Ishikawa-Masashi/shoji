@@ -57,6 +57,12 @@ export interface AppSettings {
 	fileExplorerVisible: boolean;
 	filerVisible: boolean;
 	terminalPanelVisible: boolean;
+	/**
+	 * One-time marker for the move to the dock-only terminal model. Settings
+	 * saved before it exists get the dock revealed once, so terminals that used
+	 * to live in workspace panes are not left behind a hidden panel.
+	 */
+	terminalPanelMigrated: boolean;
 }
 
 // Terminal buffer size options
@@ -130,7 +136,9 @@ export const DEFAULT_APP_SETTINGS: AppSettings = {
 	sidebarVisible: true,
 	fileExplorerVisible: true,
 	filerVisible: false,
-	terminalPanelVisible: false,
+	// The dock is the only host for terminals, so it starts open
+	terminalPanelVisible: true,
+	terminalPanelMigrated: true,
 };
 
 // Persistence key for app settings

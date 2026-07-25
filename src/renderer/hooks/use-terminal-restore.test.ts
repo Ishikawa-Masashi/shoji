@@ -83,10 +83,8 @@ vi.mock('../stores/terminal-store', () => ({
 }))
 
 const mockWorkspaceStore = {
-  ensureTerminalTab: vi.fn(),
   getActivePaneLeaf: vi.fn(() => ({ id: 'pane-active', type: 'leaf', tabs: [], activeTabId: null })),
   setActiveTab: vi.fn(),
-  remapTerminalTabs: vi.fn(),
   root: {
     type: 'leaf',
     id: 'pane-active',
@@ -126,7 +124,6 @@ beforeEach(() => {
     tabs: [],
     activeTabId: null
   } as PaneNode
-  mockWorkspaceStore.remapTerminalTabs.mockReset()
   mockWorkspaceStore.getActivePaneLeaf.mockReturnValue({
     id: 'pane-active',
     type: 'leaf',
@@ -230,7 +227,7 @@ describe('useTerminalRestore', () => {
     })
   })
 
-  it('uses the pane containing the restored terminal tab when selecting a live terminal', async () => {
+  it('selects the persisted terminal without touching the pane tree', async () => {
     mockTerminalStoreState.terminals = [
       { id: 'a-live', projectId: 'project-a', name: 'A', shell: 'bash', ptyId: 'pty-a' }
     ]
@@ -247,27 +244,6 @@ describe('useTerminalRestore', () => {
       ],
       updatedAt: '2026-03-09T00:00:00.000Z'
     })
-    mockWorkspaceStore.root = {
-      type: 'split',
-      id: 'split-root',
-      direction: 'horizontal',
-      sizes: [50, 50],
-      children: [
-        { type: 'leaf', id: 'pane-other', tabs: [], activeTabId: null },
-        {
-          type: 'leaf',
-          id: 'pane-restored',
-          tabs: [{ type: 'terminal', id: 'term-a-live', terminalId: 'a-live' }],
-          activeTabId: null
-        }
-      ]
-    } as PaneNode
-    mockWorkspaceStore.getActivePaneLeaf.mockReturnValue({
-      id: 'pane-active',
-      type: 'leaf',
-      tabs: [],
-      activeTabId: null
-    })
 
     renderHook(() => {
       mockProjectState.activeProjectId = 'project-a'
@@ -275,9 +251,11 @@ describe('useTerminalRestore', () => {
     })
 
     await waitFor(() => {
-      expect(mockWorkspaceStore.setActiveTab).toHaveBeenCalledWith('pane-restored', 'term-a-live')
       expect(mockTerminalStoreState.selectTerminal).toHaveBeenCalledWith('a-live')
     })
+
+    // Terminals live in the terminal panel — restoring must not add pane tabs
+    expect(mockWorkspaceStore.setActiveTab).not.toHaveBeenCalled()
   })
 
   it('does not apply cancelled live-terminal restore state after a project switch', async () => {
@@ -309,7 +287,7 @@ describe('useTerminalRestore', () => {
     rerender({ projectId: 'project-b' })
 
     await waitFor(() => {
-      expect(mockWorkspaceStore.setActiveTab).toHaveBeenCalledWith('pane-active', 'term-b-live')
+      expect(mockTerminalStoreState.selectTerminal).toHaveBeenCalledWith('b-live')
     })
 
     projectALayout.resolve?.(null)
@@ -318,10 +296,9 @@ describe('useTerminalRestore', () => {
       expect(mockLoadPersistedTerminals).toHaveBeenCalledTimes(2)
     })
 
-    expect(mockWorkspaceStore.setActiveTab).toHaveBeenCalledTimes(1)
-    expect(mockWorkspaceStore.ensureTerminalTab).toHaveBeenCalledWith('b-live', undefined, true)
-    expect(mockWorkspaceStore.ensureTerminalTab).not.toHaveBeenCalledWith('a-live', undefined, true)
+    // The cancelled project-a restore must not select its terminal
     expect(mockTerminalStoreState.selectTerminal).toHaveBeenCalledWith('b-live')
+    expect(mockTerminalStoreState.selectTerminal).not.toHaveBeenCalledWith('a-live')
   })
 
   it('does not spawn a fallback terminal after cancelled restore errors', async () => {
@@ -354,7 +331,7 @@ describe('useTerminalRestore', () => {
       rerender({ projectId: 'project-b' })
 
       await waitFor(() => {
-        expect(mockWorkspaceStore.setActiveTab).toHaveBeenCalledWith('pane-active', 'term-b-live')
+        expect(mockTerminalStoreState.selectTerminal).toHaveBeenCalledWith('b-live')
         expect(mockTerminalStoreState.selectTerminal).toHaveBeenCalledWith('b-live')
       })
 
@@ -428,7 +405,6 @@ describe('useTerminalRestore', () => {
     ]
 
     await waitFor(() => {
-      expect(mockWorkspaceStore.setActiveTab).toHaveBeenCalledWith('pane-active', 'term-b-live')
       expect(mockTerminalStoreState.selectTerminal).toHaveBeenCalledWith('b-live')
     })
 
@@ -536,7 +512,7 @@ describe('useTerminalRestore', () => {
     ]
 
     await waitFor(() => {
-      expect(mockWorkspaceStore.setActiveTab).toHaveBeenCalledWith('pane-active', 'term-b-live')
+      expect(mockTerminalStoreState.selectTerminal).toHaveBeenCalledWith('b-live')
     })
 
     spawnGate.resolve?.({ success: true, data: { id: 'pty-orphan' } })
@@ -614,7 +590,6 @@ describe('useTerminalRestore', () => {
     rerender({ projectId: 'project-b' })
 
     await waitFor(() => {
-      expect(mockWorkspaceStore.setActiveTab).toHaveBeenCalledWith('pane-active', 'term-b-live')
       expect(mockTerminalStoreState.selectTerminal).toHaveBeenCalledWith('b-live')
     })
 

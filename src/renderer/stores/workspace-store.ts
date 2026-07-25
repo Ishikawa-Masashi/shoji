@@ -8,15 +8,13 @@ import type {
   DropPosition
 } from '@/types/workspace.types'
 
+/**
+ * Terminals are hosted exclusively by the bottom terminal panel, so panes only
+ * ever carry editor and browser tabs.
+ */
 export type WorkspaceTab =
-  | { type: 'terminal'; id: string; terminalId: string }
   | { type: 'editor'; id: string; filePath: string }
   | { type: 'browser'; id: string; browserTabId: string }
-
-// CRITICAL: Global lock to prevent syncTerminalTabs from running multiple times concurrently
-// This prevents duplicate tab creation during rapid state changes
-let SYNC_TERMINAL_TABS_LOCK = false
-let SYNC_CALL_COUNT = 0
 
 // --- Tree helper functions ---
 
@@ -160,16 +158,12 @@ export interface WorkspaceState {
   // Legacy compat helpers — derived from tree
   getActiveTab: () => WorkspaceTab | undefined
   getActivePaneLeaf: () => LeafNode | null
-  syncTerminalTabs: (terminalIds: string[]) => void
   clearEditorTabs: () => void
   resetLayout: () => void
   loadProjectWorkspace: (root: PaneNode, activePaneId?: string | null) => void
   syncEditorTabs: (filePaths: string[], activeTabId?: string | null) => void
-  remapTerminalTabs: (idMap: Record<string, string>) => void
 
   // New tab helpers
-  addTerminalTab: (terminalId: string, targetPaneId?: string) => void
-  ensureTerminalTab: (terminalId: string, targetPaneId?: string, makeActive?: boolean) => void
   addEditorTab: (filePath: string, targetPaneId?: string) => void
   addBrowserTab: (browserTabId: string, targetPaneId?: string) => void
   removeTab: (tabId: string) => void
@@ -178,10 +172,6 @@ export interface WorkspaceState {
 
 function makeBrowserTabId(browserTabId: string): string {
   return 'browser-' + browserTabId
-}
-
-function terminalTabId(terminalId: string): string {
-  return 'term-' + terminalId
 }
 
 function editorTabId(filePath: string): string {
@@ -572,55 +562,6 @@ export const useWorkspaceStore = create<WorkspaceState>((set, get) => {
       return pane
     },
 
-    addTerminalTab: (terminalId: string, targetPaneId?: string): void => {
-      const id = terminalTabId(terminalId)
-      const { root, activePaneId } = get()
-      const paneId = targetPaneId ?? activePaneId
-
-      // Check if already exists in any pane
-      const existing = findPaneContainingTab(root, id)
-      if (existing) {
-        // Just activate it
-        const { fullscreenPaneId } = get()
-        set({
-          root: updateLeaf(root, existing.id, (l) => ({ ...l, activeTabId: id })),
-          activePaneId: resolveActivePaneId(fullscreenPaneId, existing.id)
-        })
-        return
-      }
-
-      const tab: WorkspaceTab = { type: 'terminal', id, terminalId }
-      get().addTabToPane(paneId, tab)
-    },
-
-    ensureTerminalTab: (terminalId: string, targetPaneId?: string, makeActive: boolean = false): void => {
-      const id = terminalTabId(terminalId)
-      const { root, activePaneId } = get()
-      const paneId = targetPaneId ?? activePaneId
-      const existing = findPaneContainingTab(root, id)
-
-      if (existing) {
-        return
-      }
-
-      const tab: WorkspaceTab = { type: 'terminal', id, terminalId }
-      if (makeActive) {
-        get().addTabToPane(paneId, tab)
-        return
-      }
-
-      const pane = findPaneById(root, paneId)
-      if (!pane || pane.type !== 'leaf') {
-        return
-      }
-
-      const newRoot = updateLeaf(root, paneId, (leaf) => ({
-        ...leaf,
-        tabs: [...leaf.tabs, tab]
-      }))
-      set({ root: newRoot })
-    },
-
     addEditorTab: (filePath: string, targetPaneId?: string): void => {
       const id = editorTabId(filePath)
       const { root, activePaneId } = get()
@@ -666,73 +607,6 @@ export const useWorkspaceStore = create<WorkspaceState>((set, get) => {
       const pane = findPaneContainingTab(root, tabId)
       if (pane) {
         void get().closeTab(pane.id, tabId)
-      }
-    },
-
-    syncTerminalTabs: (terminalIds: string[]): void => {
-      // CRITICAL: Skip if sync is already in progress to prevent duplicate tab creation
-      if (SYNC_TERMINAL_TABS_LOCK) {
-        console.warn('[syncTerminalTabs] SKIPPED: sync already in progress', { callCount: ++SYNC_CALL_COUNT })
-        return
-      }
-
-      SYNC_TERMINAL_TABS_LOCK = true
-      SYNC_CALL_COUNT++
-
-      try {
-        const { root } = get()
-        const terminalTabIds = new Set(terminalIds.map(terminalTabId))
-        const allLeaves = getAllLeafPanes(root)
-
-        let newRoot = root
-
-        // Remove orphaned terminal tabs from all panes
-        for (const leaf of allLeaves) {
-          const hasOrphans = leaf.tabs.some(
-            (t) => t.type === 'terminal' && !terminalTabIds.has(t.id)
-          )
-          if (hasOrphans) {
-            newRoot = updateLeaf(newRoot, leaf.id, (l) => {
-              const newTabs = l.tabs.filter(
-                (t) => t.type !== 'terminal' || terminalTabIds.has(t.id)
-              )
-              let newActive = l.activeTabId
-              if (newActive && !newTabs.some((t) => t.id === newActive)) {
-                newActive = newTabs.length > 0 ? newTabs[newTabs.length - 1].id : null
-              }
-              return { ...l, tabs: newTabs, activeTabId: newActive }
-            })
-          }
-        }
-
-        // Add missing terminal tabs to the active pane
-        const { activePaneId } = get()
-        const existingTerminalIds = new Set<string>()
-        getAllLeafPanes(newRoot).forEach((leaf) => {
-          leaf.tabs.forEach((t) => {
-            if (t.type === 'terminal') existingTerminalIds.add(t.id)
-          })
-        })
-
-        for (const tid of terminalIds) {
-          const id = terminalTabId(tid)
-          if (!existingTerminalIds.has(id)) {
-            newRoot = updateLeaf(newRoot, activePaneId, (leaf) => ({
-              ...leaf,
-              tabs: [...leaf.tabs, { type: 'terminal' as const, id, terminalId: tid }],
-              activeTabId: id
-            }))
-          }
-        }
-
-        const normalizedRoot = normalizePaneTree(newRoot)
-        set((state) => ({
-          root: normalizedRoot,
-          fullscreenPaneId: resolveFullscreenPaneId(normalizedRoot, state.fullscreenPaneId)
-        }))
-      } finally {
-        // CRITICAL: Always release the lock
-        SYNC_TERMINAL_TABS_LOCK = false
       }
     },
 
@@ -805,14 +679,11 @@ export const useWorkspaceStore = create<WorkspaceState>((set, get) => {
       }))
 
       newRoot = updateLeaf(newRoot, activePaneId, (leaf) => {
-        const termTabs = leaf.tabs.filter((t) => t.type === 'terminal')
-        const existingNonEditorNonTerminal = leaf.tabs.filter(
-          (t) => t.type !== 'terminal' && t.type !== 'editor'
-        )
+        const existingNonEditorTabs = leaf.tabs.filter((t) => t.type !== 'editor')
         const dedupedEditorTabs = editorTabs.filter(
           (editorTab, index, arr) => arr.findIndex((t) => t.id === editorTab.id) === index
         )
-        const newTabs = [...termTabs, ...existingNonEditorNonTerminal, ...dedupedEditorTabs]
+        const newTabs = [...existingNonEditorTabs, ...dedupedEditorTabs]
         let newActive = restoredActiveTabId ?? null
         if (!newActive || !newTabs.some((t) => t.id === newActive)) {
           newActive = newTabs.length > 0 ? newTabs[newTabs.length - 1].id : null
@@ -824,85 +695,6 @@ export const useWorkspaceStore = create<WorkspaceState>((set, get) => {
       set((state) => ({
         root: normalizedRoot,
         fullscreenPaneId: resolveFullscreenPaneId(normalizedRoot, state.fullscreenPaneId)
-      }))
-    },
-
-    remapTerminalTabs: (idMap: Record<string, string>): void => {
-      const { root, activePaneId } = get()
-      const mappedEntries = Object.entries(idMap).filter(([oldId, newId]) => oldId && newId)
-      if (mappedEntries.length === 0) {
-        return
-      }
-
-      const byOldId = new Map(mappedEntries)
-      const byOldTabId = new Map(mappedEntries.map(([oldId, newId]) => [terminalTabId(oldId), terminalTabId(newId)]))
-
-      const remapNode = (node: PaneNode): PaneNode => {
-        if (node.type === 'leaf') {
-          const remappedTabs = node.tabs.flatMap((tab): WorkspaceTab[] => {
-            if (tab.type !== 'terminal') {
-              return [tab]
-            }
-
-            const mappedTerminalId = byOldId.get(tab.terminalId)
-            if (!mappedTerminalId) {
-              return [tab]
-            }
-
-            const mappedTabId = terminalTabId(mappedTerminalId)
-
-            if (
-              node.tabs.some(
-                (existing) =>
-                  existing.type === 'terminal' &&
-                  existing.id === mappedTabId &&
-                  existing.terminalId === mappedTerminalId
-              )
-            ) {
-              return []
-            }
-
-            return [
-              {
-                type: 'terminal',
-                id: mappedTabId,
-                terminalId: mappedTerminalId
-              }
-            ]
-          })
-
-          let activeTabId = node.activeTabId
-          if (activeTabId && byOldTabId.has(activeTabId)) {
-            activeTabId = byOldTabId.get(activeTabId)!
-          }
-
-          if (activeTabId && !remappedTabs.some((tab) => tab.id === activeTabId)) {
-            activeTabId = remappedTabs.length > 0 ? remappedTabs[remappedTabs.length - 1].id : null
-          }
-
-          return {
-            ...node,
-            tabs: remappedTabs,
-            activeTabId
-          }
-        }
-
-        return {
-          ...node,
-          children: node.children.map(remapNode)
-        }
-      }
-
-      const remappedRoot = normalizePaneTree(remapNode(root))
-      const leaves = getAllLeafPanes(remappedRoot)
-      const nextActivePaneId = leaves.some((leaf) => leaf.id === activePaneId)
-        ? activePaneId
-        : leaves[0]?.id ?? remappedRoot.id
-
-      set((state) => ({
-        root: remappedRoot,
-        activePaneId: nextActivePaneId,
-        fullscreenPaneId: resolveFullscreenPaneId(remappedRoot, state.fullscreenPaneId)
       }))
     },
 
@@ -967,13 +759,11 @@ export function usePaneRoot(): PaneNode {
 
 export function useWorkspaceActions(): Pick<
   WorkspaceState,
-  | 'addTerminalTab'
   | 'addEditorTab'
   | 'addBrowserTab'
   | 'removeTab'
   | 'setActiveTab'
   | 'reorderTabsInPane'
-  | 'syncTerminalTabs'
   | 'clearEditorTabs'
   | 'syncEditorTabs'
   | 'getNextTabId'
@@ -990,13 +780,11 @@ export function useWorkspaceActions(): Pick<
 > {
   return useWorkspaceStore(
     useShallow((state) => ({
-      addTerminalTab: state.addTerminalTab,
       addEditorTab: state.addEditorTab,
       addBrowserTab: state.addBrowserTab,
       removeTab: state.removeTab,
       setActiveTab: state.setActiveTab,
       reorderTabsInPane: state.reorderTabsInPane,
-      syncTerminalTabs: state.syncTerminalTabs,
       clearEditorTabs: state.clearEditorTabs,
       syncEditorTabs: state.syncEditorTabs,
       getNextTabId: state.getNextTabId,
@@ -1014,17 +802,9 @@ export function useWorkspaceActions(): Pick<
   )
 }
 
-export { terminalTabId, editorTabId, makeBrowserTabId as browserTabId }
+export { editorTabId, makeBrowserTabId as browserTabId }
 
-// Derive active terminal/editor from pane tree (source of truth)
-export function getActiveTerminalIdFromTree(state: WorkspaceState): string | null {
-  const pane = findPaneById(state.root, state.activePaneId)
-  if (!pane || pane.type !== 'leaf') return null
-  const activeTab = pane.tabs.find((t) => t.id === pane.activeTabId)
-  if (activeTab?.type === 'terminal') return activeTab.terminalId
-  return null
-}
-
+// Derive the active editor from the pane tree (source of truth)
 export function getActiveFilePathFromTree(state: WorkspaceState): string | null {
   const pane = findPaneById(state.root, state.activePaneId)
   if (!pane || pane.type !== 'leaf') return null

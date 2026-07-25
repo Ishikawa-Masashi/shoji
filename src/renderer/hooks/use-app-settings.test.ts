@@ -84,6 +84,44 @@ describe('use-app-settings', () => {
     })
   })
 
+  it('reveals the terminal dock once for settings saved before the dock-only move', async () => {
+    const { terminalPanelMigrated: _migrated, ...legacySettings } = DEFAULT_APP_SETTINGS
+    mockPersistenceRead.mockResolvedValueOnce({
+      success: true,
+      data: { ...legacySettings, terminalPanelVisible: false }
+    })
+
+    renderHook(() => useAppSettingsLoader())
+
+    await waitFor(() => {
+      expect(useAppSettingsStore.getState().settings.terminalPanelVisible).toBe(true)
+    })
+    // Persisted, so a later hide is not undone on the next launch
+    expect(mockPersistenceWrite).toHaveBeenCalledWith(
+      APP_SETTINGS_KEY,
+      expect.objectContaining({ terminalPanelVisible: true, terminalPanelMigrated: true })
+    )
+  })
+
+  it('keeps the terminal dock hidden once the migration has run', async () => {
+    mockPersistenceRead.mockResolvedValueOnce({
+      success: true,
+      data: {
+        ...DEFAULT_APP_SETTINGS,
+        terminalPanelVisible: false,
+        terminalPanelMigrated: true
+      }
+    })
+
+    renderHook(() => useAppSettingsLoader())
+
+    await waitFor(() => {
+      expect(useAppSettingsStore.getState().isLoaded).toBe(true)
+    })
+    expect(useAppSettingsStore.getState().settings.terminalPanelVisible).toBe(false)
+    expect(mockPersistenceWrite).not.toHaveBeenCalled()
+  })
+
   it('updates panel visibility with immediate persistence write', async () => {
     const { result } = renderHook(() => useUpdatePanelVisibility())
 

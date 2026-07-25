@@ -60,7 +60,9 @@ Rust 側のコマンドは `IpcResult<T>` で統一されており、レンダ�
 
 状態は `src/renderer/stores/` の Zustand ストアが持ち、副作用は `src/renderer/hooks/` のフックが担います。React Query は非同期キャッシュ層であって、アプリ状態の置き場ではありません。新しいグローバル状態の仕組みを足す前に既存ストアのパターンを踏襲してください。
 
-主要ドメインは workspace（ペインツリー）／terminal／editor／browser-session／project で、`workspace-store.ts` のペインツリーを `PaneRenderer.tsx` が再帰的に描画し、`PaneContent.tsx` が葉ノードを端末・エディタ・ブラウザの各サーフェスに対応付けます。ここがこのアプリを「ターミナル」ではなく「ワークスペースシェル」たらしめている中核です。
+主要ドメインは workspace（ペインツリー）／terminal／editor／browser-session／project で、`workspace-store.ts` のペインツリーを `PaneRenderer.tsx` が再帰的に描画し、`PaneContent.tsx` が葉ノードをエディタ・ブラウザの各サーフェスに対応付けます。ここがこのアプリを「ターミナル」ではなく「ワークスペースシェル」たらしめている中核です。
+
+ターミナルはペインツリーには入らず、下辺ドックの `TerminalPanel.tsx` が唯一のホストです（`WorkspaceTab` に terminal 種別は存在しません）。新規ターミナルの生成経路は `hooks/use-panel-terminal.ts` の `useCreatePanelTerminal` に一本化されており、ショートカットもコマンドパレットもここを通してドックを開きます。
 
 ### 2つのブートストラップ
 

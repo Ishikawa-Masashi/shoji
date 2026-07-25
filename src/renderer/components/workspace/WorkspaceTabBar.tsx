@@ -1,31 +1,18 @@
 import { useState, useRef, useEffect, useCallback } from "react";
 import { useShallow } from "zustand/shallow";
-import {
-	Terminal as TerminalIcon,
-	X as XIcon,
-	Edit2,
-	Loader2,
-	Skull,
-	Globe,
-	Maximize2,
-	Minimize2,
-} from "lucide-react";
+import { X as XIcon, Globe, Maximize2, Minimize2 } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { EditorTab } from "./EditorTab";
-import { Skeleton } from "@/components/ui/skeleton";
 import { useWorkspaceStore, useLeafCount, editorTabId } from "@/stores/workspace-store";
 import { useEditorStore } from "@/stores/editor-store";
-import { useTerminalStore } from "@/stores/terminal-store";
 import { usePaneDnd } from "@/hooks/use-pane-dnd";
 import type { WorkspaceTab } from "@/stores/workspace-store";
-import type { ShellInfo, DetectedShells } from "@shared/types/ipc.types";
-import type { Terminal } from "@/types/project";
 import type { TabReorderPosition } from "@/types/workspace.types";
 import { ContextMenu } from "@/components/ContextMenu";
 import { useBrowserSessionStore } from "@/stores/browser-session-store";
 import { useAnnotationStore } from "@/stores/annotation-store";
-import { shellApi, clipboardApi } from "@/lib/api";
-import { browserTabHide, browserTabShow } from "@/lib/browser-api";
+import { clipboardApi } from "@/lib/api";
+import { browserTabShow } from "@/lib/browser-api";
 
 // Helper to compute drop position from mouse coordinates
 function computeTabPosition(
@@ -36,191 +23,6 @@ function computeTabPosition(
 	const x = clientX - rect.left;
 	const halfWidth = rect.width / 2;
 	return x < halfWidth ? "before" : "after";
-}
-
-// Inline TerminalTab matching the style from TerminalTabBar
-
-interface TerminalTabInlineProps {
-	terminal: Terminal;
-	isActive: boolean;
-	isDragging: boolean;
-	isDropTarget: boolean;
-	dropPosition: TabReorderPosition | null;
-	isClosing?: boolean;
-	onSelect: () => void;
-	onClose: () => void;
-	onRename: (name: string) => void;
-	onDragStart: (e: React.DragEvent) => void;
-	onDragOver: (e: React.DragEvent) => void;
-	onDragLeave: () => void;
-	onDrop: (e: React.DragEvent) => void;
-}
-
-function TerminalTabInline({
-	terminal,
-	isActive,
-	isDragging,
-	isDropTarget,
-	dropPosition,
-	isClosing = false,
-	onSelect,
-	onClose,
-	onRename,
-	onDragStart,
-	onDragOver,
-	onDragLeave,
-	onDrop,
-}: TerminalTabInlineProps): React.JSX.Element {
-	const [isEditing, setIsEditing] = useState(false);
-	const [editName, setEditName] = useState(terminal.name);
-	const [contextMenu, setContextMenu] = useState<{
-		x: number;
-		y: number;
-	} | null>(null);
-	const inputRef = useRef<HTMLInputElement>(null);
-
-	useEffect(() => {
-		if (isEditing && inputRef.current) {
-			inputRef.current.focus();
-			inputRef.current.select();
-		}
-	}, [isEditing]);
-
-	const handleDoubleClick = useCallback(() => {
-		setEditName(terminal.name);
-		setIsEditing(true);
-	}, [terminal.name]);
-
-	const handleSave = useCallback(() => {
-		const trimmedName = editName.trim();
-		if (trimmedName && trimmedName !== terminal.name) {
-			onRename(trimmedName);
-		}
-		setIsEditing(false);
-	}, [editName, terminal.name, onRename]);
-
-	const handleCancel = useCallback(() => {
-		setEditName(terminal.name);
-		setIsEditing(false);
-	}, [terminal.name]);
-
-	return (
-		<>
-			<div
-				draggable={!isEditing}
-				onDragStart={onDragStart}
-				onDragOver={onDragOver}
-				onDragLeave={onDragLeave}
-				onDrop={onDrop}
-				onClick={onSelect}
-				onContextMenu={(e) => {
-					e.preventDefault();
-					e.stopPropagation();
-					setContextMenu({ x: e.clientX, y: e.clientY });
-				}}
-				className={cn(
-					"relative h-full px-3 flex items-center border-r border-border min-w-[100px] cursor-pointer group transition-all duration-150 ease-out border-b-2 border-b-transparent",
-					isActive
-						? "bg-background border-b-primary"
-						: "hover:bg-secondary/50 text-muted-foreground",
-					isDragging && "opacity-50 scale-[0.98]",
-				)}
-			>
-				{/* Drop indicator line */}
-				{isDropTarget && dropPosition === "before" && (
-					<div className="absolute left-0 top-1 bottom-1 w-0.5 bg-primary rounded-full" />
-				)}
-				{isDropTarget && dropPosition === "after" && (
-					<div className="absolute right-0 top-1 bottom-1 w-0.5 bg-primary rounded-full" />
-				)}
-
-				<TerminalIcon
-					size={12}
-					className={cn("mr-2", isActive ? "text-primary" : "")}
-				/>
-				{isEditing ? (
-					<input
-						ref={inputRef}
-						type="text"
-						value={editName}
-						onChange={(e) => setEditName(e.target.value)}
-						onKeyDown={(e) => {
-							if (e.key === "Enter") {
-								e.preventDefault();
-								handleSave();
-							} else if (e.key === "Escape") {
-								e.preventDefault();
-								handleCancel();
-							}
-						}}
-						onBlur={handleSave}
-						onClick={(e) => e.stopPropagation()}
-						className="text-[11px] font-medium bg-transparent border-b border-primary outline-none w-full"
-					/>
-				) : (
-					<span
-						onDoubleClick={handleDoubleClick}
-						className={cn("text-[11px] font-medium", isActive && "text-foreground")}
-					>
-						{terminal.name}
-					</span>
-				)}
-				<button
-					onClick={(e) => {
-						e.stopPropagation();
-						if (!isClosing) {
-							onClose();
-						}
-					}}
-					disabled={isClosing}
-					className="ml-auto p-0.5 rounded-md hover:bg-secondary opacity-0 group-hover:opacity-100 transition-opacity disabled:opacity-100 disabled:cursor-wait"
-				>
-					{isClosing ? (
-						<Loader2 size={11} className="animate-spin" />
-					) : (
-						<XIcon size={11} />
-					)}
-				</button>
-			</div>
-
-			{contextMenu && (
-				<ContextMenu
-					items={[
-						{
-							label: "Rename",
-							icon: <Edit2 size={12} />,
-							onClick: () => {
-								setEditName(terminal.name);
-								setIsEditing(true);
-							},
-						},
-						{
-							label: "Close",
-							icon: <XIcon size={12} />,
-							onClick: () => {
-								if (!isClosing) {
-									onClose();
-								}
-							},
-						},
-						{
-							label: "Kill Process",
-							icon: <Skull size={12} />,
-							onClick: () => {
-								if (!isClosing) {
-									onClose();
-								}
-							},
-							variant: "danger",
-						},
-					]}
-					x={contextMenu.x}
-					y={contextMenu.y}
-					onClose={() => setContextMenu(null)}
-				/>
-			)}
-		</>
-	);
 }
 
 interface EditorTabWrapperProps {
@@ -415,26 +217,16 @@ interface WorkspaceTabBarProps {
 	paneId: string;
 	tabs: WorkspaceTab[];
 	activeTabId: string | null;
-	closingTerminalIds?: string[];
-	onAddTerminal?: (shell?: ShellInfo) => void;
 	onAddBrowserTab?: () => void;
-	onCloseTerminal?: (id: string, tabId: string) => void;
-	onRenameTerminal?: (id: string, name: string) => void;
 	onCloseEditorTab?: (filePath: string) => void;
-	defaultShell?: string;
 }
 
 export function WorkspaceTabBar({
 	paneId,
 	tabs,
 	activeTabId,
-	closingTerminalIds = [],
-	onAddTerminal,
 	onAddBrowserTab,
-	onCloseTerminal,
-	onRenameTerminal,
 	onCloseEditorTab,
-	defaultShell,
 }: WorkspaceTabBarProps): React.JSX.Element {
 	const { setActiveTab, setActivePane, fullscreenPaneId, togglePaneFullscreen } =
 		useWorkspaceStore(
@@ -455,45 +247,8 @@ export function WorkspaceTabBar({
 		handleTabReorder,
 	} = usePaneDnd();
 
-	const [isTerminalMenuOpen, setIsTerminalMenuOpen] = useState(false);
-	const [shells, setShells] = useState<DetectedShells | null>(null);
-	const [loading, setLoading] = useState(true);
 	const [hasOverflow, setHasOverflow] = useState(false);
-	const terminalMenuRef = useRef<HTMLDivElement>(null);
 	const tabsContainerRef = useRef<HTMLDivElement>(null);
-
-	useEffect(() => {
-		const fetchShells = async (): Promise<void> => {
-			try {
-				const result = await shellApi.getAvailableShells();
-				if (result.success) {
-					setShells(result.data);
-				}
-			} catch {
-				setShells(null);
-			} finally {
-				setLoading(false);
-			}
-		};
-		void fetchShells();
-	}, []);
-
-	useEffect(() => {
-		const handleClickOutside = (e: globalThis.MouseEvent): void => {
-			if (
-				terminalMenuRef.current &&
-				!terminalMenuRef.current.contains(e.target as Node)
-			) {
-				setIsTerminalMenuOpen(false);
-			}
-		};
-		if (isTerminalMenuOpen) {
-			document.addEventListener("mousedown", handleClickOutside);
-		}
-		return () => {
-			document.removeEventListener("mousedown", handleClickOutside);
-		};
-	}, [isTerminalMenuOpen]);
 
 	useEffect(() => {
 		const checkOverflow = (): void => {
@@ -507,35 +262,16 @@ export function WorkspaceTabBar({
 		return () => window.removeEventListener("resize", checkOverflow);
 	}, [tabs.length]);
 
-	// Native child webviews paint above the DOM, so the terminal popover would be
-	// obscured unless we temporarily hide browser webviews while the menu is open.
+	// Native child webviews paint above the DOM, so the active browser tab has to
+	// be re-shown explicitly whenever the pane's tab selection changes.
 	useEffect(() => {
-		const browserTabs = tabs.filter(
+		const activeBrowserTab = tabs.find(
 			(tab): tab is WorkspaceTab & { type: "browser"; browserTabId: string } =>
-				tab.type === "browser",
+				tab.type === "browser" && tab.id === activeTabId,
 		);
-		if (browserTabs.length === 0) return;
-
-		const hideAll = (tabsToHide: Array<{ browserTabId: string }>): void => {
-			for (const tab of tabsToHide) {
-				void browserTabHide(tab.browserTabId).catch(console.error);
-			}
-		};
-
-		const showActive = (activeBrowserTab?: { browserTabId: string }): void => {
-			if (activeBrowserTab) {
-				void browserTabShow(activeBrowserTab.browserTabId).catch(console.error);
-			}
-		};
-
-		if (isTerminalMenuOpen) {
-			hideAll(browserTabs);
-			return;
-		}
-
-		const activeBrowserTab = browserTabs.find((tab) => tab.id === activeTabId);
-		showActive(activeBrowserTab);
-	}, [isTerminalMenuOpen, tabs, activeTabId]);
+		if (!activeBrowserTab) return;
+		void browserTabShow(activeBrowserTab.browserTabId).catch(console.error);
+	}, [tabs, activeTabId]);
 
 	const handleWheel = useCallback((e: React.WheelEvent<HTMLDivElement>) => {
 		if (tabsContainerRef.current) {
@@ -543,16 +279,6 @@ export function WorkspaceTabBar({
 			tabsContainerRef.current.scrollLeft += e.deltaY;
 		}
 	}, []);
-
-	const handleSelectShell = useCallback(
-		(shell: ShellInfo) => {
-			if (onAddTerminal) {
-				onAddTerminal(shell);
-			}
-			setIsTerminalMenuOpen(false);
-		},
-		[onAddTerminal],
-	);
 
 	const handleCloseEditorTab = useCallback(
 		(filePath: string) => {
@@ -663,15 +389,6 @@ export function WorkspaceTabBar({
 		[dragPayload, paneId, handleTabReorder],
 	);
 
-	const sortedShells = shells?.available?.slice().sort((a, b) => {
-		if (defaultShell) {
-			if (a.name === defaultShell) return -1;
-			if (b.name === defaultShell) return 1;
-		}
-		return a.displayName.localeCompare(b.displayName);
-	});
-
-	const terminalStoreTerminals = useTerminalStore((state) => state.terminals);
 	const isFullscreenPane = fullscreenPaneId === paneId;
 
 	// Check if this tab is being dragged
@@ -713,42 +430,7 @@ export function WorkspaceTabBar({
 
 							return (
 								<div key={tab.id} className="list-none h-full">
-									{tab.type === "terminal" ? (
-										(() => {
-											const terminal = terminalStoreTerminals.find(
-												(t) => t.id === tab.terminalId,
-											);
-											if (!terminal) return null;
-											return (
-												<TerminalTabInline
-													terminal={terminal}
-													isActive={tab.id === activeTabId}
-													isDragging={dragging}
-													isDropTarget={isTarget}
-													dropPosition={position}
-													isClosing={closingTerminalIds.includes(
-														tab.terminalId,
-													)}
-													onSelect={() => {
-														setActiveTab(paneId, tab.id);
-														setActivePane(paneId);
-													}}
-													onClose={() => {
-														if (onCloseTerminal)
-															onCloseTerminal(tab.terminalId, tab.id);
-													}}
-													onRename={(name) => {
-														if (onRenameTerminal)
-															onRenameTerminal(tab.terminalId, name);
-													}}
-													onDragStart={(e) => handleTabDragStart(tab.id, e)}
-													onDragOver={(e) => handleTabDragOver(tab.id, e)}
-													onDragLeave={handleTabDragLeave}
-													onDrop={(e) => handleTabDrop(tab.id, e)}
-												/>
-											);
-										})()
-									) : tab.type === "editor" ? (
+									{tab.type === "editor" ? (
 										<EditorTabWrapper
 											tab={
 												tab as { type: "editor"; id: string; filePath: string }
@@ -820,57 +502,6 @@ export function WorkspaceTabBar({
 						{isFullscreenPane ? <Minimize2 size={12} /> : <Maximize2 size={12} />}
 					</button>
 				)}
-				{onAddTerminal && (
-					<div ref={terminalMenuRef} className="relative flex items-center h-full">
-						<button
-							onClick={() => setIsTerminalMenuOpen((open) => !open)}
-							className="h-7 w-7 flex items-center justify-center rounded hover:bg-secondary text-muted-foreground hover:text-foreground transition-colors"
-							title="Open terminal menu"
-						>
-							<TerminalIcon size={12} />
-						</button>
-
-						{isTerminalMenuOpen && (
-							<div className="absolute top-full right-0 mt-1 w-44 bg-popover border border-border rounded-md shadow-lg z-50 overflow-hidden">
-								<div className="px-2.5 py-1 text-[11px] font-medium text-muted-foreground bg-secondary/30">
-									Terminal
-								</div>
-								{loading ? (
-									<div className="py-1 px-2.5 space-y-1.5">
-										<Skeleton className="h-6 w-full" />
-										<Skeleton className="h-6 w-full" />
-									</div>
-								) : sortedShells && sortedShells.length > 0 ? (
-									<div className="py-1">
-										{sortedShells.map((shell) => (
-											<button
-												key={shell.name}
-												onClick={() => handleSelectShell(shell)}
-												className={cn(
-													"w-full px-2.5 py-1.5 text-left text-[11px] hover:bg-secondary flex items-center gap-2 leading-none",
-													shell.name === defaultShell && "text-primary",
-												)}
-											>
-												<TerminalIcon size={11} />
-												<span className="truncate">{shell.displayName}</span>
-												{shell.name === defaultShell && (
-													<span className="ml-auto text-[10px] text-muted-foreground">
-														(default)
-													</span>
-												)}
-											</button>
-										))}
-									</div>
-								) : (
-									<div className="px-2.5 py-1.5 text-[11px] text-muted-foreground">
-										No shells detected
-									</div>
-								)}
-							</div>
-						)}
-					</div>
-				)}
-
 				{onAddBrowserTab && (
 					<button
 						onClick={onAddBrowserTab}

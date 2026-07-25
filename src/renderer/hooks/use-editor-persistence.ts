@@ -3,22 +3,17 @@ import { useEditorStore } from '@/stores/editor-store'
 import { persistenceApi } from '@/lib/api'
 import { useFileExplorerStore } from '@/stores/file-explorer-store'
 import { useProjectStore } from '@/stores/project-store'
-import { useTerminalStore } from '@/stores/terminal-store'
 import {
   useWorkspaceStore,
   findPaneById,
   editorTabId,
-  terminalTabId,
   browserTabId
 } from '@/stores/workspace-store'
 import { useBrowserSessionStore } from '@/stores/browser-session-store'
 import { useFilerStore } from '@/stores/filer-store'
-import { loadPersistedTerminals } from './useTerminalAutoSave'
 import type { EditorFileState } from '@/stores/editor-store'
 import type { PaneNode, SplitNode, PaneDirection } from '@/types/workspace.types'
 import type { WorkspaceTab } from '@/stores/workspace-store'
-import type { Terminal } from '@/types/project'
-import type { PersistedTerminalLayout } from '../../shared/types/persistence.types'
 
 interface PersistedEditorFile {
   filePath: string
@@ -106,16 +101,12 @@ function filterExpandedDirsByRoot(expandedDirs: string[], rootPath?: string): st
     .filter((dir) => dir === normalizedRoot || dir.startsWith(normalizedRoot + '/'))
 }
 
-// Serialize pane tree for persistence with both editor and terminal tabs
+// Serialize pane tree for persistence (editor and browser tabs)
 function serializePaneTree(node: PaneNode): PersistedPaneNode {
   if (node.type === 'leaf') {
     const tabs: PersistedTabRef[] = node.tabs.flatMap((tab): PersistedTabRef[] => {
       if (tab.type === 'editor') {
         return [{ type: 'editor', filePath: tab.filePath }]
-      }
-
-      if (tab.type === 'terminal') {
-        return [{ type: 'terminal', terminalId: tab.terminalId }]
       }
 
       if (tab.type === 'browser') {
@@ -192,131 +183,24 @@ function normalizePaneTree(root: PaneNode): PaneNode {
   }
 }
 
-function createTerminalMatcher(
-  liveTerminals: Terminal[],
-  layout: PersistedTerminalLayout | null
-): {
-  hasLiveTerminals: boolean
-  matchTerminalId: (persistedTerminalId: string) => string | null
-} {
-  const liveTerminalsById = new Map(liveTerminals.map((terminal) => [terminal.id, terminal]))
-  const layoutTerminalsById = new Map(layout?.terminals.map((terminal) => [terminal.id, terminal]) ?? [])
-  const unusedLiveTerminals = [...liveTerminals]
-
-  const consumeLiveTerminal = (terminalId: string): string | null => {
-    const match = liveTerminalsById.get(terminalId)
-    if (!match) {
-      return null
-    }
-
-    const index = unusedLiveTerminals.findIndex((terminal) => terminal.id === terminalId)
-    if (index >= 0) {
-      unusedLiveTerminals.splice(index, 1)
-    }
-    return match.id
-  }
-
-  return {
-    hasLiveTerminals: liveTerminals.length > 0,
-    matchTerminalId: (persistedTerminalId: string): string | null => {
-      const directMatch = consumeLiveTerminal(persistedTerminalId)
-      if (directMatch) {
-        return directMatch
-      }
-
-      const persistedTerminal = layoutTerminalsById.get(persistedTerminalId)
-      if (!persistedTerminal) {
-        return null
-      }
-
-      const exactIndex = unusedLiveTerminals.findIndex((terminal) => {
-        return (
-          terminal.name === persistedTerminal.name &&
-          terminal.shell === persistedTerminal.shell &&
-          terminal.cwd === persistedTerminal.cwd
-        )
-      })
-      if (exactIndex >= 0) {
-        const [match] = unusedLiveTerminals.splice(exactIndex, 1)
-        return match.id
-      }
-
-      const nameAndShellIndex = unusedLiveTerminals.findIndex((terminal) => {
-        return terminal.name === persistedTerminal.name && terminal.shell === persistedTerminal.shell
-      })
-      if (nameAndShellIndex >= 0) {
-        const [match] = unusedLiveTerminals.splice(nameAndShellIndex, 1)
-        return match.id
-      }
-
-      const nameOnlyIndex = unusedLiveTerminals.findIndex(
-        (terminal) => terminal.name === persistedTerminal.name
-      )
-      if (nameOnlyIndex >= 0) {
-        const [match] = unusedLiveTerminals.splice(nameOnlyIndex, 1)
-        return match.id
-      }
-
-      return null
-    }
-  }
-}
-
-function reconcileTerminalTabs(
-  root: PaneNode,
-  openFilePaths: Set<string>,
-  liveTerminals: Terminal[],
-  layout: PersistedTerminalLayout | null
-): PaneNode {
-  const { hasLiveTerminals, matchTerminalId } = createTerminalMatcher(liveTerminals, layout)
-  const shouldKeepPersistedTerminalTabs = !hasLiveTerminals && !!layout?.terminals.length
-
+/**
+ * Drop persisted tabs that no longer have anything behind them. Terminals are
+ * hosted by the terminal panel, so any terminal tab left in an older persisted
+ * layout is discarded here.
+ */
+function reconcilePaneTabs(root: PaneNode, openFilePaths: Set<string>): PaneNode {
   const visit = (node: PaneNode): PaneNode => {
     if (node.type === 'leaf') {
-      const terminalTabIdMap = new Map<string, string>()
-      const validTabs = node.tabs.flatMap((tab): WorkspaceTab[] => {
-        if (tab.type === 'editor') {
-          return openFilePaths.has(tab.filePath) ? [tab] : []
-        }
-
-        if (tab.type === 'browser') {
-          return [tab]
-        }
-
-        if (shouldKeepPersistedTerminalTabs) {
-          return [tab]
-        }
-
-        const mappedTerminalId = matchTerminalId(tab.terminalId)
-        if (!mappedTerminalId) {
-          return []
-        }
-
-        const mappedTabId = terminalTabId(mappedTerminalId)
-        terminalTabIdMap.set(tab.id, mappedTabId)
-
-        return [
-          {
-            type: 'terminal',
-            id: mappedTabId,
-            terminalId: mappedTerminalId
-          }
-        ]
-      })
+      const validTabs = node.tabs.filter((tab) =>
+        tab.type === 'editor' ? openFilePaths.has(tab.filePath) : true
+      )
 
       let activeTabId = node.activeTabId
-      if (activeTabId && terminalTabIdMap.has(activeTabId)) {
-        activeTabId = terminalTabIdMap.get(activeTabId) ?? activeTabId
-      }
       if (activeTabId && !validTabs.some((tab) => tab.id === activeTabId)) {
         activeTabId = validTabs.length > 0 ? validTabs[0].id : null
       }
 
-      return {
-        ...node,
-        tabs: validTabs,
-        activeTabId
-      }
+      return { ...node, tabs: validTabs, activeTabId }
     }
 
     return {
@@ -356,13 +240,8 @@ function deserializePaneTree(persisted: PersistedPaneNodeInput): PaneNode {
           ]
         }
 
-        return [
-          {
-            type: 'terminal',
-            id: terminalTabId(tab.terminalId),
-            terminalId: tab.terminalId
-          }
-        ]
+        // Terminal tabs from older layouts no longer belong in panes
+        return []
       }
     )
 
@@ -510,20 +389,7 @@ export function useEditorPersistence(projectId: string): void {
         if (persisted.paneLayout) {
           const restoredTree = deserializePaneTree(persisted.paneLayout)
           const openFilePaths = new Set(useEditorStore.getState().openFiles.keys())
-          const liveProjectTerminals = useTerminalStore
-            .getState()
-            .terminals.filter((terminal) => terminal.projectId === projectId && !!terminal.ptyId)
-          const persistedTerminalLayout = await loadPersistedTerminals(projectId)
-          if (isStale()) {
-            return
-          }
-
-          const cleanTree = reconcileTerminalTabs(
-            restoredTree,
-            openFilePaths,
-            liveProjectTerminals,
-            persistedTerminalLayout
-          )
+          const cleanTree = reconcilePaneTabs(restoredTree, openFilePaths)
           useWorkspaceStore.getState().loadProjectWorkspace(cleanTree, persisted.activePaneId)
         } else {
           // Legacy fallback: build a fresh layout with editor tabs

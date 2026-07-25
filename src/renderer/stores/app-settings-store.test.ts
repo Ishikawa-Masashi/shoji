@@ -116,6 +116,7 @@ describe("app-settings-store", () => {
 				fileExplorerVisible: true,
 				filerVisible: false,
 				terminalPanelVisible: false,
+				terminalPanelMigrated: true,
 			};
 
 			const { setSettings } = useAppSettingsStore.getState();
@@ -148,6 +149,7 @@ describe("app-settings-store", () => {
 					fileExplorerVisible: false,
 					filerVisible: false,
 					terminalPanelVisible: false,
+					terminalPanelMigrated: true,
 				},
 				isLoaded: true,
 			});

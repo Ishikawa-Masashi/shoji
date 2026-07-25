@@ -393,10 +393,11 @@ describe('WorkspaceLayout - Empty States', () => {
       expect(screen.getByText('Drag a tab or file here')).toBeInTheDocument()
     })
 
-    it('should show pane-level new terminal action', () => {
+    it('should not offer a pane-level new terminal action', () => {
       renderWithRouter()
 
-      expect(screen.getByTitle('Open terminal menu')).toBeInTheDocument()
+      // Terminals are opened from the terminal panel only
+      expect(screen.queryByTitle('Open terminal menu')).not.toBeInTheDocument()
     })
 
     it('should not show legacy terminal empty-state CTA', () => {

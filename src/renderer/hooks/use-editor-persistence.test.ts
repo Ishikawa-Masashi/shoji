@@ -287,7 +287,7 @@ describe('useEditorPersistence', () => {
     })
   })
 
-  it('persists pane layout with mixed editor and terminal tabs', () => {
+  it('persists pane layout tabs', () => {
     mockEditorState.openFiles.set('/projects/a/src/index.ts', createEditorFileState('/projects/a/src/index.ts'))
     mockEditorState.openFiles.set('/projects/a/README.md', createEditorFileState('/projects/a/README.md'))
     mockEditorState.activeFilePath = '/projects/a/src/index.ts'
@@ -303,14 +303,13 @@ describe('useEditorPersistence', () => {
           type: 'leaf',
           id: 'pane-left',
           tabs: [
-            { type: 'terminal', id: 'term-old-1', terminalId: 'old-1' },
             {
               type: 'editor',
               id: 'edit-/projects/a/src/index.ts',
               filePath: '/projects/a/src/index.ts'
             }
           ],
-          activeTabId: 'term-old-1'
+          activeTabId: 'edit-/projects/a/src/index.ts'
         },
         {
           type: 'leaf',
@@ -346,12 +345,11 @@ describe('useEditorPersistence', () => {
     const payload = mockPersistenceWriteDebounced.mock.calls[0][1]
     const leftLeaf = payload.paneLayout.children[0]
     expect(leftLeaf.tabs).toEqual([
-      { type: 'terminal', terminalId: 'old-1' },
       { type: 'editor', filePath: '/projects/a/src/index.ts' }
     ])
   })
 
-  it('restores pane layout, remaps terminal tabs to live terminals, and prunes missing editor tabs', async () => {
+  it('restores pane layout, drops persisted terminal tabs, and prunes missing editor tabs', async () => {
     mockPersistenceRead.mockResolvedValue({
       success: true,
       data: {
@@ -437,22 +435,23 @@ describe('useEditorPersistence', () => {
 
     expect(leftLeaf.type).toBe('leaf')
     expect(leftLeaf.id).toBe('pane-keep')
+    // Terminals are hosted by the terminal panel — the persisted terminal tab is
+    // dropped and the active tab falls back to a surviving tab
     expect(leftLeaf.tabs).toEqual([
-      { type: 'terminal', id: 'term-live-1', terminalId: 'live-1' },
       {
         type: 'editor',
         id: 'edit-/projects/a/src/existing.ts',
         filePath: '/projects/a/src/existing.ts'
       }
     ])
-    expect(leftLeaf.activeTabId).toBe('term-live-1')
+    expect(leftLeaf.activeTabId).toBe('edit-/projects/a/src/existing.ts')
 
     expect(rightLeaf.type).toBe('leaf')
     expect(rightLeaf.id).toBe('pane-drop')
     expect(rightLeaf.tabs).toEqual([])
   })
 
-  it('keeps persisted terminal tabs during recovery-only restore when no live terminal exists', async () => {
+  it('drops persisted terminal tabs when no live terminal exists', async () => {
     mockPersistenceRead.mockResolvedValue({
       success: true,
       data: {
@@ -495,14 +494,8 @@ describe('useEditorPersistence', () => {
     expect(restoredRootArg).toEqual({
       type: 'leaf',
       id: 'pane-recovery',
-      tabs: [
-        {
-          type: 'terminal',
-          id: 'term-persisted-only',
-          terminalId: 'persisted-only'
-        }
-      ],
-      activeTabId: 'term-persisted-only'
+      tabs: [],
+      activeTabId: null
     })
   })
 
@@ -652,9 +645,13 @@ describe('useEditorPersistence', () => {
           type: 'leaf',
           id: 'pane-left',
           tabs: [
-            { type: 'terminal', id: 'term-old-1', terminalId: 'old-1' }
+            {
+              type: 'editor',
+              id: 'edit-/projects/a/src/stale.ts',
+              filePath: '/projects/a/src/stale.ts'
+            }
           ],
-          activeTabId: 'term-old-1'
+          activeTabId: 'edit-/projects/a/src/stale.ts'
         },
         {
           type: 'leaf',

@@ -1,4 +1,5 @@
 import { create } from 'zustand'
+import { useTerminalStore } from './terminal-store'
 
 const HEIGHT_STORAGE_KEY = 'termul:terminal-panel-height'
 export const TERMINAL_PANEL_MIN_HEIGHT = 120
@@ -27,7 +28,20 @@ interface TerminalPanelState {
   setHeight: (height: number) => void
   /** Active terminal tab per project — the panel keeps its own selection. */
   activeTabByProject: Record<string, string | null>
+  /**
+   * Select the dock's terminal for a project. Selection is tracked twice — here
+   * per project, and as the terminal store's global `activeTerminalId` that the
+   * status bar and command routing read — so this mirrors into the terminal
+   * store to keep the two from drifting. Passing null only clears the panel's
+   * tab (closing a terminal lets the terminal store pick the next active one).
+   */
   setActiveTab: (projectId: string, terminalId: string | null) => void
+  /**
+   * Terminal an app-level shortcut asked to close. The panel owns the close flow
+   * (confirmation included), so callers outside the dock post the request here.
+   */
+  pendingCloseTerminalId: string | null
+  requestCloseTerminal: (terminalId: string | null) => void
 }
 
 export const useTerminalPanelStore = create<TerminalPanelState>((set) => ({
@@ -46,10 +60,17 @@ export const useTerminalPanelStore = create<TerminalPanelState>((set) => ({
   },
 
   activeTabByProject: {},
-  setActiveTab: (projectId, terminalId): void =>
+  setActiveTab: (projectId, terminalId): void => {
+    if (terminalId && useTerminalStore.getState().activeTerminalId !== terminalId) {
+      useTerminalStore.getState().selectTerminal(terminalId)
+    }
     set((state) => ({
       activeTabByProject: { ...state.activeTabByProject, [projectId]: terminalId }
     }))
+  },
+
+  pendingCloseTerminalId: null,
+  requestCloseTerminal: (terminalId): void => set({ pendingCloseTerminalId: terminalId })
 }))
 
 export function useTerminalPanelVisible(): boolean {

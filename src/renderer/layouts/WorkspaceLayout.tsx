@@ -1,5 +1,4 @@
 import { useState, useCallback, useRef, useEffect, useMemo } from "react";
-import type { ShellInfo } from "@shared/types/ipc.types";
 import { Outlet, useLocation, useNavigate } from "react-router-dom";
 import { motion } from "framer-motion";
 import { FolderKanban, Terminal } from "lucide-react";
@@ -26,11 +25,8 @@ import {
 	useProjectsLoaded,
 } from "@/stores/project-store";
 import {
-	useTerminals,
 	useActiveTerminal,
 	useActiveTerminalId,
-	useTerminalActions,
-	useTerminalStore,
 } from "@/stores/terminal-store";
 import { useFileExplorerStore } from "@/stores/file-explorer-store";
 import { useSidebarVisible } from "@/stores/sidebar-store";
@@ -43,13 +39,12 @@ import {
 	useFullscreenPaneId,
 	findPaneById,
 	editorTabId,
-	getActiveTerminalIdFromTree,
 	getActiveFilePathFromTree,
-	findPaneContainingTab,
 	browserTabId,
 } from "@/stores/workspace-store";
 import { useBrowserSessionStore } from "@/stores/browser-session-store";
 import { TerminalPanel } from "@/components/terminal-panel/TerminalPanel";
+import { useCreatePanelTerminal } from "@/hooks/use-panel-terminal";
 import {
 	useTerminalPanelStore,
 	useTerminalPanelVisible,
@@ -79,9 +74,6 @@ import {
 import { isMac } from "@/lib/platform";
 import {
 	useTerminalFontSize,
-	useDefaultShell,
-	useMaxTerminalsPerProject,
-	useConfirmTerminalClose,
 } from "@/stores/app-settings-store";
 import {
 	useUpdateAppSetting,
@@ -93,7 +85,6 @@ import { useEditorPersistence } from "@/hooks/use-editor-persistence";
 import { DEFAULT_APP_SETTINGS } from "@/types/settings";
 import { toast } from "sonner";
 import { TitleBar } from "@/components/TitleBar";
-import { resolveEnvForSpawn } from "@/lib/env-parser";
 
 function getShortcutTargetContext(target: EventTarget | null): {
 	isInEditor: boolean;
@@ -123,14 +114,6 @@ export default function WorkspaceLayout(): React.JSX.Element {
 	const [isShortcutMenuOpen, setIsShortcutMenuOpen] = useState(false);
 	const [isCreateSnapshotModalOpen, setIsCreateSnapshotModalOpen] =
 		useState(false);
-	const [closeConfirmTerminal, setCloseConfirmTerminal] = useState<{
-		terminalId: string;
-		tabId: string;
-	} | null>(null);
-	const [closeConfirmLoading, setCloseConfirmLoading] = useState(false);
-	const [closeConfirmRememberChoice, setCloseConfirmRememberChoice] =
-		useState(false);
-	const [closingTerminalIds, setClosingTerminalIds] = useState<string[]>([]);
 	const [dirtyCloseFilePath, setDirtyCloseFilePath] = useState<string | null>(
 		null,
 	);
@@ -139,7 +122,6 @@ export default function WorkspaceLayout(): React.JSX.Element {
 	const [appCloseDirtyCount, setAppCloseDirtyCount] = useState(0);
 
 	const isLoaded = useProjectsLoaded();
-	const confirmTerminalClose = useConfirmTerminalClose();
 	const projects = useProjects();
 	const activeProject = useActiveProject();
 	const activeProjectId = useActiveProjectId();
@@ -153,10 +135,9 @@ export default function WorkspaceLayout(): React.JSX.Element {
 		reorderProjects,
 	} = useProjectActions();
 
-	const terminals = useTerminals();
 	const activeTerminal = useActiveTerminal();
 	const activeTerminalId = useActiveTerminalId();
-	const { addTerminal, closeTerminal, renameTerminal } = useTerminalActions();
+	const createPanelTerminal = useCreatePanelTerminal();
 
 	// File explorer & editor state
 	const { activeView: activeSidebarView, toggle: toggleSidebarView } =
@@ -212,12 +193,6 @@ export default function WorkspaceLayout(): React.JSX.Element {
 	const prevProjectIdRef = useRef<string>("");
 	const watchedRootPathRef = useRef<string | null>(null);
 	const projectSwitchRequestIdRef = useRef(0);
-
-	// Ref for terminal close handler — used inside keydown effect to avoid
-	// declaration-order dependency. The ref is updated each render.
-	const handleCloseTerminalRef = useRef<
-		((id: string, tabId: string) => void) | null
-	>(null);
 
 	// File watcher hook
 	useFileWatcher();
@@ -318,57 +293,7 @@ export default function WorkspaceLayout(): React.JSX.Element {
 		};
 	}, []);
 
-	// Ensure tabs exist for currently visible project terminals.
-	// Project workspace loading/removal is owned by persistence + restore flows.
-	const ensureCallCountRef = useRef(0);
-	const lastEnsuredTerminalIdsRef = useRef<string[]>([]);
-
-	useEffect(() => {
-		// Panel-hosted terminals live in the terminal dock, not the pane tree,
-		// so exclude them from the workspace tab-ensuring pass.
-		const terminalIds = terminals
-			.filter((terminal) => (terminal.location ?? "workspace") === "workspace")
-			.map((terminal) => terminal.id);
-
-		const prevIds = lastEnsuredTerminalIdsRef.current;
-		if (
-			terminalIds.length === prevIds.length &&
-			terminalIds.every((id, i) => id === prevIds[i])
-		) {
-			return;
-		}
-
-		const ensureId = `ensure-${ensureCallCountRef.current++}-${Date.now().toString().slice(-6)}`;
-
-		if (import.meta.env.DEV) {
-			console.log(`[WorkspaceLayout] ensureTerminalTabs CALL [${ensureId}]`, {
-				terminalCount: terminalIds.length,
-				terminalIds,
-				prevCount: prevIds.length,
-				callCount: ensureCallCountRef.current,
-			});
-		}
-
-		// SKIP when app is hidden to prevent respawn loop when terminals
-		// die during minimize (ConPTY lifecycle issue on Windows).
-		// Terminals will be restored when the app becomes visible again.
-		if (terminals.some((t) => t.isAppHidden)) {
-			if (import.meta.env.DEV) {
-				console.log(
-					`[WorkspaceLayout] ensureTerminalTabs SKIP [${ensureId}]: app is hidden, deferring tab creation`,
-				);
-			}
-			return;
-		}
-
-		lastEnsuredTerminalIdsRef.current = terminalIds;
-		const workspaceStore = useWorkspaceStore.getState();
-		for (const terminalId of terminalIds) {
-			workspaceStore.ensureTerminalTab(terminalId);
-		}
-	}, [terminals]);
-
-	// Sync legacy stores (activeTerminalId, activeFilePath) from workspace pane tree
+	// Sync the legacy activeFilePath store from the workspace pane tree
 	useEffect(() => {
 		return useWorkspaceStore.subscribe((state, prevState) => {
 			if (
@@ -376,14 +301,6 @@ export default function WorkspaceLayout(): React.JSX.Element {
 				state.activePaneId === prevState.activePaneId
 			)
 				return;
-
-			const terminalId = getActiveTerminalIdFromTree(state);
-			if (terminalId !== null) {
-				const termStore = useTerminalStore.getState();
-				if (termStore.activeTerminalId !== terminalId) {
-					termStore.selectTerminal(terminalId);
-				}
-			}
 
 			const filePath = getActiveFilePathFromTree(state);
 			const editorStore = useEditorStore.getState();
@@ -488,8 +405,6 @@ export default function WorkspaceLayout(): React.JSX.Element {
 	// Keyboard shortcuts
 	const shortcuts = useKeyboardShortcutsStore((state) => state.shortcuts);
 	const fontSize = useTerminalFontSize();
-	const appDefaultShell = useDefaultShell();
-	const maxTerminals = useMaxTerminalsPerProject();
 	const updateAppSetting = useUpdateAppSetting();
 	const updatePanelVisibility = useUpdatePanelVisibility();
 
@@ -531,84 +446,6 @@ export default function WorkspaceLayout(): React.JSX.Element {
 		[isWorkspaceRoute],
 	);
 
-	// Terminal creation callbacks - defined before keyboard shortcut useEffect
-	const handleCreateTerminalInPane = useCallback(
-		async (paneId: string, shellName?: string) => {
-			if (terminals.length >= maxTerminals) {
-				toast.error(`Maximum ${maxTerminals} terminals per project`);
-				return;
-			}
-
-			const shell =
-				shellName ||
-				activeProject?.defaultShell ||
-				appDefaultShell ||
-				undefined;
-			const cwd = activeProject?.path;
-
-			// Resolve project env vars for spawn
-			// TODO: Pass actual system env from backend for variable expansion
-			const { env, hasProjectEnv } = resolveEnvForSpawn(
-				activeProject?.envVars,
-				{},
-			);
-
-			const spawnResult = await terminalApi.spawn({
-				shell,
-				cwd,
-				...(hasProjectEnv ? { env } : {}),
-			});
-			if (!spawnResult.success) {
-				toast.error(spawnResult.error || "Failed to create terminal");
-				return;
-			}
-
-			const terminal = addTerminal(
-				`Terminal ${terminals.length + 1}`,
-				activeProjectId,
-				shell,
-				cwd,
-			);
-			useTerminalStore
-				.getState()
-				.setTerminalPtyId(terminal.id, spawnResult.data.id);
-
-			useWorkspaceStore.getState().addTabToPane(paneId, {
-				type: "terminal",
-				id: `term-${terminal.id}`,
-				terminalId: terminal.id,
-			});
-		},
-		[
-			activeProject?.defaultShell,
-			activeProject?.path,
-			activeProject?.envVars,
-			activeProjectId,
-			addTerminal,
-			appDefaultShell,
-			maxTerminals,
-			terminals.length,
-		],
-	);
-
-	const handleNewTerminal = useCallback(() => {
-		const paneId = useWorkspaceStore.getState().activePaneId;
-		handleCreateTerminalInPane(paneId);
-	}, [handleCreateTerminalInPane]);
-
-	const handleAddTerminal = useCallback(
-		(paneId: string | undefined, shell?: ShellInfo) => {
-			const targetPaneId = paneId ?? useWorkspaceStore.getState().activePaneId;
-			if (!targetPaneId) return;
-			if (shell) {
-				handleCreateTerminalInPane(targetPaneId, shell.path);
-			} else {
-				handleCreateTerminalInPane(targetPaneId);
-			}
-		},
-		[handleCreateTerminalInPane],
-	);
-
 	const handleNewBrowserTab = useCallback((paneId?: string) => {
 		const resolvedPaneId = paneId ?? useWorkspaceStore.getState().activePaneId;
 		if (resolvedPaneId) {
@@ -643,6 +480,16 @@ export default function WorkspaceLayout(): React.JSX.Element {
 			// On Windows/Linux: Ctrl+W closes tab
 			if (matchesShortcut(e, getActiveKey("closeTab"))) {
 				e.preventDefault();
+				// Focus inside the dock closes that terminal — the panel owns the
+				// flow, including the close confirmation.
+				if (isInTerminal) {
+					if (activeTerminalId) {
+						useTerminalPanelStore
+							.getState()
+							.requestCloseTerminal(activeTerminalId);
+					}
+					return;
+				}
 				if (activeTab?.type === "editor") {
 					const fileState = useEditorStore
 						.getState()
@@ -657,8 +504,6 @@ export default function WorkspaceLayout(): React.JSX.Element {
 							useWorkspaceStore.getState().removeTab(activeTab.id);
 						}
 					}
-				} else if (activeTab?.type === "terminal") {
-					handleCloseTerminalRef.current?.(activeTab.terminalId, activeTab.id);
 				} else if (activeTab?.type === "browser") {
 					useBrowserSessionStore.getState().removeTab(activeTab.browserTabId);
 					useWorkspaceStore.getState().removeTab(activeTab.id);
@@ -764,17 +609,12 @@ export default function WorkspaceLayout(): React.JSX.Element {
 				return;
 			}
 
-			// New terminal (Ctrl+T) - workspace only
+			// New terminal (Ctrl+T) — opens in the terminal dock, workspace only
 			if (matchesShortcut(e, getActiveKey("newTerminal"))) {
 				if (!isWorkspaceRoute) return;
 				e.preventDefault();
 				e.stopPropagation();
-				if (terminals.length >= maxTerminals) {
-					toast.error(`Maximum ${maxTerminals} terminals per project`);
-					return;
-				}
-				const paneId = useWorkspaceStore.getState().activePaneId;
-				handleCreateTerminalInPane(paneId);
+				void createPanelTerminal();
 				return;
 			}
 
@@ -857,21 +697,15 @@ export default function WorkspaceLayout(): React.JSX.Element {
 	}, [
 		projects,
 		selectProject,
-		addTerminal,
-		terminals,
 		activeProjectId,
-		activeProject,
 		activeTerminalId,
-		activeTerminal,
 		getActiveKey,
 		fontSize,
 		updateAppSetting,
-		appDefaultShell,
-		maxTerminals,
 		isWorkspaceRoute,
 		cycleTab,
 		activeTab,
-		handleCreateTerminalInPane,
+		createPanelTerminal,
 		handleNewBrowserTab,
 		updatePanelVisibility,
 		toggleSidebarView,
@@ -931,126 +765,6 @@ export default function WorkspaceLayout(): React.JSX.Element {
 		updatePanelVisibility,
 		isSidebarVisible,
 	]);
-
-	const closeTerminalByRecordId = useCallback(
-		async (terminalRecordId: string): Promise<boolean> => {
-			const terminalToClose = useTerminalStore
-				.getState()
-				.terminals.find((t) => t.id === terminalRecordId);
-
-			if (!terminalToClose) {
-				return false;
-			}
-
-			if (closingTerminalIds.includes(terminalRecordId)) {
-				return false;
-			}
-
-			setClosingTerminalIds((current) => [...current, terminalRecordId]);
-
-			try {
-				if (terminalToClose.ptyId) {
-					const result = await terminalApi.kill(terminalToClose.ptyId);
-					if (!result.success) {
-						console.error("Failed to close terminal PTY:", result.error);
-						toast.error(
-							result.error ||
-								"Failed to close terminal process. Please try again.",
-						);
-						return false;
-					}
-				}
-
-				closeTerminal(terminalRecordId, activeProjectId);
-				return true;
-			} finally {
-				setClosingTerminalIds((current) =>
-					current.filter((id) => id !== terminalRecordId),
-				);
-			}
-		},
-		[activeProjectId, closeTerminal, closingTerminalIds],
-	);
-
-	const closeTerminalTabByTabId = useCallback(
-		async (tabId: string): Promise<boolean> => {
-			const root = useWorkspaceStore.getState().root;
-			const containingPane = findPaneContainingTab(root, tabId);
-			if (!containingPane) {
-				return false;
-			}
-
-			const tab = containingPane.tabs.find((t) => t.id === tabId);
-			if (!tab || tab.type !== "terminal") {
-				return false;
-			}
-
-			const didClose = await closeTerminalByRecordId(tab.terminalId);
-			if (!didClose) {
-				return false;
-			}
-			useWorkspaceStore.getState().closeTab(containingPane.id, tabId);
-			return true;
-		},
-		[closeTerminalByRecordId],
-	);
-
-	const handleCloseTerminal = useCallback(
-		(id: string, tabId: string) => {
-			if (closingTerminalIds.includes(id)) {
-				return;
-			}
-
-			if (!confirmTerminalClose) {
-				void closeTerminalTabByTabId(tabId);
-				return;
-			}
-
-			setCloseConfirmRememberChoice(false);
-			setCloseConfirmTerminal({ terminalId: id, tabId });
-		},
-		[closeTerminalTabByTabId, closingTerminalIds, confirmTerminalClose],
-	);
-
-	// Keep ref in sync so the keydown effect can call it without declaration-order issues
-	handleCloseTerminalRef.current = handleCloseTerminal;
-
-	const handleConfirmCloseTerminal = useCallback(async () => {
-		if (!closeConfirmTerminal) {
-			return;
-		}
-
-		setCloseConfirmLoading(true);
-		try {
-			if (closeConfirmRememberChoice) {
-				await updateAppSetting("confirmTerminalClose", false);
-			}
-
-			const didClose = await closeTerminalTabByTabId(
-				closeConfirmTerminal.tabId,
-			);
-			if (didClose) {
-				setCloseConfirmTerminal(null);
-				setCloseConfirmRememberChoice(false);
-			}
-		} finally {
-			setCloseConfirmLoading(false);
-		}
-	}, [
-		closeConfirmRememberChoice,
-		closeConfirmTerminal,
-		closeTerminalTabByTabId,
-		updateAppSetting,
-	]);
-
-	const handleCancelCloseTerminal = useCallback(() => {
-		if (closeConfirmLoading) {
-			return;
-		}
-
-		setCloseConfirmRememberChoice(false);
-		setCloseConfirmTerminal(null);
-	}, [closeConfirmLoading]);
 
 	// Dirty file close handlers
 	const handleCloseEditorTab = useCallback((filePath: string) => {
@@ -1146,10 +860,6 @@ export default function WorkspaceLayout(): React.JSX.Element {
 		clearHistory(activeProjectId);
 	}, [activeProjectId]);
 
-	const terminalToClose = terminals.find(
-		(t) => t.id === closeConfirmTerminal?.terminalId,
-	);
-
 	// Show loading state while projects are being loaded
 	if (!isLoaded) {
 		return (
@@ -1241,15 +951,8 @@ export default function WorkspaceLayout(): React.JSX.Element {
 										>
 											<PaneRenderer
 												node={fullscreenPane ?? paneRoot}
-												onAddTerminal={handleAddTerminal}
 												onAddBrowserTab={handleNewBrowserTab}
-												onCloseTerminal={handleCloseTerminal}
-												onRenameTerminal={renameTerminal}
 												onCloseEditorTab={handleCloseEditorTab}
-												closingTerminalIds={closingTerminalIds}
-												defaultShell={
-													activeProject?.defaultShell || appDefaultShell
-												}
 											/>
 										</motion.div>
 									) : (
@@ -1299,7 +1002,7 @@ export default function WorkspaceLayout(): React.JSX.Element {
 				onClose={() => setIsCommandPaletteOpen(false)}
 				projects={projects}
 				onSwitchProject={selectProject}
-				onAddTerminal={() => handleAddTerminal(undefined)}
+				onAddTerminal={() => void createPanelTerminal()}
 				onNewBrowserTab={handleNewBrowserTab}
 				onSaveSnapshot={handleOpenSnapshotModal}
 				onOpenProjectSettings={handleOpenProjectSettings}
@@ -1324,32 +1027,6 @@ export default function WorkspaceLayout(): React.JSX.Element {
 				onSelectCommand={handleInsertCommand}
 				onClearHistory={handleClearCommandHistory}
 			/>
-
-			{/* Close Terminal Confirmation */}
-			<ConfirmDialog
-				isOpen={closeConfirmTerminal !== null}
-				title="Close Terminal"
-				message={`Are you sure you want to close "${
-					terminalToClose?.name || "this terminal"
-				}"? Any running processes will be terminated.`}
-				confirmLabel="Close"
-				cancelLabel="Cancel"
-				variant="danger"
-				isLoading={closeConfirmLoading}
-				onConfirm={handleConfirmCloseTerminal}
-				onCancel={handleCancelCloseTerminal}
-			>
-				<label className="flex items-center gap-2 text-xs text-muted-foreground select-none">
-					<input
-						type="checkbox"
-						checked={closeConfirmRememberChoice}
-						onChange={(e) => setCloseConfirmRememberChoice(e.target.checked)}
-						disabled={closeConfirmLoading}
-						className="rounded border-border bg-background"
-					/>
-					Don't ask again when closing terminals
-				</label>
-			</ConfirmDialog>
 
 			{/* Dirty File Close Confirmation */}
 			<ConfirmDialog

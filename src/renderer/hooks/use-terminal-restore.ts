@@ -2,8 +2,8 @@ import { useEffect, useRef } from 'react'
 import type { Terminal as TerminalRecord } from '@/types/project'
 import { useProjectStore } from '../stores/project-store'
 import { useTerminalStore } from '../stores/terminal-store'
+import { useTerminalPanelStore } from '../stores/terminal-panel-store'
 import { useAppSettingsStore } from '../stores/app-settings-store'
-import { useWorkspaceStore, terminalTabId, findPaneContainingTab } from '../stores/workspace-store'
 import { terminalApi } from '@/lib/api'
 import { shellApi } from '@/lib/shell-api'
 import { resolveEnvForSpawn } from '@/lib/env-parser'
@@ -357,41 +357,20 @@ export function useTerminalRestore(): void {
             return
           }
 
-          const workspaceStore = useWorkspaceStore.getState()
           reconcilePersistedHistoryIntoLiveTerminals(liveProjectTerminals, layout)
           const terminalIdToSelect = selectTerminalForProject(liveProjectTerminals, layout)
 
-          for (const terminal of liveProjectTerminals) {
-            // Panel-hosted terminals are shown in the terminal dock, not panes.
-            if ((terminal.location ?? 'workspace') !== 'workspace') continue
-            workspaceStore.ensureTerminalTab(
-              terminal.id,
-              undefined,
-              terminal.id === terminalIdToSelect
-            )
-          }
-
           if (isCancelled()) {
-            debugLog('useTerminalRestore', `CANCELLED [${callId}] before workspace selection`)
+            debugLog('useTerminalRestore', `CANCELLED [${callId}] before terminal selection`)
             return
           }
 
-          const terminalTab = terminalIdToSelect ? terminalTabId(terminalIdToSelect) : null
-          const containingPane = terminalTab
-            ? findPaneContainingTab(useWorkspaceStore.getState().root, terminalTab)
-            : null
-          const activePane = containingPane ?? workspaceStore.getActivePaneLeaf()
-          if (terminalTab && activePane) {
-            workspaceStore.setActiveTab(activePane.id, terminalTab)
-          }
-
           if (terminalIdToSelect) {
-            if (isCancelled()) {
-              debugLog('useTerminalRestore', `CANCELLED [${callId}] before terminal selection`)
-              return
-            }
-
-            useTerminalStore.getState().selectTerminal(terminalIdToSelect)
+            // Selecting through the panel keeps the dock's tab and the terminal
+            // store's activeTerminalId in step
+            useTerminalPanelStore
+              .getState()
+              .setActiveTab(projectIdToRestore, terminalIdToSelect)
           }
 
           emitTerminalContinuityEvent({
@@ -817,10 +796,6 @@ async function restoreFromLayout(
     const existingTerminals = terminalStore.terminals
     terminalStore.setTerminals([...existingTerminals, ...newTerminals])
 
-    if (idMap.size > 0) {
-      useWorkspaceStore.getState().remapTerminalTabs(Object.fromEntries(idMap))
-    }
-
     // Determine which terminal should be active
     let activeId = newTerminals[0]?.id || ''
     if (layout.activeTerminalId && idMap.has(layout.activeTerminalId)) {
@@ -829,7 +804,7 @@ async function restoreFromLayout(
 
     // Select the active terminal
     if (activeId) {
-      terminalStore.selectTerminal(activeId)
+      useTerminalPanelStore.getState().setActiveTab(projectId, activeId)
     }
 
     // CRITICAL: Get fresh state after mutations for accurate logging
@@ -899,7 +874,7 @@ async function createDefaultTerminal(
         count: existingTerminals.length,
         terminalIds: existingTerminals.map((t) => t.id)
       })
-      terminalStore.selectTerminal(existingTerminals[0].id)
+      useTerminalPanelStore.getState().setActiveTab(projectId, existingTerminals[0].id)
       return {
         status: 'completed',
         path: 'default-terminal',
@@ -981,7 +956,7 @@ async function createDefaultTerminal(
     terminalStore.setTerminalPtyId(newTerminal.id, spawnResult.data.id)
 
     // Explicitly select to ensure activeTerminalId is set correctly
-    terminalStore.selectTerminal(newTerminal.id)
+    useTerminalPanelStore.getState().setActiveTab(projectId, newTerminal.id)
 
     // CRITICAL: Get fresh state after mutations for accurate logging
     const freshTerminalStore = useTerminalStore.getState()
