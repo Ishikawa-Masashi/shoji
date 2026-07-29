@@ -3,6 +3,7 @@ import { useAppSettingsStore } from '@/stores/app-settings-store'
 import { useSidebarStore } from '@/stores/sidebar-store'
 import { useFileExplorerStore } from '@/stores/file-explorer-store'
 import { useFilerStore } from '@/stores/filer-store'
+import { useGitStore } from '@/stores/git-store'
 import { useTerminalPanelStore } from '@/stores/terminal-panel-store'
 import { persistenceApi, terminalApi } from '@/lib/api'
 import type { AppSettings } from '@/types/settings'
@@ -12,6 +13,7 @@ type PanelSettingKey =
   | 'sidebarVisible'
   | 'fileExplorerVisible'
   | 'filerVisible'
+  | 'gitVisible'
   | 'terminalPanelVisible'
 
 // Registry of persisted panel-visibility settings and how each applies to the
@@ -21,6 +23,7 @@ const PANEL_VISIBILITY_APPLIERS: Record<PanelSettingKey, (visible: boolean) => v
   sidebarVisible: (visible) => useSidebarStore.getState().setVisible(visible),
   fileExplorerVisible: (visible) => useFileExplorerStore.getState().setVisible(visible),
   filerVisible: (visible) => useFilerStore.getState().setVisible(visible),
+  gitVisible: (visible) => useGitStore.getState().setVisible(visible),
   terminalPanelVisible: (visible) => useTerminalPanelStore.getState().setVisible(visible)
 }
 

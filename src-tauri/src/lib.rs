@@ -1,6 +1,7 @@
 // Module declarations
 mod browser_tab_manager;
 mod commands;
+mod git;
 mod migrations;
 mod pty;
 mod shell_paths;
@@ -743,6 +744,16 @@ pub fn run() {
             commands::data_migration_get_schema_info,
             commands::data_migration_get_registered,
             commands::data_migration_rollback,
+
+            commands::git_is_repository,
+            commands::git_get_status,
+            commands::git_get_file_versions,
+            commands::git_stage_files,
+            commands::git_unstage_files,
+            commands::git_discard_file,
+            commands::git_commit,
+            commands::git_get_commits,
+            commands::git_get_commit_diff,
         ])
         .build(tauri::generate_context!())
         .expect("error while building tauri application");

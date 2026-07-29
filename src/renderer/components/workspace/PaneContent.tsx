@@ -4,6 +4,7 @@ import { WorkspaceTabBar } from "./WorkspaceTabBar";
 import { DropZoneOverlay } from "./DropZoneOverlay";
 import { EditorPanel } from "@/components/editor/EditorPanel";
 import { BrowserPanel } from "@/components/browser/BrowserPanel";
+import { GitDiffPanel } from "@/components/git/GitDiffPanel";
 import { useWorkspaceStore, getAllLeafPanes } from "@/stores/workspace-store";
 import { usePaneDnd } from "@/hooks/use-pane-dnd";
 import type { LeafNode } from "@/types/workspace.types";
@@ -144,6 +145,31 @@ export function PaneContent({
 									>
 										<EditorPanel
 											filePath={tab.filePath}
+											isVisible={isVisible}
+										/>
+									</div>
+								);
+							})}
+
+						{pane.tabs
+							.filter(
+								(t): t is WorkspaceTab & { type: "diff" } => t.type === "diff",
+							)
+							.map((tab) => {
+								const isVisible = activeTab?.id === tab.id;
+								return (
+									<div
+										key={tab.id}
+										className={
+											isVisible
+												? "w-full h-full"
+												: "w-full h-full absolute inset-0 invisible"
+										}
+									>
+										<GitDiffPanel
+											repoPath={tab.repoPath}
+											filePath={tab.filePath}
+											staged={tab.staged}
 											isVisible={isVisible}
 										/>
 									</div>

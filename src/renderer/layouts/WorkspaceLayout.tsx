@@ -12,6 +12,7 @@ import { CommandPalette } from "@/components/CommandPalette";
 import { CommandHistoryModal } from "@/components/CommandHistoryModal";
 import { ConfirmDialog } from "@/components/ConfirmDialog";
 import { useSidebarView } from "@/hooks/use-sidebar-view";
+import { hasProjectPath } from "@/sidebar-views";
 import {
 	ResizablePanelGroup,
 	ResizablePanel,
@@ -531,6 +532,16 @@ export default function WorkspaceLayout(): React.JSX.Element {
 				return;
 			}
 
+			// Switch to the Source Control sidebar view (Ctrl+Shift+G / ⌘+Shift+G) —
+			// skip when in editor/input/terminal
+			if (matchesShortcut(e, getActiveKey("toggleSourceControl"))) {
+				if (!isInEditor && !isInInput && !isInTerminal) {
+					e.preventDefault();
+					toggleSidebarView("gitVisible");
+				}
+				return;
+			}
+
 			if (matchesShortcut(e, getActiveKey("sidebarToggle"))) {
 				if (!isInEditor && !isInInput) {
 					e.preventDefault();
@@ -904,7 +915,7 @@ export default function WorkspaceLayout(): React.JSX.Element {
 				<PaneDndProvider>
 					<div className="flex-1 flex min-h-0 h-full gap-0 overflow-hidden min-w-0">
 						{/* Sidebar tool view — one switchable view at a time (Explorer/Filer/…) */}
-						{activeSidebarView && activeProject?.path && (
+						{activeSidebarView && activeProject && hasProjectPath(activeProject) && (
 							<div className="flex-shrink-0 mr-2">
 								{activeSidebarView.render(activeProject)}
 							</div>

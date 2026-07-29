@@ -143,6 +143,89 @@ describe('workspace-store split/move invariants', () => {
     expect(useWorkspaceStore.getState().activePaneId).toBe((split.children[0] as LeafNode).id)
   })
 
+  it('addDiffTab replaces the preview tab instead of stacking one per file', () => {
+    const store = useWorkspaceStore.getState()
+
+    store.addDiffTab('/repo', 'src/a.ts', false, { preview: true })
+    store.addDiffTab('/repo', 'src/b.ts', false, { preview: true })
+
+    const pane = useWorkspaceStore.getState().root as LeafNode
+    expect(pane.tabs).toHaveLength(1)
+    expect(pane.tabs[0]).toMatchObject({ filePath: 'src/b.ts', preview: true })
+    expect(pane.activeTabId).toBe('diff-working-src/b.ts')
+  })
+
+  it('addDiffTab keeps the preview slot in place among other tabs', () => {
+    const store = useWorkspaceStore.getState()
+    const editorTab = createEditorTab('edit-/a.ts')
+
+    store.addDiffTab('/repo', 'src/a.ts', false, { preview: true })
+    store.addTabToPane('pane-root', editorTab)
+    store.addDiffTab('/repo', 'src/b.ts', false, { preview: true })
+
+    const pane = useWorkspaceStore.getState().root as LeafNode
+    // The preview keeps its original position rather than jumping to the end
+    expect(pane.tabs.map((tab) => tab.id)).toEqual(['diff-working-src/b.ts', editorTab.id])
+  })
+
+  it('addDiffTab pins a preview tab when opened again without preview', () => {
+    const store = useWorkspaceStore.getState()
+
+    store.addDiffTab('/repo', 'src/a.ts', false, { preview: true })
+    store.addDiffTab('/repo', 'src/a.ts', false)
+
+    const pane = useWorkspaceStore.getState().root as LeafNode
+    expect(pane.tabs).toHaveLength(1)
+    expect(pane.tabs[0]).toMatchObject({ preview: false })
+
+    // A pinned tab is no longer a replaceable slot
+    store.addDiffTab('/repo', 'src/b.ts', false, { preview: true })
+    expect((useWorkspaceStore.getState().root as LeafNode).tabs).toHaveLength(2)
+  })
+
+  it('addDiffTab opens a diff and focuses it when reopened', () => {
+    const store = useWorkspaceStore.getState()
+    const editorTab = createEditorTab('edit-/a.ts')
+
+    store.addTabToPane('pane-root', editorTab)
+    store.addDiffTab('/repo', 'src/a.ts', false)
+
+    const pane = useWorkspaceStore.getState().root as LeafNode
+    expect(pane.tabs).toEqual([
+      editorTab,
+      {
+        type: 'diff',
+        id: 'diff-working-src/a.ts',
+        repoPath: '/repo',
+        filePath: 'src/a.ts',
+        staged: false,
+        preview: false
+      }
+    ])
+    expect(pane.activeTabId).toBe('diff-working-src/a.ts')
+
+    // Reopening the same diff must not duplicate the tab
+    store.setActiveTab('pane-root', editorTab.id)
+    store.addDiffTab('/repo', 'src/a.ts', false)
+
+    const reopened = useWorkspaceStore.getState().root as LeafNode
+    expect(reopened.tabs).toHaveLength(2)
+    expect(reopened.activeTabId).toBe('diff-working-src/a.ts')
+  })
+
+  it('addDiffTab keeps staged and unstaged diffs of a file apart', () => {
+    const store = useWorkspaceStore.getState()
+
+    store.addDiffTab('/repo', 'src/a.ts', false)
+    store.addDiffTab('/repo', 'src/a.ts', true)
+
+    const pane = useWorkspaceStore.getState().root as LeafNode
+    expect(pane.tabs.map((tab) => tab.id)).toEqual([
+      'diff-working-src/a.ts',
+      'diff-staged-src/a.ts'
+    ])
+  })
+
   it('toggles fullscreen state for a valid leaf pane and restores on second toggle', () => {
     const store = useWorkspaceStore.getState()
     const tabA = createEditorTab('edit-/a.ts')

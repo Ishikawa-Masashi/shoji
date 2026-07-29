@@ -1,0 +1,42 @@
+{
+  "title": "Source Control",
+  "close": "Close source control",
+  "notARepository": "This project is not inside a git repository",
+  "tabs": {
+    "changes": "Changes",
+    "history": "History"
+  },
+  "changes": {
+    "staged": "Staged",
+    "unstaged": "Changes",
+    "clean": "No changes"
+  },
+  "commit": {
+    "placeholder": "Commit message (Ctrl+Enter to commit)",
+    "amend": "Amend last commit",
+    "action": "Commit"
+  },
+  "actions": {
+    "stage": "Stage file",
+    "unstage": "Unstage file",
+    "discard": "Discard changes",
+    "stageAll": "Stage all changes",
+    "unstageAll": "Unstage all changes",
+    "refresh": "Refresh",
+    "openDiffHint": "Click to preview, double-click to keep open: {{path}}"
+  },
+  "diff": {
+    "loading": "Loading diff...",
+    "sideBySide": "Side-by-side",
+    "unified": "Unified",
+    "binary": "Binary file — no diff to show",
+    "headToIndex": "HEAD → Index",
+    "indexToWorkingTree": "Index → Working tree"
+  },
+  "history": {
+    "empty": "No commits yet",
+    "noFiles": "No files changed",
+    "loadMore": "Load more",
+    "loading": "Loading..."
+  }
+}

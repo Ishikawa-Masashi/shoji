@@ -1,5 +1,5 @@
 import { useRef, useEffect, useCallback, useState } from 'react'
-import { EditorState, Compartment } from '@codemirror/state'
+import { EditorState } from '@codemirror/state'
 import {
   EditorView,
   lineNumbers,
@@ -11,76 +11,9 @@ import { defaultKeymap, indentWithTab, history, historyKeymap } from '@codemirro
 import { bracketMatching, foldGutter, indentOnInput } from '@codemirror/language'
 import { highlightSelectionMatches } from '@codemirror/search'
 import { createTermulTheme } from '@/components/editor/codemirror-theme'
+import { isDarkMode, useCodeMirrorTheme } from '@/hooks/use-codemirror-theme'
+import { loadLanguageExtension } from '@/lib/codemirror-languages'
 import type { Extension } from '@codemirror/state'
-
-// Cache loaded language extensions
-const languageCache = new Map<string, Extension>()
-
-async function loadLanguage(lang: string): Promise<Extension | null> {
-  if (languageCache.has(lang)) {
-    return languageCache.get(lang)!
-  }
-
-  let extension: Extension | null = null
-
-  try {
-    switch (lang) {
-      case 'javascript':
-      case 'typescript': {
-        const { javascript } = await import('@codemirror/lang-javascript')
-        extension = javascript({ typescript: lang === 'typescript', jsx: true })
-        break
-      }
-      case 'json': {
-        const { json } = await import('@codemirror/lang-json')
-        extension = json()
-        break
-      }
-      case 'css': {
-        const { css } = await import('@codemirror/lang-css')
-        extension = css()
-        break
-      }
-      case 'html': {
-        const { html } = await import('@codemirror/lang-html')
-        extension = html()
-        break
-      }
-      case 'markdown': {
-        const { markdown } = await import('@codemirror/lang-markdown')
-        extension = markdown()
-        break
-      }
-      case 'python': {
-        const { python } = await import('@codemirror/lang-python')
-        extension = python()
-        break
-      }
-      case 'rust': {
-        const { rust } = await import('@codemirror/lang-rust')
-        extension = rust()
-        break
-      }
-      case 'yaml': {
-        const { yaml } = await import('@codemirror/lang-yaml')
-        extension = yaml()
-        break
-      }
-      case 'toml':
-        // No built-in CodeMirror TOML support; fall through to plain text
-        return null
-      default:
-        return null
-    }
-  } catch {
-    return null
-  }
-
-  if (extension) {
-    languageCache.set(lang, extension)
-  }
-  return extension
-}
 
 export interface VisibleLineRange {
   startLine: number
@@ -129,7 +62,10 @@ export function useCodeMirror(
   const debounceTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null)
   const scrollDebounceRef = useRef<ReturnType<typeof setTimeout> | null>(null)
   const visibleRangeDebounceRef = useRef<ReturnType<typeof setTimeout> | null>(null)
-  const themeCompartment = useRef(new Compartment())
+  // Reconfigures itself whenever the app's light/dark class flips
+  const themeCompartment = useCodeMirrorTheme((effects) => {
+    viewRef.current?.dispatch({ effects })
+  })
   const pendingRestoreTokenRef = useRef<symbol | null>(null)
 
   // Keep refs up to date
@@ -143,7 +79,7 @@ export function useCodeMirror(
   useEffect(() => {
     if (!containerRef.current) return
 
-    const isDark = document.documentElement.classList.contains('dark')
+    const isDark = isDarkMode()
 
     const updateListener = EditorView.updateListener.of((update) => {
       if (update.docChanged && !isExternalUpdate.current) {
@@ -207,7 +143,7 @@ export function useCodeMirror(
 
     // Load language asynchronously
     const initEditor = async (): Promise<void> => {
-      const langExtension = await loadLanguage(options.language)
+      const langExtension = await loadLanguageExtension(options.language)
       if (cancelled) return
 
       if (langExtension) {
@@ -264,25 +200,6 @@ export function useCodeMirror(
       setViewReady(false)
     }
   }, [containerRef, options.language, options.readOnly])
-
-  // Watch for dark/light theme changes via MutationObserver
-  useEffect(() => {
-    const observer = new MutationObserver(() => {
-      const view = viewRef.current
-      if (!view) return
-      const isDarkNow = document.documentElement.classList.contains('dark')
-      view.dispatch({
-        effects: themeCompartment.current.reconfigure(createTermulTheme(isDarkNow))
-      })
-    })
-
-    observer.observe(document.documentElement, {
-      attributes: true,
-      attributeFilter: ['class']
-    })
-
-    return () => observer.disconnect()
-  }, [])
 
   const setContent = useCallback((content: string) => {
     const view = viewRef.current

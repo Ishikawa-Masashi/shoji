@@ -115,6 +115,7 @@ describe("app-settings-store", () => {
 				sidebarVisible: false,
 				fileExplorerVisible: true,
 				filerVisible: false,
+				gitVisible: false,
 				terminalPanelVisible: false,
 				terminalPanelMigrated: true,
 			};
@@ -148,6 +149,7 @@ describe("app-settings-store", () => {
 					sidebarVisible: false,
 					fileExplorerVisible: false,
 					filerVisible: false,
+					gitVisible: false,
 					terminalPanelVisible: false,
 					terminalPanelMigrated: true,
 				},

@@ -1299,7 +1299,149 @@ pub async fn data_migration_rollback(
     Ok(migration_manager.rollback_migration(request.version))
 }
 
-/// Get available shells
+// ============================================================================
+// Git (source-control sidebar)
+// ============================================================================
+
+/// Snapshot of a repository: everything the sidebar needs for one refresh.
+#[derive(Debug, Clone, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct GitRepoStatus {
+    /// Absolute path of the working tree root.
+    pub root_path: String,
+    pub head: crate::git::GitHead,
+    pub files: Vec<crate::git::GitFileStatus>,
+}
+
+/// Error code returned when the path is not inside a git working tree.
+pub const GIT_NOT_A_REPOSITORY: &str = "GIT_NOT_A_REPOSITORY";
+
+/// libgit2 is blocking, so every command runs on the blocking pool. The
+/// repository is reopened per call because `git2::Repository` is not `Send`.
+async fn with_repo<T, F>(path: String, code: &'static str, run: F) -> Result<IpcResult<T>, String>
+where
+    T: Send + 'static,
+    F: FnOnce(&git2::Repository) -> Result<T, git2::Error> + Send + 'static,
+{
+    let result = tokio::task::spawn_blocking(move || match crate::git::open(&path) {
+        // Distinguished from operation failures: the caller renders "not a
+        // repository" as a state, not as an error.
+        Err(e) => Err((e, GIT_NOT_A_REPOSITORY)),
+        Ok(repo) => run(&repo).map_err(|e| (e, code)),
+    })
+    .await
+    .map_err(|e| e.to_string())?;
+
+    Ok(match result {
+        Ok(data) => IpcResult::success(data),
+        Err((e, code)) => IpcResult::error(e.message().to_string(), code),
+    })
+}
+
+/// Whether the path is inside a git working tree
+#[tauri::command]
+pub async fn git_is_repository(path: String) -> Result<IpcResult<bool>, String> {
+    let is_repo = tokio::task::spawn_blocking(move || crate::git::is_repository(&path))
+        .await
+        .map_err(|e| e.to_string())?;
+    Ok(IpcResult::success(is_repo))
+}
+
+/// HEAD plus the index/working-tree changes
+#[tauri::command]
+pub async fn git_get_status(path: String) -> Result<IpcResult<GitRepoStatus>, String> {
+    with_repo(path, "GIT_STATUS_FAILED", |repo| {
+        Ok(GitRepoStatus {
+            root_path: crate::git::root_path(repo)?,
+            head: crate::git::head(repo)?,
+            files: crate::git::status(repo)?,
+        })
+    })
+    .await
+}
+
+/// Both sides of a path's change, for the side-by-side diff view
+#[tauri::command]
+pub async fn git_get_file_versions(
+    path: String,
+    file_path: String,
+    staged: bool,
+) -> Result<IpcResult<crate::git::GitFileVersions>, String> {
+    with_repo(path, "GIT_DIFF_FAILED", move |repo| {
+        crate::git::file_versions(repo, &file_path, staged)
+    })
+    .await
+}
+
+/// Stage one or more paths in a single index write
+#[tauri::command]
+pub async fn git_stage_files(
+    path: String,
+    file_paths: Vec<String>,
+) -> Result<IpcResult<()>, String> {
+    with_repo(path, "GIT_STAGE_FAILED", move |repo| {
+        crate::git::stage(repo, &file_paths)
+    })
+    .await
+}
+
+/// Unstage one or more paths in a single index write
+#[tauri::command]
+pub async fn git_unstage_files(
+    path: String,
+    file_paths: Vec<String>,
+) -> Result<IpcResult<()>, String> {
+    with_repo(path, "GIT_UNSTAGE_FAILED", move |repo| {
+        crate::git::unstage(repo, &file_paths)
+    })
+    .await
+}
+
+#[tauri::command]
+pub async fn git_discard_file(path: String, file_path: String) -> Result<IpcResult<()>, String> {
+    with_repo(path, "GIT_DISCARD_FAILED", move |repo| {
+        crate::git::discard(repo, &file_path)
+    })
+    .await
+}
+
+/// Commit the staged changes; returns the new commit id
+#[tauri::command]
+pub async fn git_commit(
+    path: String,
+    message: String,
+    amend: bool,
+) -> Result<IpcResult<String>, String> {
+    with_repo(path, "GIT_COMMIT_FAILED", move |repo| {
+        crate::git::commit(repo, &message, amend)
+    })
+    .await
+}
+
+/// Commit history with graph geometry, newest first
+#[tauri::command]
+pub async fn git_get_commits(
+    path: String,
+    limit: usize,
+) -> Result<IpcResult<Vec<crate::git::GitCommit>>, String> {
+    with_repo(path, "GIT_LOG_FAILED", move |repo| {
+        crate::git::commits(repo, limit)
+    })
+    .await
+}
+
+/// Per-file diffs for one commit
+#[tauri::command]
+pub async fn git_get_commit_diff(
+    path: String,
+    commit_id: String,
+) -> Result<IpcResult<Vec<crate::git::CommitFile>>, String> {
+    with_repo(path, "GIT_COMMIT_DIFF_FAILED", move |repo| {
+        crate::git::commit_diff(repo, &commit_id)
+    })
+    .await
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

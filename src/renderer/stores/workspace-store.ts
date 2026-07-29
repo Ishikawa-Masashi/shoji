@@ -15,6 +15,22 @@ import type {
 export type WorkspaceTab =
   | { type: 'editor'; id: string; filePath: string }
   | { type: 'browser'; id: string; browserTabId: string }
+  | {
+      /** A git diff opened from the source-control sidebar. */
+      type: 'diff'
+      id: string
+      /** Any path inside the working tree. */
+      repoPath: string
+      /** Repository-relative path being compared. */
+      filePath: string
+      /** HEAD→index when true, index→working tree otherwise. */
+      staged: boolean
+      /**
+       * Opened by a single click, so the next single-clicked diff replaces it
+       * in place (VS Code's preview editor). Cleared once the tab is pinned.
+       */
+      preview: boolean
+    }
 
 // --- Tree helper functions ---
 
@@ -165,6 +181,12 @@ export interface WorkspaceState {
 
   // New tab helpers
   addEditorTab: (filePath: string, targetPaneId?: string) => void
+  addDiffTab: (
+    repoPath: string,
+    filePath: string,
+    staged: boolean,
+    options?: { preview?: boolean; targetPaneId?: string }
+  ) => void
   addBrowserTab: (browserTabId: string, targetPaneId?: string) => void
   removeTab: (tabId: string) => void
   getNextTabId: (direction: 1 | -1) => string | null
@@ -176,6 +198,16 @@ function makeBrowserTabId(browserTabId: string): string {
 
 function editorTabId(filePath: string): string {
   return 'edit-' + filePath
+}
+
+/** A tab that the next single-click open is allowed to replace. */
+function isPreviewTab(tab: WorkspaceTab): boolean {
+  return tab.type === 'diff' && tab.preview
+}
+
+/** Staged and unstaged diffs of the same file are separate tabs. */
+function makeDiffTabId(filePath: string, staged: boolean): string {
+  return `diff-${staged ? 'staged' : 'working'}-${filePath}`
 }
 
 function resolveFullscreenPaneId(root: PaneNode, fullscreenPaneId: string | null): string | null {
@@ -582,6 +614,57 @@ export const useWorkspaceStore = create<WorkspaceState>((set, get) => {
       get().addTabToPane(paneId, tab)
     },
 
+    addDiffTab: (
+      repoPath: string,
+      filePath: string,
+      staged: boolean,
+      options?: { preview?: boolean; targetPaneId?: string }
+    ): void => {
+      const id = makeDiffTabId(filePath, staged)
+      const preview = options?.preview ?? false
+      const { root, activePaneId, fullscreenPaneId } = get()
+
+      // Already open: focus it, and pin it when this open was not a preview
+      const openIn = findPaneContainingTab(root, id)
+      if (openIn) {
+        set({
+          root: updateLeaf(root, openIn.id, (leaf) => ({
+            ...leaf,
+            tabs: leaf.tabs.map((tab) =>
+              tab.id === id && tab.type === 'diff' && !preview
+                ? { ...tab, preview: false }
+                : tab
+            ),
+            activeTabId: id
+          })),
+          activePaneId: resolveActivePaneId(fullscreenPaneId, openIn.id)
+        })
+        return
+      }
+
+      // A preview takes over the pane's existing preview slot rather than
+      // stacking up one tab per file the user clicks through.
+      const paneId = options?.targetPaneId ?? activePaneId
+      const pane = findPaneById(root, paneId)
+      const replaceIndex =
+        preview && pane?.type === 'leaf' ? pane.tabs.findIndex(isPreviewTab) : -1
+
+      const tab: WorkspaceTab = { type: 'diff', id, repoPath, filePath, staged, preview }
+      if (replaceIndex < 0) {
+        get().addTabToPane(paneId, tab)
+        return
+      }
+
+      set({
+        root: updateLeaf(root, paneId, (leaf) => ({
+          ...leaf,
+          tabs: leaf.tabs.map((existing, index) => (index === replaceIndex ? tab : existing)),
+          activeTabId: id
+        })),
+        activePaneId: resolveActivePaneId(fullscreenPaneId, paneId)
+      })
+    },
+
     addBrowserTab: (browserTabId: string, targetPaneId?: string): void => {
       const id = makeBrowserTabId(browserTabId)
       const { root, activePaneId } = get()
@@ -760,6 +843,7 @@ export function usePaneRoot(): PaneNode {
 export function useWorkspaceActions(): Pick<
   WorkspaceState,
   | 'addEditorTab'
+  | 'addDiffTab'
   | 'addBrowserTab'
   | 'removeTab'
   | 'setActiveTab'
@@ -781,6 +865,7 @@ export function useWorkspaceActions(): Pick<
   return useWorkspaceStore(
     useShallow((state) => ({
       addEditorTab: state.addEditorTab,
+      addDiffTab: state.addDiffTab,
       addBrowserTab: state.addBrowserTab,
       removeTab: state.removeTab,
       setActiveTab: state.setActiveTab,
@@ -802,7 +887,7 @@ export function useWorkspaceActions(): Pick<
   )
 }
 
-export { editorTabId, makeBrowserTabId as browserTabId }
+export { editorTabId, makeBrowserTabId as browserTabId, makeDiffTabId as diffTabId }
 
 // Derive the active editor from the pane tree (source of truth)
 export function getActiveFilePathFromTree(state: WorkspaceState): string | null {

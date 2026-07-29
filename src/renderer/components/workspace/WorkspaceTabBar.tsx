@@ -1,8 +1,9 @@
 import { useState, useRef, useEffect, useCallback } from "react";
 import { useShallow } from "zustand/shallow";
-import { X as XIcon, Globe, Maximize2, Minimize2 } from "lucide-react";
+import { X as XIcon, GitCompare, Globe, Maximize2, Minimize2 } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { EditorTab } from "./EditorTab";
+import { fileName } from "@/components/git/git-format";
 import { useWorkspaceStore, useLeafCount, editorTabId } from "@/stores/workspace-store";
 import { useEditorStore } from "@/stores/editor-store";
 import { usePaneDnd } from "@/hooks/use-pane-dnd";
@@ -210,6 +211,82 @@ function BrowserTabInline({
 				/>
 			)}
 		</>
+	);
+}
+
+interface DiffTabInlineProps {
+	tab: { type: "diff"; id: string; filePath: string; staged: boolean; preview: boolean };
+	isActive: boolean;
+	isDragging: boolean;
+	isDropTarget: boolean;
+	dropPosition: TabReorderPosition | null;
+	onSelect: () => void;
+	onClose: () => void;
+	onDragStart: (e: React.DragEvent) => void;
+	onDragOver: (e: React.DragEvent) => void;
+	onDragLeave: () => void;
+	onDrop: (e: React.DragEvent) => void;
+}
+
+function DiffTabInline({
+	tab,
+	isActive,
+	isDragging,
+	isDropTarget,
+	dropPosition,
+	onSelect,
+	onClose,
+	onDragStart,
+	onDragOver,
+	onDragLeave,
+	onDrop,
+}: DiffTabInlineProps): React.JSX.Element {
+
+	return (
+		<div
+			draggable
+			onDragStart={onDragStart}
+			onDragOver={onDragOver}
+			onDragLeave={onDragLeave}
+			onDrop={onDrop}
+			onClick={onSelect}
+			className={cn(
+				"relative h-full px-3 flex items-center border-r border-border min-w-[100px] cursor-pointer group transition-all duration-150 ease-out border-b-2 border-b-transparent",
+				isActive
+					? "bg-background border-b-primary"
+					: "hover:bg-secondary/50 text-muted-foreground",
+				isDragging && "opacity-50 scale-[0.98]",
+			)}
+			title={`${tab.filePath} (${tab.staged ? "staged" : "working tree"})`}
+		>
+			{isDropTarget && dropPosition === "before" && (
+				<div className="absolute left-0 top-1 bottom-1 w-0.5 bg-primary rounded-full" />
+			)}
+			{isDropTarget && dropPosition === "after" && (
+				<div className="absolute right-0 top-1 bottom-1 w-0.5 bg-primary rounded-full" />
+			)}
+
+			<GitCompare size={12} className={cn("mr-2", isActive ? "text-primary" : "")} />
+			<span
+				className={cn(
+					"text-[11px] font-medium truncate",
+					isActive && "text-foreground",
+					// Italic marks a preview tab, as in VS Code
+					tab.preview && "italic",
+				)}
+			>
+				{fileName(tab.filePath)}
+			</span>
+			<button
+				onClick={(e) => {
+					e.stopPropagation();
+					onClose();
+				}}
+				className="ml-auto p-0.5 rounded-md hover:bg-secondary opacity-0 group-hover:opacity-100 transition-opacity"
+			>
+				<XIcon size={11} />
+			</button>
+		</div>
 	);
 }
 
@@ -450,6 +527,25 @@ export function WorkspaceTabBar({
 											onCloseAll={handleCloseAllEditorTabs}
 											onCopyPath={() =>
 												void clipboardApi.writeText(tab.filePath)
+											}
+											onDragStart={(e) => handleTabDragStart(tab.id, e)}
+											onDragOver={(e) => handleTabDragOver(tab.id, e)}
+											onDragLeave={handleTabDragLeave}
+											onDrop={(e) => handleTabDrop(tab.id, e)}
+										/>
+									) : tab.type === "diff" ? (
+										<DiffTabInline
+											tab={tab}
+											isActive={tab.id === activeTabId}
+											isDragging={dragging}
+											isDropTarget={isTarget}
+											dropPosition={position}
+											onSelect={() => {
+												setActiveTab(paneId, tab.id);
+												setActivePane(paneId);
+											}}
+											onClose={() =>
+												useWorkspaceStore.getState().closeTab(paneId, tab.id)
 											}
 											onDragStart={(e) => handleTabDragStart(tab.id, e)}
 											onDragOver={(e) => handleTabDragOver(tab.id, e)}

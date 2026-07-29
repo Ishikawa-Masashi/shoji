@@ -114,6 +114,8 @@ function serializePaneTree(node: PaneNode): PersistedPaneNode {
         return [{ type: 'browser', browserTabId: tab.browserTabId, url: browserTab?.url }]
       }
 
+      // Diff tabs are views onto a working-tree state that will not necessarily
+      // exist next session, so they are deliberately not persisted.
       return []
     })
 

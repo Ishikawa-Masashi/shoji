@@ -1,0 +1,42 @@
+{
+  "title": "ソース管理",
+  "close": "ソース管理を閉じる",
+  "notARepository": "このプロジェクトは git リポジトリ内にありません",
+  "tabs": {
+    "changes": "変更",
+    "history": "履歴"
+  },
+  "changes": {
+    "staged": "ステージ済み",
+    "unstaged": "変更",
+    "clean": "変更はありません"
+  },
+  "commit": {
+    "placeholder": "コミットメッセージ（Ctrl+Enter でコミット）",
+    "amend": "直前のコミットを修正",
+    "action": "コミット"
+  },
+  "actions": {
+    "stage": "ステージする",
+    "unstage": "ステージを解除",
+    "discard": "変更を破棄",
+    "stageAll": "すべてステージする",
+    "unstageAll": "すべてのステージを解除",
+    "refresh": "更新",
+    "openDiffHint": "クリックでプレビュー、ダブルクリックで固定: {{path}}"
+  },
+  "diff": {
+    "loading": "差分を読み込み中...",
+    "sideBySide": "左右に並べて比較",
+    "unified": "インライン表示",
+    "binary": "バイナリファイルのため差分を表示できません",
+    "headToIndex": "HEAD → インデックス",
+    "indexToWorkingTree": "インデックス → 作業ツリー"
+  },
+  "history": {
+    "empty": "コミットがありません",
+    "noFiles": "変更されたファイルはありません",
+    "loadMore": "さらに読み込む",
+    "loading": "読み込み中..."
+  }
+}

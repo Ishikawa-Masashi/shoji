@@ -1,10 +1,22 @@
-import { Columns2, FolderTree } from 'lucide-react'
+import { Columns2, FolderTree, GitBranch } from 'lucide-react'
 import { FileExplorer } from '@/components/file-explorer/FileExplorer'
 import { FilerSidebar } from '@/components/filer/FilerSidebar'
+import { GitSidebar } from '@/components/git/GitSidebar'
 import type { Project } from '@/types/project'
 
 /** AppSettings visibility flags that back a switchable sidebar view. */
-export type SidebarViewSettingKey = 'fileExplorerVisible' | 'filerVisible'
+export type SidebarViewSettingKey = 'fileExplorerVisible' | 'filerVisible' | 'gitVisible'
+
+/**
+ * A project a sidebar view can render for. Every view is scoped to a directory
+ * on disk, so the layout only mounts one once the active project has a path.
+ */
+export type SidebarViewProject = Project & { path: string }
+
+/** Narrowing guard for the render condition in the layout. */
+export function hasProjectPath(project: Project): project is SidebarViewProject {
+  return typeof project.path === 'string' && project.path.length > 0
+}
 
 export interface SidebarView {
   /** Stable id used for the title-bar switcher. */
@@ -14,7 +26,7 @@ export interface SidebarView {
   title: string
   icon: typeof FolderTree
   /** Render the view's content for the active project. */
-  render: (project: Project) => React.ReactNode
+  render: (project: SidebarViewProject) => React.ReactNode
 }
 
 /**
@@ -36,5 +48,12 @@ export const SIDEBAR_VIEWS: SidebarView[] = [
     title: 'Filer',
     icon: Columns2,
     render: (project) => <FilerSidebar filerId={project.id} side="left" />
+  },
+  {
+    id: 'git',
+    settingKey: 'gitVisible',
+    title: 'Source Control',
+    icon: GitBranch,
+    render: (project) => <GitSidebar projectPath={project.path} side="left" />
   }
 ]

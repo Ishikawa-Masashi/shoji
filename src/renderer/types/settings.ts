@@ -56,6 +56,7 @@ export interface AppSettings {
 	sidebarVisible: boolean;
 	fileExplorerVisible: boolean;
 	filerVisible: boolean;
+	gitVisible: boolean;
 	terminalPanelVisible: boolean;
 	/**
 	 * One-time marker for the move to the dock-only terminal model. Settings
@@ -136,6 +137,7 @@ export const DEFAULT_APP_SETTINGS: AppSettings = {
 	sidebarVisible: true,
 	fileExplorerVisible: true,
 	filerVisible: false,
+	gitVisible: false,
 	// The dock is the only host for terminals, so it starts open
 	terminalPanelVisible: true,
 	terminalPanelMigrated: true,
@@ -261,6 +263,12 @@ export const DEFAULT_KEYBOARD_SHORTCUTS: KeyboardShortcutsConfig = {
 		label: "Toggle Filer",
 		description: "Show or hide the dual-pane filer panel",
 		defaultKey: "ctrl+shift+e",
+	},
+	toggleSourceControl: {
+		id: "toggleSourceControl",
+		label: "Toggle Source Control",
+		description: "Show or hide the git source-control panel",
+		defaultKey: "ctrl+shift+g",
 	},
 	toggleTerminalPanel: {
 		id: "toggleTerminalPanel",
