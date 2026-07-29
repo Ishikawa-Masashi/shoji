@@ -13,12 +13,14 @@ This file provides guidance to Claude Code (claude.ai/code) when working with co
 
 ## コマンド
 
+このリポジトリのパッケージマネージャは **bun** です（CI・pre-commit フックとも bun）。
+
 ```bash
-npm run dev          # Tauri 開発起動（Rust のビルドを伴うため初回は数分かかる）
-npm run lint         # eslint .
-npm run typecheck    # tsconfig.node.json と tsconfig.web.json の両方を検証
-npm test             # vitest run
-npm run test:watch
+bun run dev          # Tauri 開発起動（Rust のビルドを伴うため初回は数分かかる）
+bun run lint         # eslint .
+bun run typecheck    # tsconfig.node.json と tsconfig.web.json の両方を検証
+bun run test         # vitest run
+bun run test:watch
 ```
 
 変更完了前に `lint` / `typecheck` / `test` の3つを通すのが CI と同じ検証フローです。
@@ -26,8 +28,8 @@ npm run test:watch
 単一テストの実行：
 
 ```bash
-npx vitest run src/renderer/stores/filer-store.test.ts        # ファイル単位
-npx vitest run -t "returns parent directory" <file>            # テスト名で絞り込み
+bunx vitest run src/renderer/stores/filer-store.test.ts        # ファイル単位
+bunx vitest run -t "returns parent directory" <file>            # テスト名で絞り込み
 ```
 
 Rust 側（CI が実行するもの）：
@@ -36,11 +38,22 @@ Rust 側（CI が実行するもの）：
 cd src-tauri && cargo check --all-targets && cargo test && cargo clippy --all-targets -- -D warnings
 ```
 
-## パッケージマネージャの不一致に注意
+## 依存関係は必ず bun で操作する
 
-CI（`.github/workflows/pr-validation.yml`）は **npm** を使いますが、`.husky/pre-commit` と `lint-staged.config.js` は **bun / bunx** を前提にしています。bun が入っていない環境では `git commit` が `bun: command not found` で失敗します。その場合はコードの問題ではないので、`npm run typecheck` と `npx eslint` で同等の検証を済ませたうえで `--no-verify` を使い、バイパスした事実を明示してください。
+追跡されているロックファイルは **`bun.lock` だけ**です。`npm install` を使うと追跡外の `package-lock.json` が生成されるうえ、node_modules が npm の解決規則で再構築されて**依存が二重化する**ことがあります（実際に `@codemirror/state` が入れ子で 8 コピーに増え、`@codemirror/merge` の `instanceof` 判定が壊れて「Unrecognized extension value in extension set」で差分描画が失敗しました）。
 
-ロックファイルが `package-lock.json` / `bun.lock` / `pnpm-lock.yaml` の3つ共存している点にも注意。CI に合わせて npm を既定にするのが無難です。
+```bash
+bun add <pkg>            # 追加
+bun add --exact <pkg>    # バージョン固定で追加
+bun install              # ロックファイルから復元
+bun install --force      # overrides を追加した後など、解決をやり直したいとき
+```
+
+同じライブラリの複数バージョンが同居すると壊れる依存（CodeMirror 系がその代表）は、`package.json` の `overrides` で単一バージョンに固定します。バンドラ側の `resolve.dedupe` で隠すのは対症療法で、`vitest.config.ts` には効かないため避けてください。
+
+なお `lint-staged.config.js` は **JS ファイルのみ**を対象にしています（typescript-eslint 撤去に伴い、TS/TSX は `tsc` が担当）。そのため commit 時に `lint-staged could not find any staged files matching configured tasks.` と出るのは正常で、設定ミスではありません。
+
+bun が入っていない環境では `git commit` が `bun: command not found` で失敗します。その場合はコードの問題ではないので、`npm run typecheck` で同等の検証を済ませたうえで `--no-verify` を使い、バイパスした事実を明示してください（ただし依存の追加・更新は bun がある環境で行うこと）。
 
 ## アーキテクチャの要点
 
