@@ -1,30 +1,34 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { TableOfContents } from './TableOfContents'
 import { useTocHeadings, filterTocHeadings, type TocHeading } from '@/hooks/use-toc-headings'
-import { useBlockNoteActiveHeading, useCodeMirrorActiveHeading } from '@/hooks/use-active-heading'
+import { useBlockNoteActiveHeading, useLineActiveHeading } from '@/hooks/use-active-heading'
 import { useTocSettingsStore } from '@/stores/toc-settings-store'
-import type { VisibleLineRange } from '@/hooks/use-codemirror'
+import type { VisibleLineRange } from '@/hooks/use-monaco'
 
 interface BlockNoteTocApi {
   getHeadings: () => TocHeading[]
   scrollToBlock: (blockId: string) => void
 }
 
-interface CodeMirrorTocApi {
+interface LineTocApi {
   content: string
   scrollToLine: (lineNumber: number) => void
   visibleRange?: VisibleLineRange
 }
 
+/**
+ * Which shape the content has, not which library renders it: block-structured
+ * documents navigate by block id, flat text navigates by line number.
+ */
 type TocPanelProps =
   | {
-      editorMode: 'blocknote'
-      blocknote: BlockNoteTocApi
+      contentMode: 'blocks'
+      blocks: BlockNoteTocApi
       container: HTMLElement | null
     }
   | {
-      editorMode: 'codemirror'
-      codemirror: CodeMirrorTocApi
+      contentMode: 'lines'
+      lines: LineTocApi
     }
 
 export function TocPanel(props: TocPanelProps): React.JSX.Element {
@@ -33,34 +37,34 @@ export function TocPanel(props: TocPanelProps): React.JSX.Element {
   const [selectedHeadingId, setSelectedHeadingId] = useState<string | undefined>()
 
   const blockNoteHeadings = useMemo(() => {
-    if (props.editorMode !== 'blocknote') {
+    if (props.contentMode !== 'blocks') {
       return []
     }
 
-    return filterTocHeadings(props.blocknote.getHeadings(), maxHeadingLevel)
+    return filterTocHeadings(props.blocks.getHeadings(), maxHeadingLevel)
   }, [maxHeadingLevel, props])
 
-  const codeMirrorHeadingsResult = useTocHeadings({
-    content: props.editorMode === 'codemirror' ? props.codemirror.content : '',
+  const lineHeadingsResult = useTocHeadings({
+    content: props.contentMode === 'lines' ? props.lines.content : '',
     maxLevel: maxHeadingLevel
   })
 
   const headings =
-    props.editorMode === 'blocknote' ? blockNoteHeadings : codeMirrorHeadingsResult.headings
+    props.contentMode === 'blocks' ? blockNoteHeadings : lineHeadingsResult.headings
 
   const blockNoteActiveHeadingId = useBlockNoteActiveHeading({
-    headings: props.editorMode === 'blocknote' ? blockNoteHeadings : [],
-    container: props.editorMode === 'blocknote' ? props.container : null,
-    isEnabled: props.editorMode === 'blocknote'
+    headings: props.contentMode === 'blocks' ? blockNoteHeadings : [],
+    container: props.contentMode === 'blocks' ? props.container : null,
+    isEnabled: props.contentMode === 'blocks'
   })
 
-  const codeMirrorActiveHeadingId = useCodeMirrorActiveHeading({
-    headings: props.editorMode === 'codemirror' ? codeMirrorHeadingsResult.headings : [],
-    visibleRange: props.editorMode === 'codemirror' ? props.codemirror.visibleRange : undefined
+  const lineActiveHeadingId = useLineActiveHeading({
+    headings: props.contentMode === 'lines' ? lineHeadingsResult.headings : [],
+    visibleRange: props.contentMode === 'lines' ? props.lines.visibleRange : undefined
   })
 
   const scrollActiveHeadingId =
-    props.editorMode === 'blocknote' ? blockNoteActiveHeadingId : codeMirrorActiveHeadingId
+    props.contentMode === 'blocks' ? blockNoteActiveHeadingId : lineActiveHeadingId
 
   const prevScrollRef = useRef(scrollActiveHeadingId)
 
@@ -80,17 +84,17 @@ export function TocPanel(props: TocPanelProps): React.JSX.Element {
   const activeHeadingId = selectedHeadingId ?? scrollActiveHeadingId
 
   const handleHeadingClick = (heading: TocHeading): void => {
-    if (props.editorMode === 'blocknote') {
+    if (props.contentMode === 'blocks') {
       if (heading.blockId) {
         setSelectedHeadingId(heading.id)
-        props.blocknote.scrollToBlock(heading.blockId)
+        props.blocks.scrollToBlock(heading.blockId)
       }
       return
     }
 
     if (heading.line) {
       setSelectedHeadingId(heading.id)
-      props.codemirror.scrollToLine(heading.line)
+      props.lines.scrollToLine(heading.line)
     }
   }
 

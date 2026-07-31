@@ -1,10 +1,8 @@
-import { useCallback, useMemo } from "react";
+import { Suspense, lazy, useCallback, useMemo } from "react";
 import { cn } from "@/lib/utils";
 import { WorkspaceTabBar } from "./WorkspaceTabBar";
 import { DropZoneOverlay } from "./DropZoneOverlay";
-import { EditorPanel } from "@/components/editor/EditorPanel";
 import { BrowserPanel } from "@/components/browser/BrowserPanel";
-import { GitDiffPanel } from "@/components/git/GitDiffPanel";
 import { useWorkspaceStore, getAllLeafPanes } from "@/stores/workspace-store";
 import { usePaneDnd } from "@/hooks/use-pane-dnd";
 import type { LeafNode } from "@/types/workspace.types";
@@ -12,6 +10,20 @@ import type { WorkspaceTab } from "@/stores/workspace-store";
 
 // Import useShallow for selective re-rendering
 import { useShallow } from "zustand/shallow";
+
+// The editor surfaces pull in Monaco (and BlockNote), which together dominate
+// the bundle. This is a terminal app first, so they load when a file or diff is
+// actually opened rather than on every launch.
+const EditorPanel = lazy(() =>
+	import("@/components/editor/EditorPanel").then((m) => ({ default: m.EditorPanel })),
+);
+const GitDiffPanel = lazy(() =>
+	import("@/components/git/GitDiffPanel").then((m) => ({ default: m.GitDiffPanel })),
+);
+
+function EditorFallback(): React.JSX.Element {
+	return <div className="w-full h-full bg-background" />;
+}
 
 interface PaneContentProps {
 	pane: LeafNode;
@@ -143,10 +155,12 @@ export function PaneContent({
 												: "w-full h-full absolute inset-0 invisible"
 										}
 									>
-										<EditorPanel
-											filePath={tab.filePath}
-											isVisible={isVisible}
-										/>
+										<Suspense fallback={<EditorFallback />}>
+											<EditorPanel
+												filePath={tab.filePath}
+												isVisible={isVisible}
+											/>
+										</Suspense>
 									</div>
 								);
 							})}
@@ -166,12 +180,14 @@ export function PaneContent({
 												: "w-full h-full absolute inset-0 invisible"
 										}
 									>
-										<GitDiffPanel
-											repoPath={tab.repoPath}
-											filePath={tab.filePath}
-											staged={tab.staged}
-											isVisible={isVisible}
-										/>
+										<Suspense fallback={<EditorFallback />}>
+											<GitDiffPanel
+												repoPath={tab.repoPath}
+												filePath={tab.filePath}
+												staged={tab.staged}
+												isVisible={isVisible}
+											/>
+										</Suspense>
 									</div>
 								);
 							})}

@@ -1,7 +1,7 @@
 import { useRef, useEffect, useMemo, useState, useCallback } from 'react'
 import { useShallow } from 'zustand/shallow'
 import type { GroupImperativeHandle, OnPanelResize } from 'react-resizable-panels'
-import { useCodeMirror, type VisibleLineRange } from '@/hooks/use-codemirror'
+import { useMonaco, type VisibleLineRange } from '@/hooks/use-monaco'
 import { TocPanel } from './TocPanel'
 import { ResizablePanelGroup, ResizablePanel, ResizableHandle } from '@/components/ui/resizable'
 import { useTocSettingsStore } from '@/stores/toc-settings-store'
@@ -60,7 +60,7 @@ export function CodeEditor({
     }))
   )
 
-  const { view, setContent, scrollToLine, restoreViewState } = useCodeMirror(containerRef, {
+  const { editor, setContent, scrollToLine, restoreViewState } = useMonaco(containerRef, {
     content,
     language,
     readOnly,
@@ -141,10 +141,10 @@ export function CodeEditor({
 
   // Focus when becoming visible
   useEffect(() => {
-    if (isVisible && view) {
-      view.focus()
+    if (isVisible && editor) {
+      editor.focus()
     }
-  }, [isVisible, view])
+  }, [isVisible, editor])
 
   useEffect(() => {
     if (hasRestoredViewStateRef.current) {
@@ -161,14 +161,14 @@ export function CodeEditor({
     // Intentionally wait until the editor is visible before restoring view state.
     // Hidden mounts don't have stable layout metrics yet; restoring too early can
     // misplace cursor/scroll. Keep `isVisible` in dependencies to retry when shown.
-    if (!view || !isVisible) {
+    if (!editor || !isVisible) {
       return
     }
 
     restoreViewState(initialLine, initialCol, initialScrollTop)
     hasRestoredViewStateRef.current = true
     lastAppliedLineRef.current = initialLine
-  }, [initialCursorPosition, initialScrollTop, isVisible, restoreViewState, view])
+  }, [initialCursorPosition, initialScrollTop, isVisible, restoreViewState, editor])
 
   useEffect(() => {
     const pending = (window as unknown as {
@@ -179,7 +179,7 @@ export function CodeEditor({
       pending &&
       pending.filePath === filePath &&
       isVisible &&
-      view
+      editor
     ) {
       scrollToLine(pending.lineNumber, pending.searchTerm)
       lastAppliedLineRef.current = pending.lineNumber
@@ -197,7 +197,7 @@ export function CodeEditor({
       if (!customEvent.detail) return
       if (customEvent.detail.filePath !== filePath) return
 
-      if (!isVisible || !view) {
+      if (!isVisible || !editor) {
         pendingRevealLineRef.current = customEvent.detail.lineNumber
         pendingRevealTermRef.current = customEvent.detail.searchTerm
         return
@@ -211,10 +211,10 @@ export function CodeEditor({
 
     window.addEventListener('termul:reveal-line', handler)
     return () => window.removeEventListener('termul:reveal-line', handler)
-  }, [filePath, isVisible, scrollToLine, view])
+  }, [filePath, isVisible, scrollToLine, editor])
 
   useEffect(() => {
-    if (!isVisible || !view || pendingRevealLineRef.current == null) {
+    if (!isVisible || !editor || pendingRevealLineRef.current == null) {
       return
     }
 
@@ -222,7 +222,7 @@ export function CodeEditor({
     lastAppliedLineRef.current = pendingRevealLineRef.current
     pendingRevealLineRef.current = null
     pendingRevealTermRef.current = undefined
-  }, [isVisible, scrollToLine, view])
+  }, [isVisible, scrollToLine, editor])
 
   useEffect(() => {
     if (!canRenderToc) {
@@ -279,8 +279,8 @@ export function CodeEditor({
                   style={{ minWidth: TOC_MIN_WIDTH, maxWidth: TOC_MAX_WIDTH, width: '100%' }}
                 >
                   <TocPanel
-                    editorMode="codemirror"
-                    codemirror={{
+                    contentMode="lines"
+                    lines={{
                       content,
                       scrollToLine,
                       visibleRange

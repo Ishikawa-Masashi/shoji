@@ -94,7 +94,7 @@ function getShortcutTargetContext(target: EventTarget | null): {
 } {
 	const element = target instanceof HTMLElement ? target : document.body;
 	const isInEditor = !!(
-		element.closest(".cm-content") || element.closest(".bn-editor")
+		element.closest(".monaco-editor") || element.closest(".bn-editor")
 	);
 	const isInTerminal = !!element.closest(".xterm");
 	const isInInput =

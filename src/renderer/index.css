@@ -148,21 +148,3 @@
   border-radius: 1px;
   margin-bottom: 2px;
 }
-
-/* Git side-by-side diff — @codemirror/merge ships no sizing, so the two
-   editors have to be told to fill (and scroll within) their pane. */
-.cm-mergeView {
-  height: 100%;
-}
-
-.cm-mergeViewEditors {
-  height: 100%;
-}
-
-.cm-mergeViewEditor {
-  min-width: 0;
-}
-
-.cm-mergeView .cm-editor {
-  height: 100%;
-}

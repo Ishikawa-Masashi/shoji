@@ -231,8 +231,8 @@ export function MarkdownEditor({
                   style={{ minWidth: TOC_MIN_WIDTH, maxWidth: TOC_MAX_WIDTH, width: '100%' }}
                 >
                   <TocPanel
-                    editorMode="blocknote"
-                    blocknote={{ getHeadings, scrollToBlock }}
+                    contentMode="blocks"
+                    blocks={{ getHeadings, scrollToBlock }}
                     container={blockNoteContainer}
                   />
                 </div>

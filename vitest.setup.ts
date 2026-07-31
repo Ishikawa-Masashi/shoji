@@ -24,6 +24,46 @@ class ResizeObserverMock {
 
 window.ResizeObserver = ResizeObserverMock
 
+// Monaco drives a real layout engine and touches DOM APIs jsdom does not
+// implement, so importing it breaks any test that merely renders a tree
+// containing the editor. Tests that care about editor behaviour mock
+// `@/hooks/use-monaco` / `@/hooks/use-monaco-diff` instead.
+vi.mock('@/lib/monaco-setup', () => {
+  const noop = (): void => {}
+  const disposable = { dispose: noop }
+  const editorStub = {
+    focus: noop,
+    dispose: noop,
+    getValue: () => '',
+    getModel: () => null,
+    setModel: noop,
+    getScrollTop: () => 0,
+    setScrollTop: noop,
+    setPosition: noop,
+    setSelection: noop,
+    revealLineInCenter: noop,
+    getVisibleRanges: () => [],
+    updateOptions: noop,
+    onDidChangeModelContent: () => disposable,
+    onDidChangeCursorPosition: () => disposable,
+    onDidScrollChange: () => disposable
+  }
+
+  return {
+    BASE_EDITOR_OPTIONS: {},
+    setupMonaco: noop,
+    monaco: {
+      editor: {
+        create: () => editorStub,
+        createDiffEditor: () => editorStub,
+        createModel: () => ({ dispose: noop }),
+        setModelLanguage: noop,
+        setTheme: noop
+      }
+    }
+  }
+})
+
 vi.mock('@tauri-apps/api/core', () => ({
   invoke: vi.fn()
 }))

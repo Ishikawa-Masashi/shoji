@@ -35,15 +35,15 @@ export function getActiveHeadingFromVisibleRange(
   return getActiveHeadingForLine(headings, visibleRange.startLine)
 }
 
-interface UseCodeMirrorActiveHeadingOptions {
+interface UseLineActiveHeadingOptions {
   headings: TocHeading[]
   visibleRange?: { startLine: number; endLine: number }
 }
 
-export function useCodeMirrorActiveHeading({
+export function useLineActiveHeading({
   headings,
   visibleRange
-}: UseCodeMirrorActiveHeadingOptions): string | undefined {
+}: UseLineActiveHeadingOptions): string | undefined {
   return useMemo(
     () => getActiveHeadingFromVisibleRange(headings, visibleRange),
     [headings, visibleRange]

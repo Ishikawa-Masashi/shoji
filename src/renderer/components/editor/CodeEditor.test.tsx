@@ -7,15 +7,14 @@ const mockSetContent = vi.fn()
 const mockScrollToLine = vi.fn()
 const mockRestoreViewState = vi.fn()
 
-vi.mock('@/hooks/use-codemirror', () => ({
-  useCodeMirror: () => ({
-    view: {
+vi.mock('@/hooks/use-monaco', () => ({
+  useMonaco: () => ({
+    editor: {
       focus: mockFocus
     },
     setContent: mockSetContent,
     scrollToLine: mockScrollToLine,
-    restoreViewState: mockRestoreViewState,
-    getVisibleLineRange: vi.fn(() => null)
+    restoreViewState: mockRestoreViewState
   })
 }))
 

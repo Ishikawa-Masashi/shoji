@@ -1,6 +1,6 @@
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { act, renderHook } from '@testing-library/react'
-import { getActiveHeadingFromVisibleRange, useBlockNoteActiveHeading, useCodeMirrorActiveHeading } from './use-active-heading'
+import { getActiveHeadingFromVisibleRange, useBlockNoteActiveHeading, useLineActiveHeading } from './use-active-heading'
 import type { TocHeading } from './use-toc-headings'
 
 const headings: TocHeading[] = [
@@ -28,9 +28,9 @@ describe('use-active-heading', () => {
     expect(getActiveHeadingFromVisibleRange([], { startLine: 1, endLine: 2 })).toBeUndefined()
   })
 
-  it('computes active heading in the CodeMirror hook', () => {
+  it('computes active heading in the line-based hook', () => {
     const { result, rerender } = renderHook(
-      ({ visibleRange }) => useCodeMirrorActiveHeading({ headings, visibleRange }),
+      ({ visibleRange }) => useLineActiveHeading({ headings, visibleRange }),
       {
         initialProps: {
           visibleRange: { startLine: 2, endLine: 5 }

@@ -2,7 +2,7 @@ import { useEffect, useRef, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { Columns2, FileWarning, Loader2, Rows2 } from 'lucide-react'
 import { cn } from '@/lib/utils'
-import { useMergeView, type DiffLayout } from '@/hooks/use-merge-view'
+import { useMonacoDiff, type DiffLayout } from '@/hooks/use-monaco-diff'
 import { usePersistedChoice } from '@/hooks/use-persisted-choice'
 import { detectLanguage } from '@/stores/editor-store'
 import { gitApi } from '@/lib/api'
@@ -59,7 +59,7 @@ export function GitDiffPanel({
     }
   }, [repoPath, filePath, staged])
 
-  useMergeView(containerRef, {
+  useMonacoDiff(containerRef, {
     original: versions?.original ?? '',
     modified: versions?.modified ?? '',
     language: detectLanguage(filePath),
@@ -109,7 +109,7 @@ export function GitDiffPanel({
         </span>
       </div>
 
-      {/* Diff — the container stays mounted so the merge view always has a
+      {/* Diff — the container stays mounted so the diff editor always has a
           parent to attach to; the states below overlay it. */}
       <div className="flex-1 min-h-0 relative">
         <div ref={containerRef} className="absolute inset-0 overflow-auto text-xs" />

@@ -3,16 +3,16 @@ import { render, screen, waitFor } from '@testing-library/react'
 import '@/i18n'
 import type { GitFileVersions } from '@shared/types/git.types'
 
-const { mockGetFileVersions, mockUseMergeView } = vi.hoisted(() => ({
+const { mockGetFileVersions, mockUseMonacoDiff } = vi.hoisted(() => ({
   mockGetFileVersions: vi.fn(),
-  mockUseMergeView: vi.fn()
+  mockUseMonacoDiff: vi.fn()
 }))
 
 vi.mock('@/lib/api', () => ({ gitApi: { getFileVersions: mockGetFileVersions } }))
 
-// CodeMirror needs a real layout engine; the hook is exercised in the app, so
-// here it is replaced to assert what the panel feeds it.
-vi.mock('@/hooks/use-merge-view', () => ({ useMergeView: mockUseMergeView }))
+// Monaco needs a real layout engine; the hook is exercised in the app, so here
+// it is replaced to assert what the panel feeds it.
+vi.mock('@/hooks/use-monaco-diff', () => ({ useMonacoDiff: mockUseMonacoDiff }))
 
 import { GitDiffPanel } from './GitDiffPanel'
 
@@ -48,11 +48,11 @@ describe('GitDiffPanel', () => {
     })
   })
 
-  it('feeds the loaded versions to the merge view, split by default', async () => {
+  it('feeds the loaded versions to the diff editor, split by default', async () => {
     renderPanel()
 
     await waitFor(() => {
-      expect(mockUseMergeView).toHaveBeenLastCalledWith(
+      expect(mockUseMonacoDiff).toHaveBeenLastCalledWith(
         expect.anything(),
         expect.objectContaining({
           original: 'one\n',
@@ -65,10 +65,10 @@ describe('GitDiffPanel', () => {
     })
   })
 
-  it('keeps the merge view disabled until the versions arrive', () => {
+  it('keeps the diff editor disabled until the versions arrive', () => {
     renderPanel()
 
-    expect(mockUseMergeView).toHaveBeenLastCalledWith(
+    expect(mockUseMonacoDiff).toHaveBeenLastCalledWith(
       expect.anything(),
       expect.objectContaining({ enabled: false })
     )
@@ -80,7 +80,7 @@ describe('GitDiffPanel', () => {
     renderPanel()
 
     await waitFor(() => {
-      expect(mockUseMergeView).toHaveBeenLastCalledWith(
+      expect(mockUseMonacoDiff).toHaveBeenLastCalledWith(
         expect.anything(),
         expect.objectContaining({ layout: 'unified' })
       )
@@ -102,7 +102,7 @@ describe('GitDiffPanel', () => {
     renderPanel()
 
     expect(await screen.findByText('Binary file — no diff to show')).toBeInTheDocument()
-    expect(mockUseMergeView).toHaveBeenLastCalledWith(
+    expect(mockUseMonacoDiff).toHaveBeenLastCalledWith(
       expect.anything(),
       expect.objectContaining({ enabled: false })
     )
