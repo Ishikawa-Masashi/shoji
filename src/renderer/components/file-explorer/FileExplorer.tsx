@@ -195,12 +195,16 @@ export function FileExplorer({ side = "right" }: FileExplorerProps): React.JSX.E
 		}
 	}, [inlineInput]);
 
+	/**
+	 * Open a file in the editor area. A single click previews it — the next
+	 * previewed file replaces that tab — while a double click pins it.
+	 */
 	const handleSelect = useCallback(
-		async (path: string) => {
+		async (path: string, preview = false) => {
 			selectPath(path);
 			try {
 				await useEditorStore.getState().openFile(path);
-				useWorkspaceStore.getState().addEditorTab(path);
+				useWorkspaceStore.getState().addEditorTab(path, { preview });
 			} catch {
 				// File couldn't be opened (binary, too large, etc.)
 			}
@@ -238,8 +242,7 @@ export function FileExplorer({ side = "right" }: FileExplorerProps): React.JSX.E
 				if (entry.type === "directory") {
 					toggleDirectory(entry.path);
 				} else {
-					selectPath(entry.path);
-					handleSelect(entry.path);
+					void handleSelect(entry.path, true);
 				}
 			}
 		},

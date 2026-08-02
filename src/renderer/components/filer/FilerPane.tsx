@@ -35,7 +35,8 @@ interface FilerPaneProps {
   side: FilerSide
   pane: FilerPaneState
   isActiveSide: boolean
-  onOpenEntry: (entry: DirectoryEntry) => void
+  /** `preview` opens the file provisionally, as a replaceable tab */
+  onOpenEntry: (entry: DirectoryEntry, preview?: boolean) => void
 }
 
 const SORT_COLUMNS: { key: FilerSortKey; labelKey: string; className: string }[] = [
@@ -119,6 +120,9 @@ export const FilerPane = memo(function FilerPane({
   const handleRowClick = (index: number): void => {
     setActiveSide(filerId, side)
     setCursor(filerId, side, index)
+    // Selecting a file also previews it, the way an explorer does
+    const entry = visibleRows[index]?.entry
+    if (entry?.type === 'file') onOpenEntry(entry, true)
   }
 
   const handleRowDoubleClick = (entry: DirectoryEntry): void => {
@@ -223,7 +227,7 @@ export const FilerPane = memo(function FilerPane({
               setActiveSide(filerId, side)
               void navigateTo(filerId, side, path)
             }}
-            onSetCursor={(index) => handleRowClick(index)}
+            onSetCursor={handleRowClick}
           />
         ) : pane.error ? (
           <div className="p-3 text-xs text-destructive">{pane.error}</div>

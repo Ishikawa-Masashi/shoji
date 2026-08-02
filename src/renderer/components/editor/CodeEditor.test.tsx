@@ -73,6 +73,29 @@ describe('CodeEditor', () => {
     expect(mockScrollToLine).not.toHaveBeenCalled()
   })
 
+  it('does not take focus for a preview tab, and takes it once pinned', () => {
+    const props = {
+      filePath: '/project/src/example.ts',
+      content: 'line 1\nline 2\nline 3',
+      language: 'typescript',
+      isVisible: true,
+      initialCursorPosition: { line: 10, col: 3 },
+      initialScrollTop: 240,
+      onChange: vi.fn(),
+      onCursorChange: vi.fn(),
+      onScrollChange: vi.fn()
+    }
+
+    const { rerender } = render(<CodeEditor {...props} autoFocus={false} />)
+
+    expect(mockFocus).not.toHaveBeenCalled()
+
+    // Double-clicking the previewed tab pins it, which is what pulls focus in
+    rerender(<CodeEditor {...props} autoFocus />)
+
+    expect(mockFocus).toHaveBeenCalledTimes(1)
+  })
+
   it('still reveals lines for explicit reveal events', () => {
     render(
       <CodeEditor

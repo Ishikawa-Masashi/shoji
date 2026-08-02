@@ -217,6 +217,9 @@ export function useMonaco(
     })
   }, [])
 
+  // Restoring position deliberately does not focus: whether this editor may take
+  // focus is a tab-level decision (a previewed file must leave focus in the
+  // sidebar), and CodeEditor's own effect owns it.
   const restoreViewState = useCallback(
     (lineNumber: number, column: number, scrollTop: number) => {
       const instance = editorRef.current
@@ -239,7 +242,6 @@ export function useMonaco(
         onScrollChangeRef.current(nextScrollTop)
         const range = getVisibleLineRangeFor(current)
         if (range) onVisibleRangeChangeRef.current?.(range)
-        current.focus()
         pendingRestoreTokenRef.current = null
       })
     },

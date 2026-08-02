@@ -13,6 +13,8 @@ interface CodeEditorProps {
   language: string
   readOnly?: boolean
   isVisible: boolean
+  /** Take focus when shown. False for preview tabs, which keep focus in the sidebar. */
+  autoFocus?: boolean
   initialCursorPosition?: { line: number; col: number }
   initialScrollTop?: number
   onChange: (content: string) => void
@@ -36,6 +38,7 @@ export function CodeEditor({
   language,
   readOnly = false,
   isVisible,
+  autoFocus = true,
   initialCursorPosition,
   initialScrollTop = 0,
   onChange,
@@ -139,12 +142,13 @@ export function CodeEditor({
     return () => observer.disconnect()
   }, [])
 
-  // Focus when becoming visible
+  // Focus when becoming visible. `autoFocus` flips to true the moment a preview
+  // tab is pinned, which is what moves focus here on a double click.
   useEffect(() => {
-    if (isVisible && editor) {
+    if (isVisible && editor && autoFocus) {
       editor.focus()
     }
-  }, [isVisible, editor])
+  }, [isVisible, editor, autoFocus])
 
   useEffect(() => {
     if (hasRestoredViewStateRef.current) {

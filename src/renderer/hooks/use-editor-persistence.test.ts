@@ -306,7 +306,8 @@ describe('useEditorPersistence', () => {
             {
               type: 'editor',
               id: 'edit-/projects/a/src/index.ts',
-              filePath: '/projects/a/src/index.ts'
+              filePath: '/projects/a/src/index.ts',
+              preview: false
             }
           ],
           activeTabId: 'edit-/projects/a/src/index.ts'
@@ -318,7 +319,8 @@ describe('useEditorPersistence', () => {
             {
               type: 'editor',
               id: 'edit-/projects/a/README.md',
-              filePath: '/projects/a/README.md'
+              filePath: '/projects/a/README.md',
+              preview: false
             }
           ],
           activeTabId: 'edit-/projects/a/README.md'
@@ -441,7 +443,8 @@ describe('useEditorPersistence', () => {
       {
         type: 'editor',
         id: 'edit-/projects/a/src/existing.ts',
-        filePath: '/projects/a/src/existing.ts'
+        filePath: '/projects/a/src/existing.ts',
+        preview: false
       }
     ])
     expect(leftLeaf.activeTabId).toBe('edit-/projects/a/src/existing.ts')
@@ -627,7 +630,8 @@ describe('useEditorPersistence', () => {
         {
           type: 'editor',
           id: 'edit-/projects/a/src/legacy.ts',
-          filePath: '/projects/a/src/legacy.ts'
+          filePath: '/projects/a/src/legacy.ts',
+          preview: false
         }
       ],
       activeTabId: 'edit-/projects/a/src/legacy.ts'
@@ -648,7 +652,8 @@ describe('useEditorPersistence', () => {
             {
               type: 'editor',
               id: 'edit-/projects/a/src/stale.ts',
-              filePath: '/projects/a/src/stale.ts'
+              filePath: '/projects/a/src/stale.ts',
+              preview: false
             }
           ],
           activeTabId: 'edit-/projects/a/src/stale.ts'
@@ -660,7 +665,8 @@ describe('useEditorPersistence', () => {
             {
               type: 'editor',
               id: 'edit-/projects/a/src/leftover.ts',
-              filePath: '/projects/a/src/leftover.ts'
+              filePath: '/projects/a/src/leftover.ts',
+              preview: false
             }
           ],
           activeTabId: 'edit-/projects/a/src/leftover.ts'

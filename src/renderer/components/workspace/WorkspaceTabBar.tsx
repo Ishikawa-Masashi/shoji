@@ -27,7 +27,7 @@ function computeTabPosition(
 }
 
 interface EditorTabWrapperProps {
-	tab: { type: "editor"; id: string; filePath: string };
+	tab: Extract<WorkspaceTab, { type: "editor" }>;
 	isActive: boolean;
 	isDragging: boolean;
 	isDropTarget: boolean;
@@ -91,6 +91,7 @@ function EditorTabWrapper({
 				filePath={tab.filePath}
 				isActive={isActive}
 				isDirty={isDirty}
+				isPreview={tab.preview}
 				operationStatus={operationStatus}
 				onSelect={onSelect}
 				onClose={onClose}
@@ -509,9 +510,7 @@ export function WorkspaceTabBar({
 								<div key={tab.id} className="list-none h-full">
 									{tab.type === "editor" ? (
 										<EditorTabWrapper
-											tab={
-												tab as { type: "editor"; id: string; filePath: string }
-											}
+											tab={tab}
 											isActive={tab.id === activeTabId}
 											isDragging={dragging}
 											isDropTarget={isTarget}

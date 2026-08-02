@@ -224,7 +224,9 @@ function deserializePaneTree(persisted: PersistedPaneNodeInput): PaneNode {
             {
               type: 'editor',
               id: editorTabId(tab.filePath),
-              filePath: tab.filePath
+              filePath: tab.filePath,
+              // Restored tabs are pinned; preview is a within-session state
+              preview: false
             }
           ]
         }
@@ -253,7 +255,8 @@ function deserializePaneTree(persisted: PersistedPaneNodeInput): PaneNode {
         tabs.push({
           type: 'editor',
           id: editorTabId(filePath),
-          filePath
+          filePath,
+          preview: false
         })
       })
     }

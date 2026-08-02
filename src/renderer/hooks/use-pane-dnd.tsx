@@ -208,7 +208,8 @@ export function PaneDndProvider({ children }: PaneDndProviderProps): React.JSX.E
           .then(() => {
             const currentStore = useWorkspaceStore.getState()
             const tabId = editorTabId(filePath)
-            const tab: WorkspaceTab = { type: 'editor', id: tabId, filePath }
+            // Dragging a file in is a deliberate open, so it lands pinned
+            const tab: WorkspaceTab = { type: 'editor', id: tabId, filePath, preview: false }
 
             if (position === 'center') {
               currentStore.addTabToPane(targetPaneId, tab)

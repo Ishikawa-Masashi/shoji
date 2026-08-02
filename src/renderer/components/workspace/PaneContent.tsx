@@ -159,6 +159,9 @@ export function PaneContent({
 											<EditorPanel
 												filePath={tab.filePath}
 												isVisible={isVisible}
+												// A preview leaves focus in the explorer or filer;
+												// pinning it (double click) moves focus here
+												autoFocus={!tab.preview}
 											/>
 										</Suspense>
 									</div>

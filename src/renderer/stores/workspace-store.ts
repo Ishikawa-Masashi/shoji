@@ -10,10 +10,16 @@ import type {
 
 /**
  * Terminals are hosted exclusively by the bottom terminal panel, so panes only
- * ever carry editor and browser tabs.
+ * ever carry editor, browser and diff tabs.
+ *
+ * `preview` marks a tab a single click opened provisionally. A preview tab
+ * occupies one slot per pane: the next single-clicked tab replaces it in place
+ * instead of stacking up, and it is pinned (preview cleared) once the user
+ * commits to it by double-clicking, dragging or editing it. Modelled on VS
+ * Code's preview editors.
  */
 export type WorkspaceTab =
-  | { type: 'editor'; id: string; filePath: string }
+  | { type: 'editor'; id: string; filePath: string; preview: boolean }
   | { type: 'browser'; id: string; browserTabId: string }
   | {
       /** A git diff opened from the source-control sidebar. */
@@ -25,12 +31,11 @@ export type WorkspaceTab =
       filePath: string
       /** HEAD→index when true, index→working tree otherwise. */
       staged: boolean
-      /**
-       * Opened by a single click, so the next single-clicked diff replaces it
-       * in place (VS Code's preview editor). Cleared once the tab is pinned.
-       */
       preview: boolean
     }
+
+/** The tab kinds that take part in a pane's preview slot. */
+type PreviewableTab = Extract<WorkspaceTab, { preview: boolean }>
 
 // --- Tree helper functions ---
 
@@ -180,16 +185,24 @@ export interface WorkspaceState {
   syncEditorTabs: (filePaths: string[], activeTabId?: string | null) => void
 
   // New tab helpers
-  addEditorTab: (filePath: string, targetPaneId?: string) => void
+  addEditorTab: (filePath: string, options?: OpenTabOptions) => void
   addDiffTab: (
     repoPath: string,
     filePath: string,
     staged: boolean,
-    options?: { preview?: boolean; targetPaneId?: string }
+    options?: OpenTabOptions
   ) => void
+  /** Clear a tab's preview flag, so nothing replaces it any more. */
+  pinTab: (tabId: string) => void
   addBrowserTab: (browserTabId: string, targetPaneId?: string) => void
   removeTab: (tabId: string) => void
   getNextTabId: (direction: 1 | -1) => string | null
+}
+
+export interface OpenTabOptions {
+  /** Open provisionally, replacing the pane's existing preview tab. */
+  preview?: boolean
+  targetPaneId?: string
 }
 
 function makeBrowserTabId(browserTabId: string): string {
@@ -201,8 +214,29 @@ function editorTabId(filePath: string): string {
 }
 
 /** A tab that the next single-click open is allowed to replace. */
-function isPreviewTab(tab: WorkspaceTab): boolean {
-  return tab.type === 'diff' && tab.preview
+function isPreviewTab(tab: WorkspaceTab): tab is PreviewableTab {
+  return 'preview' in tab && tab.preview
+}
+
+/**
+ * Clear the preview flag on every tab carrying this id, returning the tree
+ * unchanged when none was in preview. Editor tab ids repeat across panes — the
+ * same file can sit in two splits — so pinning has to reach all of them.
+ */
+function pinTabEverywhere(root: PaneNode, tabId: string): PaneNode {
+  if (root.type === 'leaf') {
+    if (!root.tabs.some((tab) => tab.id === tabId && isPreviewTab(tab))) return root
+    return {
+      ...root,
+      tabs: root.tabs.map((tab) =>
+        tab.id === tabId && isPreviewTab(tab) ? { ...tab, preview: false } : tab
+      )
+    }
+  }
+  const children = root.children.map((child) => pinTabEverywhere(child, tabId))
+  return children.every((child, index) => child === root.children[index])
+    ? root
+    : { ...root, children }
 }
 
 /** Staged and unstaged diffs of the same file are separate tabs. */
@@ -269,6 +303,47 @@ function normalizePaneTree(root: PaneNode): PaneNode {
 export const useWorkspaceStore = create<WorkspaceState>((set, get) => {
   const initialLeaf = createLeaf()
 
+  /**
+   * Open a tab that takes part in the pane's preview slot.
+   *
+   * Already open: focus it, and pin it when this open was not a preview.
+   * Otherwise a preview takes over the pane's existing preview slot — in place,
+   * so the tab does not jump — while a pinned open appends as usual.
+   */
+  function openPreviewable(tab: WorkspaceTab, paneId: string, openIn: LeafNode | null): void {
+    const preview = isPreviewTab(tab)
+
+    if (openIn) {
+      // Opening an already-visible tab without preview is the commit gesture
+      if (!preview) get().pinTab(tab.id)
+      // Re-previewing the tab that is already active only needs the pane
+      // focused. Skipping setActiveTab keeps the pane tree's identity, which
+      // matters because a double click arrives as click, click, dblclick.
+      if (openIn.activeTabId === tab.id) get().setActivePane(openIn.id)
+      else get().setActiveTab(openIn.id, tab.id)
+      return
+    }
+
+    const { root, fullscreenPaneId } = get()
+    const pane = findPaneById(root, paneId)
+    const replaceIndex =
+      preview && pane?.type === 'leaf' ? pane.tabs.findIndex(isPreviewTab) : -1
+
+    if (replaceIndex < 0) {
+      get().addTabToPane(paneId, tab)
+      return
+    }
+
+    set({
+      root: updateLeaf(root, paneId, (leaf) => ({
+        ...leaf,
+        tabs: leaf.tabs.map((existing, index) => (index === replaceIndex ? tab : existing)),
+        activeTabId: tab.id
+      })),
+      activePaneId: resolveActivePaneId(fullscreenPaneId, paneId)
+    })
+  }
+
   return {
     root: initialLeaf,
     activePaneId: initialLeaf.id,
@@ -327,14 +402,18 @@ export const useWorkspaceStore = create<WorkspaceState>((set, get) => {
       const sourcePane = findPaneById(root, sourcePaneId)
       if (!sourcePane || sourcePane.type !== 'leaf') return
 
-      const tab = sourcePane.tabs.find((t) => t.id === tabId)
-      if (!tab) return
+      const found = sourcePane.tabs.find((t) => t.id === tabId)
+      if (!found) return
+      // Dragging a tab into another pane commits to it. Without this the target
+      // could end up holding two tabs contending for its single preview slot,
+      // and only the first would ever be replaced again.
+      const tab = isPreviewTab(found) ? { ...found, preview: false } : found
 
       // Remove from source
       let newRoot = updateLeaf(root, sourcePaneId, (leaf) => {
         const newTabs = leaf.tabs.filter((t) => t.id !== tabId)
         const newActive = leaf.activeTabId === tabId
-          ? (newTabs.length > 0 ? newTabs[Math.min(leaf.tabs.indexOf(tab), newTabs.length - 1)].id : null)
+          ? (newTabs.length > 0 ? newTabs[Math.min(leaf.tabs.indexOf(found), newTabs.length - 1)].id : null)
           : leaf.activeTabId
         return { ...leaf, tabs: newTabs, activeTabId: newActive }
       })
@@ -594,75 +673,41 @@ export const useWorkspaceStore = create<WorkspaceState>((set, get) => {
       return pane
     },
 
-    addEditorTab: (filePath: string, targetPaneId?: string): void => {
+    addEditorTab: (filePath: string, options?: OpenTabOptions): void => {
       const id = editorTabId(filePath)
-      const { root, activePaneId } = get()
-      const paneId = targetPaneId ?? activePaneId
+      const paneId = options?.targetPaneId ?? get().activePaneId
+      // Scoped to the target pane, so the same file can sit in two split panes
+      const pane = findPaneById(get().root, paneId)
+      const openIn = pane?.type === 'leaf' && pane.tabs.some((tab) => tab.id === id) ? pane : null
 
-      // Check if already exists in target pane — activate it
-      const targetPane = findPaneById(root, paneId)
-      if (targetPane && targetPane.type === 'leaf' && targetPane.tabs.some((t) => t.id === id)) {
-        const { fullscreenPaneId } = get()
-        set({
-          root: updateLeaf(root, paneId, (l) => ({ ...l, activeTabId: id })),
-          activePaneId: resolveActivePaneId(fullscreenPaneId, paneId)
-        })
-        return
-      }
-
-      const tab: WorkspaceTab = { type: 'editor', id, filePath }
-      get().addTabToPane(paneId, tab)
+      openPreviewable(
+        { type: 'editor', id, filePath, preview: options?.preview ?? false },
+        paneId,
+        openIn
+      )
     },
 
     addDiffTab: (
       repoPath: string,
       filePath: string,
       staged: boolean,
-      options?: { preview?: boolean; targetPaneId?: string }
+      options?: OpenTabOptions
     ): void => {
       const id = makeDiffTabId(filePath, staged)
-      const preview = options?.preview ?? false
-      const { root, activePaneId, fullscreenPaneId } = get()
+      // A diff of a given file is the same tab wherever it already sits
+      const openIn = findPaneContainingTab(get().root, id)
 
-      // Already open: focus it, and pin it when this open was not a preview
-      const openIn = findPaneContainingTab(root, id)
-      if (openIn) {
-        set({
-          root: updateLeaf(root, openIn.id, (leaf) => ({
-            ...leaf,
-            tabs: leaf.tabs.map((tab) =>
-              tab.id === id && tab.type === 'diff' && !preview
-                ? { ...tab, preview: false }
-                : tab
-            ),
-            activeTabId: id
-          })),
-          activePaneId: resolveActivePaneId(fullscreenPaneId, openIn.id)
-        })
-        return
-      }
+      openPreviewable(
+        { type: 'diff', id, repoPath, filePath, staged, preview: options?.preview ?? false },
+        options?.targetPaneId ?? get().activePaneId,
+        openIn
+      )
+    },
 
-      // A preview takes over the pane's existing preview slot rather than
-      // stacking up one tab per file the user clicks through.
-      const paneId = options?.targetPaneId ?? activePaneId
-      const pane = findPaneById(root, paneId)
-      const replaceIndex =
-        preview && pane?.type === 'leaf' ? pane.tabs.findIndex(isPreviewTab) : -1
-
-      const tab: WorkspaceTab = { type: 'diff', id, repoPath, filePath, staged, preview }
-      if (replaceIndex < 0) {
-        get().addTabToPane(paneId, tab)
-        return
-      }
-
-      set({
-        root: updateLeaf(root, paneId, (leaf) => ({
-          ...leaf,
-          tabs: leaf.tabs.map((existing, index) => (index === replaceIndex ? tab : existing)),
-          activeTabId: id
-        })),
-        activePaneId: resolveActivePaneId(fullscreenPaneId, paneId)
-      })
+    pinTab: (tabId: string): void => {
+      const { root } = get()
+      const pinned = pinTabEverywhere(root, tabId)
+      if (pinned !== root) set({ root: pinned })
     },
 
     addBrowserTab: (browserTabId: string, targetPaneId?: string): void => {
@@ -758,7 +803,8 @@ export const useWorkspaceStore = create<WorkspaceState>((set, get) => {
       const editorTabs: WorkspaceTab[] = filePaths.map((fp) => ({
         type: 'editor' as const,
         id: editorTabId(fp),
-        filePath: fp
+        filePath: fp,
+        preview: false
       }))
 
       newRoot = updateLeaf(newRoot, activePaneId, (leaf) => {
@@ -844,6 +890,7 @@ export function useWorkspaceActions(): Pick<
   WorkspaceState,
   | 'addEditorTab'
   | 'addDiffTab'
+  | 'pinTab'
   | 'addBrowserTab'
   | 'removeTab'
   | 'setActiveTab'
@@ -866,6 +913,7 @@ export function useWorkspaceActions(): Pick<
     useShallow((state) => ({
       addEditorTab: state.addEditorTab,
       addDiffTab: state.addDiffTab,
+      pinTab: state.pinTab,
       addBrowserTab: state.addBrowserTab,
       removeTab: state.removeTab,
       setActiveTab: state.setActiveTab,

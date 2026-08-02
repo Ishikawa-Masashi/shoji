@@ -13,6 +13,7 @@ interface FileTreeNodeProps {
   isLoading: boolean
   children?: DirectoryEntry[]
   onToggle: (path: string) => void
+  /** Opens a file outright. Also what a double click commits a preview through. */
   onSelect: (path: string) => void
   onContextMenu: (e: React.MouseEvent, entry: DirectoryEntry) => void
   onClick?: (e: React.MouseEvent, entry: DirectoryEntry) => void
@@ -93,6 +94,9 @@ export function FileTreeNode({
         )}
         style={{ paddingLeft: depth * 16 + 4 }}
         onClick={handleClick}
+        onDoubleClick={() => {
+          if (!isDir) onSelect(entry.path)
+        }}
         onContextMenu={(e) => onContextMenu(e, entry)}
         onMouseEnter={handleMouseEnter}
         onMouseLeave={handleMouseLeave}
@@ -141,6 +145,7 @@ export function FileTreeNode({
               onToggle={onToggle}
               onSelect={onSelect}
               onContextMenu={onContextMenu}
+              onClick={onClick}
             />
           ))}
         </>
@@ -156,6 +161,7 @@ interface FileTreeNodeWrapperProps {
   entry: DirectoryEntry
   depth: number
   onToggle: (path: string) => void
+  /** Opens a file outright. Also what a double click commits a preview through. */
   onSelect: (path: string) => void
   onContextMenu: (e: React.MouseEvent, entry: DirectoryEntry) => void
   onClick?: (e: React.MouseEvent, entry: DirectoryEntry) => void

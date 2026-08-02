@@ -123,7 +123,8 @@ describe('use-pane-dnd routing', () => {
     expect(addTabToPane).toHaveBeenCalledWith('pane-b', {
       type: 'editor',
       id: 'edit-/project/src/app.ts',
-      filePath: '/project/src/app.ts'
+      filePath: '/project/src/app.ts',
+      preview: false
     } satisfies WorkspaceTab)
     expect(splitPane).not.toHaveBeenCalled()
   })
@@ -152,7 +153,8 @@ describe('use-pane-dnd routing', () => {
       {
         type: 'editor',
         id: 'edit-/project/src/app.ts',
-        filePath: '/project/src/app.ts'
+        filePath: '/project/src/app.ts',
+        preview: false
       },
       'top'
     )

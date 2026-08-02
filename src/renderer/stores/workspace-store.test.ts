@@ -3,11 +3,15 @@ import { useWorkspaceStore } from './workspace-store'
 import type { WorkspaceState } from './workspace-store'
 import type { LeafNode, SplitNode } from '@/types/workspace.types'
 
-function createEditorTab(id: string): { type: 'editor'; id: string; filePath: string } {
+function createEditorTab(
+  id: string,
+  preview = false
+): { type: 'editor'; id: string; filePath: string; preview: boolean } {
   return {
     type: 'editor',
     id,
-    filePath: id.replace(/^edit-/, '')
+    filePath: id.replace(/^edit-/, ''),
+    preview
   }
 }
 
@@ -141,6 +145,101 @@ describe('workspace-store split/move invariants', () => {
     expect(split.children[0].type).toBe('leaf')
     expect((split.children[0] as LeafNode).tabs[0]?.id).toBe(tab.id)
     expect(useWorkspaceStore.getState().activePaneId).toBe((split.children[0] as LeafNode).id)
+  })
+
+  it('addEditorTab previews and replaces the pane preview slot', () => {
+    const store = useWorkspaceStore.getState()
+
+    store.addEditorTab('/a.ts', { preview: true })
+    store.addEditorTab('/b.ts', { preview: true })
+
+    const pane = useWorkspaceStore.getState().root as LeafNode
+    expect(pane.tabs).toHaveLength(1)
+    expect(pane.tabs[0]).toMatchObject({ filePath: '/b.ts', preview: true })
+  })
+
+  it('addEditorTab pins when opened without preview', () => {
+    const store = useWorkspaceStore.getState()
+
+    store.addEditorTab('/a.ts', { preview: true })
+    store.addEditorTab('/a.ts')
+
+    const pane = useWorkspaceStore.getState().root as LeafNode
+    expect(pane.tabs).toHaveLength(1)
+    expect(pane.tabs[0]).toMatchObject({ preview: false })
+
+    // Pinned tabs are no longer a replaceable slot
+    store.addEditorTab('/b.ts', { preview: true })
+    expect((useWorkspaceStore.getState().root as LeafNode).tabs).toHaveLength(2)
+  })
+
+  it('an editor preview and a diff preview share the one slot per pane', () => {
+    const store = useWorkspaceStore.getState()
+
+    store.addEditorTab('/a.ts', { preview: true })
+    store.addDiffTab('/repo', 'src/b.ts', false, { preview: true })
+
+    const pane = useWorkspaceStore.getState().root as LeafNode
+    expect(pane.tabs).toHaveLength(1)
+    expect(pane.tabs[0]).toMatchObject({ type: 'diff', preview: true })
+  })
+
+  it('pinTab clears the preview flag', () => {
+    const store = useWorkspaceStore.getState()
+    store.addEditorTab('/a.ts', { preview: true })
+
+    store.pinTab('edit-/a.ts')
+
+    const pane = useWorkspaceStore.getState().root as LeafNode
+    expect(pane.tabs[0]).toMatchObject({ preview: false })
+  })
+
+  it('pinTab reaches the same file in every pane it is open in', () => {
+    const store = useWorkspaceStore.getState()
+    store.splitPane('pane-root', 'horizontal', createEditorTab('edit-/other.ts'), 'right')
+    const [left, right] = getLeavesFromNode(useWorkspaceStore.getState().root)
+    // The same file previewed in two splits shares one tab id
+    store.addEditorTab('/a.ts', { preview: true, targetPaneId: left.id })
+    store.addEditorTab('/a.ts', { preview: true, targetPaneId: right.id })
+
+    store.pinTab('edit-/a.ts')
+
+    for (const leaf of getLeavesFromNode(useWorkspaceStore.getState().root)) {
+      const tab = leaf.tabs.find((candidate) => candidate.id === 'edit-/a.ts')
+      if (tab) expect(tab).toMatchObject({ preview: false })
+    }
+  })
+
+  it('dragging a preview tab into another pane pins it', () => {
+    const store = useWorkspaceStore.getState()
+    store.splitPane('pane-root', 'horizontal', createEditorTab('edit-/other.ts'), 'right')
+    const [left, right] = getLeavesFromNode(useWorkspaceStore.getState().root)
+    store.addEditorTab('/a.ts', { preview: true, targetPaneId: left.id })
+    store.addEditorTab('/b.ts', { preview: true, targetPaneId: right.id })
+
+    store.moveTabToPane('edit-/a.ts', left.id, right.id)
+
+    // Otherwise both would contend for the target pane's single preview slot
+    const target = getLeavesFromNode(useWorkspaceStore.getState().root).find(
+      (leaf) => leaf.id === right.id
+    )
+    const previews = target?.tabs.filter(
+      (tab) => 'preview' in tab && tab.preview
+    )
+    expect(previews).toHaveLength(1)
+    expect(previews?.[0].id).toBe('edit-/b.ts')
+  })
+
+  it('pinTab ignores tabs that are already pinned or absent', () => {
+    const store = useWorkspaceStore.getState()
+    store.addEditorTab('/a.ts')
+    const before = useWorkspaceStore.getState().root
+
+    store.pinTab('edit-/a.ts')
+    store.pinTab('edit-/missing.ts')
+
+    // No preview to clear, so the tree is left untouched
+    expect(useWorkspaceStore.getState().root).toBe(before)
   })
 
   it('addDiffTab replaces the preview tab instead of stacking one per file', () => {

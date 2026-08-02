@@ -3,17 +3,21 @@ import { CodeEditor } from './CodeEditor'
 import { MarkdownEditor } from './MarkdownEditor'
 import { EditorToolbar } from './EditorToolbar'
 import { useEditorStore } from '@/stores/editor-store'
+import { editorTabId, useWorkspaceStore } from '@/stores/workspace-store'
 import type { EditorFileState } from '@/stores/editor-store'
 import { useTocSettings } from '@/hooks/use-toc-settings'
 
 interface EditorPanelProps {
   filePath: string
   isVisible: boolean
+  /** Take focus when shown. False for preview tabs, which keep focus in the sidebar. */
+  autoFocus?: boolean
 }
 
 export function EditorPanel({
   filePath,
-  isVisible
+  isVisible,
+  autoFocus = true
 }: EditorPanelProps): React.JSX.Element {
   // Intentionally invoked for side effects: loads and persists shared TOC settings.
   useTocSettings()
@@ -28,6 +32,9 @@ export function EditorPanel({
   const handleChange = useCallback(
     (content: string) => {
       updateContent(filePath, content)
+      // Editing commits to the file: a preview tab must not be replaced out
+      // from under unsaved changes
+      useWorkspaceStore.getState().pinTab(editorTabId(filePath))
     },
     [filePath, updateContent]
   )
@@ -85,6 +92,7 @@ export function EditorPanel({
             content={fileState.content}
             language={fileState.language}
             isVisible={isVisible}
+            autoFocus={autoFocus}
             initialCursorPosition={fileState.cursorPosition}
             initialScrollTop={fileState.scrollTop}
             onChange={handleChange}

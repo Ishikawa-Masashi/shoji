@@ -217,7 +217,7 @@ describe('WorkspaceTabBar', () => {
   })
 
   it('renders editor tab with non-jitter active style class', async () => {
-    const tabs: WorkspaceTab[] = [{ type: 'editor', id: 'edit-/a.ts', filePath: '/a.ts' }]
+    const tabs: WorkspaceTab[] = [{ type: 'editor', id: 'edit-/a.ts', filePath: '/a.ts', preview: false }]
 
     const { container } = render(
       <WorkspaceTabBar
@@ -238,7 +238,7 @@ describe('WorkspaceTabBar', () => {
 
   it('uses onCloseEditorTab callback when closing editor tab', async () => {
     const onCloseEditorTab = vi.fn()
-    const tabs: WorkspaceTab[] = [{ type: 'editor', id: 'edit-/a.ts', filePath: '/a.ts' }]
+    const tabs: WorkspaceTab[] = [{ type: 'editor', id: 'edit-/a.ts', filePath: '/a.ts', preview: false }]
 
     render(
       <WorkspaceTabBar
@@ -260,7 +260,7 @@ describe('WorkspaceTabBar', () => {
   })
 
   it('uses the fallback close path when no onCloseEditorTab callback is provided', async () => {
-    const tabs: WorkspaceTab[] = [{ type: 'editor', id: 'edit-/a.ts', filePath: '/a.ts' }]
+    const tabs: WorkspaceTab[] = [{ type: 'editor', id: 'edit-/a.ts', filePath: '/a.ts', preview: false }]
 
     render(
       <WorkspaceTabBar
@@ -281,7 +281,7 @@ describe('WorkspaceTabBar', () => {
   it('does not close editor tabs while the file is saving', async () => {
     mockEditorOpenFiles.set('/a.ts', { isDirty: true, operationStatus: 'saving' })
     const onCloseEditorTab = vi.fn()
-    const tabs: WorkspaceTab[] = [{ type: 'editor', id: 'edit-/a.ts', filePath: '/a.ts' }]
+    const tabs: WorkspaceTab[] = [{ type: 'editor', id: 'edit-/a.ts', filePath: '/a.ts', preview: false }]
 
     render(
       <WorkspaceTabBar
@@ -305,7 +305,7 @@ describe('WorkspaceTabBar', () => {
 
   it('does not remove the workspace tab when fallback closeFileIfIdle returns false', async () => {
     mockCloseFileIfIdle.mockReturnValue(false)
-    const tabs: WorkspaceTab[] = [{ type: 'editor', id: 'edit-/a.ts', filePath: '/a.ts' }]
+    const tabs: WorkspaceTab[] = [{ type: 'editor', id: 'edit-/a.ts', filePath: '/a.ts', preview: false }]
 
     render(
       <WorkspaceTabBar
@@ -324,7 +324,7 @@ describe('WorkspaceTabBar', () => {
   })
 
   it('calls startTabDrag when dragging a tab', async () => {
-    const tabs: WorkspaceTab[] = [{ type: 'editor', id: 'tab-1', filePath: '/tab-1.ts' }]
+    const tabs: WorkspaceTab[] = [{ type: 'editor', id: 'tab-1', filePath: '/tab-1.ts', preview: false }]
 
     const { container } = render(
       <WorkspaceTabBar
@@ -361,8 +361,8 @@ describe('WorkspaceTabBar', () => {
     })
 
     const tabs: WorkspaceTab[] = [
-      { type: 'editor', id: 'tab-1', filePath: '/tab-1.ts' },
-      { type: 'editor', id: 'tab-2', filePath: '/tab-2.ts' }
+      { type: 'editor', id: 'tab-1', filePath: '/tab-1.ts', preview: false },
+      { type: 'editor', id: 'tab-2', filePath: '/tab-2.ts', preview: false }
     ]
 
     const { container } = render(
@@ -414,8 +414,8 @@ describe('WorkspaceTabBar', () => {
     })
 
     const tabs: WorkspaceTab[] = [
-      { type: 'editor', id: 'tab-1', filePath: '/tab-1.ts' },
-      { type: 'editor', id: 'tab-2', filePath: '/tab-2.ts' }
+      { type: 'editor', id: 'tab-1', filePath: '/tab-1.ts', preview: false },
+      { type: 'editor', id: 'tab-2', filePath: '/tab-2.ts', preview: false }
     ]
 
     const { container } = render(
@@ -466,8 +466,8 @@ describe('WorkspaceTabBar', () => {
     })
 
     const tabs: WorkspaceTab[] = [
-      { type: 'editor', id: 'tab-1', filePath: '/tab-1.ts' },
-      { type: 'editor', id: 'tab-2', filePath: '/tab-2.ts' }
+      { type: 'editor', id: 'tab-1', filePath: '/tab-1.ts', preview: false },
+      { type: 'editor', id: 'tab-2', filePath: '/tab-2.ts', preview: false }
     ]
 
     const { container } = render(
@@ -517,8 +517,8 @@ describe('WorkspaceTabBar', () => {
     })
 
     const tabs: WorkspaceTab[] = [
-      { type: 'editor', id: 'tab-1', filePath: '/tab-1.ts' },
-      { type: 'editor', id: 'tab-2', filePath: '/tab-2.ts' }
+      { type: 'editor', id: 'tab-1', filePath: '/tab-1.ts', preview: false },
+      { type: 'editor', id: 'tab-2', filePath: '/tab-2.ts', preview: false }
     ]
 
     const { container } = render(
@@ -556,8 +556,8 @@ describe('WorkspaceTabBar', () => {
     })
 
     const tabs: WorkspaceTab[] = [
-      { type: 'editor', id: 'tab-1', filePath: '/tab-1.ts' },
-      { type: 'editor', id: 'tab-2', filePath: '/tab-2.ts' }
+      { type: 'editor', id: 'tab-1', filePath: '/tab-1.ts', preview: false },
+      { type: 'editor', id: 'tab-2', filePath: '/tab-2.ts', preview: false }
     ]
 
     const { container } = render(

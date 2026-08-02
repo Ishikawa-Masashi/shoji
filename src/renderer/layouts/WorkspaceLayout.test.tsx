@@ -504,7 +504,7 @@ describe('WorkspaceLayout - Empty States', () => {
       workspace.splitPane(
         leftPaneId,
         'horizontal',
-        { type: 'editor', id: 'edit-/workspace/a/src/b.ts', filePath: '/workspace/a/src/b.ts' },
+        { type: 'editor', id: 'edit-/workspace/a/src/b.ts', filePath: '/workspace/a/src/b.ts', preview: false },
         'right'
       )
     })

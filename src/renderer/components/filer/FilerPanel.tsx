@@ -64,17 +64,23 @@ export function FilerPanel({
 
   // Read the filer via getState so this callback stays referentially stable —
   // it is passed to the memoized FilerPane below.
+  /**
+   * Open an entry in the editor area. A single click previews the file — the
+   * next previewed file replaces that tab — while opening it outright pins it.
+   * Directories navigate instead, and never preview.
+   */
   const openEntry = useCallback(
-    (entry: DirectoryEntry): void => {
+    (entry: DirectoryEntry, preview = false): void => {
       const current = useFilerStore.getState().filers.get(filerId)
       if (!current) return
       if (entry.type === 'directory') {
+        if (preview) return
         void navigateTo(filerId, current.activeSide, entry.path)
         return
       }
       void (async () => {
         await useEditorStore.getState().openFile(entry.path)
-        useWorkspaceStore.getState().addEditorTab(entry.path)
+        useWorkspaceStore.getState().addEditorTab(entry.path, { preview })
       })()
     },
     [filerId, navigateTo]

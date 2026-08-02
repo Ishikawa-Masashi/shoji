@@ -27,6 +27,8 @@ interface EditorTabProps {
 	onCloseOthers?: () => void;
 	onCloseAll?: () => void;
 	onCopyPath?: () => void;
+	/** Opened provisionally; shown in italic and replaceable by the next preview */
+	isPreview?: boolean;
 }
 
 export function EditorTab({
@@ -34,6 +36,7 @@ export function EditorTab({
 	isActive,
 	isDirty,
 	operationStatus = "idle",
+	isPreview = false,
 	onSelect,
 	onClose,
 	onCloseOthers,
@@ -106,6 +109,8 @@ export function EditorTab({
 					className={cn(
 						"text-[11px] font-medium truncate",
 						isActive && "text-foreground",
+						// Italic marks a preview tab, as in VS Code
+						isPreview && "italic",
 					)}
 				>
 					{fileName}
