@@ -34,7 +34,6 @@ beforeEach(() => {
     selectedPaths: new Set<string>(),
     lastClickedPath: null,
     clipboard: null,
-    isVisible: true,
     loadingDirs: new Set<string>(),
     rootLoadError: null
   })
@@ -358,15 +357,6 @@ describe('file-explorer-store', () => {
     })
   })
 
-  describe('toggleVisibility', () => {
-    it('should toggle isVisible', () => {
-      expect(useFileExplorerStore.getState().isVisible).toBe(true)
-      useFileExplorerStore.getState().toggleVisibility()
-      expect(useFileExplorerStore.getState().isVisible).toBe(false)
-      useFileExplorerStore.getState().toggleVisibility()
-      expect(useFileExplorerStore.getState().isVisible).toBe(true)
-    })
-  })
 
   describe('setDirectoryContents / removeDirectoryContents', () => {
     it('should set and remove directory contents', () => {

@@ -1,20 +1,11 @@
 import { usePanelResize } from '@/hooks/use-panel-resize'
 import { ProjectsSection } from './ProjectsSection'
 import type { SidebarView, SidebarViewProject } from '@/sidebar-views'
-import type { Project } from '@/types/project'
 
 interface SidebarShellProps {
   view: SidebarView
   project: SidebarViewProject
-  projects: Project[]
-  activeProjectId: string
-  onSelectProject: (id: string) => void
   onNewProject: () => void
-  onUpdateProject: (id: string, updates: Partial<Project>) => void
-  onDeleteProject: (id: string) => void
-  onArchiveProject: (id: string) => void
-  onRestoreProject: (id: string) => void
-  onReorderProjects: (projectIds: string[]) => void
 }
 
 /**
@@ -22,25 +13,14 @@ interface SidebarShellProps {
  * own copy of — width, persistence and the drag handle — so switching views
  * only swaps the content below the projects section.
  *
- * Keyed by view id so a switch remounts the resize state against that view's
- * own bounds and storage key instead of carrying the previous view's width.
+ * Width is tracked per view (the dual-pane filer wanted several times the
+ * explorer's), which `usePanelResize` handles by re-reading when the storage
+ * key changes, so the projects list above survives a view switch untouched.
  */
-export function SidebarShell(props: SidebarShellProps): React.JSX.Element {
-  return <SidebarColumn key={props.view.id} {...props} />
-}
-
-function SidebarColumn({
+export function SidebarShell({
   view,
   project,
-  projects,
-  activeProjectId,
-  onSelectProject,
-  onNewProject,
-  onUpdateProject,
-  onDeleteProject,
-  onArchiveProject,
-  onRestoreProject,
-  onReorderProjects
+  onNewProject
 }: SidebarShellProps): React.JSX.Element {
   const { width, handleResizeMouseDown, handleResizeKeyDown } = usePanelResize({
     side: 'left',
@@ -57,17 +37,7 @@ function SidebarColumn({
       style={{ width }}
       data-testid="sidebar-panel"
     >
-      <ProjectsSection
-        projects={projects}
-        activeProjectId={activeProjectId}
-        onSelectProject={onSelectProject}
-        onNewProject={onNewProject}
-        onUpdateProject={onUpdateProject}
-        onDeleteProject={onDeleteProject}
-        onArchiveProject={onArchiveProject}
-        onRestoreProject={onRestoreProject}
-        onReorderProjects={onReorderProjects}
-      />
+      <ProjectsSection onNewProject={onNewProject} />
 
       <div className="flex-1 min-h-0">{view.render(project)}</div>
 

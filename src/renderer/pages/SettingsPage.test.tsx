@@ -11,8 +11,6 @@ vi.mock('react-router-dom', async () => {
 })
 
 vi.mock('react-i18next', () => ({
-  // i18next returns the key itself when a string is missing; the page detects
-  // that and shows its English fallback, which is what these assertions see.
   useTranslation: () => ({ t: (key: string) => key })
 }))
 
@@ -45,8 +43,8 @@ describe('SettingsPage', () => {
     renderSettings()
 
     // The scope is what the old "Settings" / "Preferences" names could not say
-    expect(screen.getByText('Project')).toBeInTheDocument()
-    expect(screen.getByText('Application')).toBeInTheDocument()
+    expect(screen.getByText('scopes.project')).toBeInTheDocument()
+    expect(screen.getByText('scopes.app')).toBeInTheDocument()
     expect(screen.getByTestId('settings-category-general')).toBeInTheDocument()
     expect(screen.getByTestId('settings-category-shortcuts')).toBeInTheDocument()
   })
@@ -86,7 +84,7 @@ describe('SettingsPage', () => {
   it('closes straight to the workspace when nothing is unsaved', () => {
     renderSettings()
 
-    fireEvent.click(screen.getByRole('button', { name: 'Close' }))
+    fireEvent.click(screen.getByRole('button', { name: 'close' }))
 
     expect(mockNavigate).toHaveBeenCalledWith('/')
   })

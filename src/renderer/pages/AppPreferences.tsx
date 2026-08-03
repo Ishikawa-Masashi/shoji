@@ -1,6 +1,5 @@
 import { useState, useEffect } from 'react'
-import { useNavigate } from 'react-router-dom'
-import { RotateCcw, Keyboard, Download, CheckCircle2, AlertCircle, ExternalLink, X } from 'lucide-react'
+import { RotateCcw, Keyboard, Download, CheckCircle2, AlertCircle, ExternalLink } from 'lucide-react'
 import {
   useTerminalFontFamily,
   useTerminalFontSize,

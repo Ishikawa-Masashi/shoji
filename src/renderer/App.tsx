@@ -7,6 +7,7 @@ import { createHashRouter, Navigate, RouterProvider } from 'react-router-dom'
 import WorkspaceLayout from './layouts/WorkspaceLayout'
 import WorkspaceDashboard from './pages/WorkspaceDashboard'
 import SettingsPage from './pages/SettingsPage'
+import { settingsPath } from './pages/settings/settings-categories'
 import WorkspaceSnapshots from './pages/WorkspaceSnapshots'
 import NotFound from './pages/NotFound'
 import { useTerminalAutoSave } from './hooks/useTerminalAutoSave'
@@ -107,7 +108,7 @@ const router = createHashRouter(
         { path: 'snapshots', element: <WorkspaceSnapshots /> },
         { path: 'settings', element: <SettingsPage /> },
         // Preferences merged into /settings; the old path still resolves
-        { path: 'preferences', element: <Navigate to="/settings?category=language" replace /> }
+        { path: 'preferences', element: <Navigate to={settingsPath('language')} replace /> }
       ]
     },
     { path: '*', element: <NotFound /> }

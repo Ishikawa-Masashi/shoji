@@ -56,7 +56,3 @@ export const useConfirmTerminalClose = () =>
 	useAppSettingsStore((state) => state.settings.confirmTerminalClose);
 export const useTerminalUrlOpenMode = () =>
 	useAppSettingsStore((state) => state.settings.terminalUrlOpenMode);
-export const useSidebarVisibilitySetting = () =>
-	useAppSettingsStore((state) => state.settings.sidebarVisible);
-export const useFileExplorerVisibilitySetting = () =>
-	useAppSettingsStore((state) => state.settings.fileExplorerVisible);

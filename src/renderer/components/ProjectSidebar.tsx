@@ -329,9 +329,7 @@ export function ProjectSidebar({
 	);
 
 	return (
-		<div className="flex flex-col min-h-0">
-			{/* Project List */}
-			<div className="min-h-0 overflow-y-auto py-1">
+		<div className="py-1">
 				{activeProjects.length === 0 && archivedProjects.length === 0 ? (
 					<div className="flex flex-col items-center justify-center p-6 text-center opacity-60">
 						<p className="text-sm text-muted-foreground">No projects yet</p>
@@ -411,7 +409,6 @@ export function ProjectSidebar({
 						)}
 					</>
 				)}
-			</div>
 
 			{/* Context Menu */}
 			{contextMenu.isOpen && (

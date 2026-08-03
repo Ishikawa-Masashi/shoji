@@ -7,7 +7,6 @@ import type { SidebarView } from '@/sidebar-views'
 const views: SidebarView[] = [
   {
     id: 'explorer',
-    settingKey: 'fileExplorerVisible',
     shortcutId: 'toggleFileExplorer',
     title: 'File Explorer',
     icon: FolderTree,
@@ -16,7 +15,6 @@ const views: SidebarView[] = [
   },
   {
     id: 'git',
-    settingKey: 'gitVisible',
     shortcutId: 'toggleSourceControl',
     title: 'Source Control',
     icon: GitBranch,
@@ -30,7 +28,7 @@ function renderActivityBar(overrides: Partial<React.ComponentProps<typeof Activi
   render(
     <ActivityBar
       views={views}
-      activeViewKey="fileExplorerVisible"
+      activeViewId="explorer"
       onSelectView={onSelectView}
       getShortcutLabel={(id) => (id === 'toggleSourceControl' ? 'Ctrl+Shift+G' : undefined)}
       {...overrides}
@@ -65,7 +63,7 @@ describe('ActivityBar', () => {
 
     fireEvent.click(screen.getByTestId('activity-bar-git'))
 
-    expect(onSelectView).toHaveBeenCalledWith('gitVisible')
+    expect(onSelectView).toHaveBeenCalledWith('git')
   })
 
   it('surfaces the shortcut in the tooltip so it is discoverable in place', () => {
@@ -83,7 +81,7 @@ describe('ActivityBar', () => {
   })
 
   it('shows nothing as pressed while the sidebar is collapsed', () => {
-    renderActivityBar({ activeViewKey: null })
+    renderActivityBar({ activeViewId: null })
 
     expect(screen.getByRole('button', { name: 'Show File Explorer' })).toHaveAttribute(
       'aria-pressed',

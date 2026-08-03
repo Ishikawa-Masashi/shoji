@@ -25,8 +25,6 @@ export interface GitSelection {
 
 export interface GitState {
   /** Mirrors the persisted `gitVisible` panel flag. */
-  isVisible: boolean
-  setVisible: (visible: boolean) => void
 
   /** Working tree root, or null before the first successful load. */
   rootPath: string | null
@@ -141,10 +139,6 @@ export const useGitStore = create<GitState>((set, get) => {
   return {
     ...INITIAL_STATE,
 
-    isVisible: false,
-    setVisible: (visible: boolean): void => {
-      set({ isVisible: visible })
-    },
 
     refresh: async (projectPath: string): Promise<void> => {
       set({ loading: true })

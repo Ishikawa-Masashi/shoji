@@ -51,7 +51,6 @@ export interface FileExplorerState {
   selectedPaths: Set<string>
   lastClickedPath: string | null
   clipboard: FileClipboard | null
-  isVisible: boolean
   loadingDirs: Set<string>
   rootLoadError: FileExplorerRootError | null
   searchQuery: string
@@ -77,11 +76,9 @@ export interface FileExplorerState {
   cutSelected: () => void
   paste: (destinationPath: string) => Promise<void>
   duplicateSelected: () => Promise<void>
-  toggleVisibility: () => void
   collapseAll: () => void
   setDirectoryContents: (path: string, entries: DirectoryEntry[]) => void
   removeDirectoryContents: (path: string) => void
-  setVisible: (visible: boolean) => void
   setExpandedDirs: (dirs: Set<string>) => void
   setRootLoadError: (error: FileExplorerRootError | null) => void
   restoreExpandedDirs: (dirs: string[]) => Promise<void>
@@ -136,7 +133,6 @@ export const useFileExplorerStore = create<FileExplorerState>((set, get) => ({
   selectedPaths: new Set<string>(),
   lastClickedPath: null,
   clipboard: null,
-  isVisible: true,
   loadingDirs: new Set<string>(),
   rootLoadError: null,
   searchQuery: '',
@@ -454,9 +450,6 @@ export const useFileExplorerStore = create<FileExplorerState>((set, get) => ({
     }
   },
 
-  toggleVisibility: (): void => {
-    set((state) => ({ isVisible: !state.isVisible }))
-  },
 
   collapseAll: (): void => {
     const { rootPath, expandedDirs } = get()
@@ -492,9 +485,6 @@ export const useFileExplorerStore = create<FileExplorerState>((set, get) => ({
     set({ directoryContents: newContents })
   },
 
-  setVisible: (visible: boolean): void => {
-    set({ isVisible: visible })
-  },
 
   setExpandedDirs: (dirs: Set<string>): void => {
     set({ expandedDirs: dirs })
@@ -670,7 +660,6 @@ export function useFileExplorer(): Pick<
   | 'selectedPaths'
   | 'lastClickedPath'
   | 'clipboard'
-  | 'isVisible'
   | 'loadingDirs'
   | 'rootLoadError'
   | 'searchQuery'
@@ -691,7 +680,6 @@ export function useFileExplorer(): Pick<
       selectedPaths: state.selectedPaths,
       lastClickedPath: state.lastClickedPath,
       clipboard: state.clipboard,
-      isVisible: state.isVisible,
       loadingDirs: state.loadingDirs,
       rootLoadError: state.rootLoadError,
       searchQuery: state.searchQuery,
@@ -721,9 +709,7 @@ export function useFileExplorerActions(): Pick<
   | 'cutSelected'
   | 'paste'
   | 'duplicateSelected'
-  | 'toggleVisibility'
   | 'collapseAll'
-  | 'setVisible'
   | 'setExpandedDirs'
   | 'setRootLoadError'
   | 'restoreExpandedDirs'
@@ -745,9 +731,7 @@ export function useFileExplorerActions(): Pick<
       cutSelected: state.cutSelected,
       paste: state.paste,
       duplicateSelected: state.duplicateSelected,
-      toggleVisibility: state.toggleVisibility,
       collapseAll: state.collapseAll,
-      setVisible: state.setVisible,
       setExpandedDirs: state.setExpandedDirs,
       setRootLoadError: state.setRootLoadError,
       restoreExpandedDirs: state.restoreExpandedDirs,
@@ -758,6 +742,3 @@ export function useFileExplorerActions(): Pick<
   )
 }
 
-export function useFileExplorerVisible(): boolean {
-  return useFileExplorerStore((state) => state.isVisible)
-}

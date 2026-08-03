@@ -14,7 +14,8 @@ import { CommandHistoryModal } from "@/components/CommandHistoryModal";
 import { ConfirmDialog } from "@/components/ConfirmDialog";
 import { useSidebarView } from "@/hooks/use-sidebar-view";
 import { hasProjectPath } from "@/sidebar-views";
-import type { SidebarViewSettingKey } from "@/sidebar-views";
+import { settingsPath } from "@/pages/settings/settings-categories";
+import type { SidebarViewId } from "@/types/settings";
 import {
 	ResizablePanelGroup,
 	ResizablePanel,
@@ -150,6 +151,10 @@ export default function WorkspaceLayout(): React.JSX.Element {
 		selectView: selectSidebarView,
 		toggleSidebar,
 	} = useSidebarView();
+	// Tool views are scoped to a directory on disk, so a project without a path
+	// shows no sidebar — the activity bar must not claim otherwise.
+	const isSidebarShowing =
+		isSidebarVisible && !!activeProject && hasProjectPath(activeProject);
 	const isTerminalPanelVisible = useTerminalPanelVisible();
 	const terminalPanelHeight = useTerminalPanelStore((state) => state.height);
 	const terminalDockRef = useRef<HTMLDivElement>(null);
@@ -393,12 +398,12 @@ export default function WorkspaceLayout(): React.JSX.Element {
 	// opens on — the scope is now a section of a single page.
 	const handleOpenProjectSettings = useCallback(() => {
 		setIsCommandPaletteOpen(false);
-		navigate("/settings?category=general");
+		navigate(settingsPath("general"));
 	}, [navigate]);
 
 	const handleOpenAppPreferences = useCallback(() => {
 		setIsCommandPaletteOpen(false);
-		navigate("/settings?category=language");
+		navigate(settingsPath("language"));
 	}, [navigate]);
 
 	const handleOpenCommandHistory = useCallback(() => {
@@ -534,7 +539,7 @@ export default function WorkspaceLayout(): React.JSX.Element {
 			if (requestedView) {
 				if (!isInEditor && !isInInput && !isInTerminal) {
 					e.preventDefault();
-					void switchSidebarView(requestedView.settingKey).catch((error) => {
+					void switchSidebarView(requestedView.id).catch((error) => {
 						toast.error(
 							error instanceof Error
 								? error.message
@@ -550,9 +555,7 @@ export default function WorkspaceLayout(): React.JSX.Element {
 			if (matchesShortcut(e, getActiveKey("toggleFiler"))) {
 				if (!isInEditor && !isInInput && !isInTerminal) {
 					e.preventDefault();
-					if (activeProjectId) {
-						useWorkspaceStore.getState().addFilerTab(activeProjectId);
-					}
+					handleOpenFiler();
 				}
 				return;
 			}
@@ -911,11 +914,9 @@ export default function WorkspaceLayout(): React.JSX.Element {
 				    without reaching for the title bar or a shortcut */}
 				<ActivityBar
 					views={sidebarViews}
-					activeViewKey={
-						isSidebarVisible ? activeSidebarView.settingKey : null
-					}
-					onSelectView={(key: SidebarViewSettingKey) => {
-						void selectSidebarView(key).catch((error) => {
+					activeViewId={isSidebarShowing ? activeSidebarView.id : null}
+					onSelectView={(id: SidebarViewId) => {
+						void selectSidebarView(id).catch((error) => {
 							toast.error(
 								error instanceof Error
 									? error.message
@@ -929,21 +930,11 @@ export default function WorkspaceLayout(): React.JSX.Element {
 				<PaneDndProvider>
 					<div className="flex-1 flex min-h-0 h-full gap-0 overflow-hidden min-w-0">
 						{/* The one sidebar: projects on top, the active tool view below */}
-						{isSidebarVisible &&
-							activeProject &&
-							hasProjectPath(activeProject) && (
+						{isSidebarShowing && hasProjectPath(activeProject) && (
 								<SidebarShell
 									view={activeSidebarView}
 									project={activeProject}
-									projects={projects}
-									activeProjectId={activeProjectId}
-									onSelectProject={selectProject}
 									onNewProject={() => setIsNewProjectModalOpen(true)}
-									onUpdateProject={updateProject}
-									onDeleteProject={deleteProject}
-									onArchiveProject={archiveProject}
-									onRestoreProject={restoreProject}
-									onReorderProjects={reorderProjects}
 								/>
 							)}
 

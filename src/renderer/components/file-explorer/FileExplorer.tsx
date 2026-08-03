@@ -33,7 +33,6 @@ export function FileExplorer(): React.JSX.Element {
 	const {
 		rootPath,
 		directoryContents,
-		isVisible,
 		rootLoadError,
 		selectedPaths,
 		clipboard,
@@ -736,8 +735,6 @@ export function FileExplorer(): React.JSX.Element {
 		setContextMenu(null);
 		await duplicateSelected();
 	}, [duplicateSelected]);
-
-	if (!isVisible) return <></>;
 
 	return (
 		<div

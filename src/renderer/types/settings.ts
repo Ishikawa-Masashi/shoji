@@ -39,6 +39,13 @@ export const TOC_SETTINGS_KEY = "settings/toc";
 
 export type TerminalUrlOpenMode = "system" | "termul";
 
+/**
+ * Ids of the sidebar tool views. Mirrors SIDEBAR_VIEWS, which cannot be
+ * imported here — it pulls in React components and this module is the shared
+ * settings contract.
+ */
+export type SidebarViewId = "explorer" | "git";
+
 // Application-wide settings
 export interface AppSettings {
 	language: LanguagePreference; // UI language; "system" follows the OS locale
@@ -54,8 +61,12 @@ export interface AppSettings {
 	confirmTerminalClose: boolean; // Show a confirmation dialog before closing a terminal
 	terminalUrlOpenMode: TerminalUrlOpenMode; // Controls how Ctrl/Cmd+Click terminal URLs are opened
 	sidebarVisible: boolean;
-	fileExplorerVisible: boolean;
-	gitVisible: boolean;
+	/**
+	 * Which tool view the sidebar shows. One choice, so it is one setting —
+	 * a boolean per view made "none selected" and "two selected" representable,
+	 * and cost one whole-settings write per flag on every switch.
+	 */
+	sidebarView: SidebarViewId;
 	terminalPanelVisible: boolean;
 	/**
 	 * One-time marker for the move to the dock-only terminal model. Settings
@@ -134,8 +145,7 @@ export const DEFAULT_APP_SETTINGS: AppSettings = {
 	confirmTerminalClose: true,
 	terminalUrlOpenMode: "system",
 	sidebarVisible: true,
-	fileExplorerVisible: true,
-	gitVisible: false,
+	sidebarView: "explorer",
 	// The dock is the only host for terminals, so it starts open
 	terminalPanelVisible: true,
 	terminalPanelMigrated: true,

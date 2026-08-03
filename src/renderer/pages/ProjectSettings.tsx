@@ -1,8 +1,6 @@
 import { useState, useEffect } from 'react'
-import { Settings, Save, Info, Plus, X, ChevronDown, Upload } from 'lucide-react'
-import { useNavigate } from 'react-router-dom'
+import { Save, Info, Plus, X, ChevronDown, Upload } from 'lucide-react'
 import { NewProjectModal } from '@/components/NewProjectModal'
-import { ConfirmDialog } from '@/components/ConfirmDialog'
 import {
   useProjects,
   useActiveProject,

@@ -1,12 +1,13 @@
 import { cn } from '@/lib/utils'
-import type { SidebarView, SidebarViewSettingKey } from '@/sidebar-views'
+import type { SidebarView } from '@/sidebar-views'
+import type { SidebarViewId } from '@/types/settings'
 
 interface ActivityBarProps {
   views: SidebarView[]
   /** The view the sidebar is showing, or null when it is collapsed. */
-  activeViewKey: SidebarViewSettingKey | null
+  activeViewId: SidebarViewId | null
   /** Select a view, or collapse the sidebar when it is already the active one. */
-  onSelectView: (key: SidebarViewSettingKey) => void
+  onSelectView: (id: SidebarViewId) => void
   /** Shown in each button's tooltip so the shortcut is discoverable in place. */
   getShortcutLabel: (id: string) => string | undefined
 }
@@ -21,7 +22,7 @@ interface ActivityBarProps {
  */
 export function ActivityBar({
   views,
-  activeViewKey,
+  activeViewId,
   onSelectView,
   getShortcutLabel
 }: ActivityBarProps): React.JSX.Element {
@@ -33,14 +34,14 @@ export function ActivityBar({
     >
       {views.map((view) => {
         const Icon = view.icon
-        const isActive = activeViewKey === view.settingKey
+        const isActive = activeViewId === view.id
         const shortcut = getShortcutLabel(view.shortcutId)
 
         return (
           <button
             key={view.id}
             type="button"
-            onClick={() => onSelectView(view.settingKey)}
+            onClick={() => onSelectView(view.id)}
             className={cn(
               'relative h-10 w-10 inline-flex items-center justify-center rounded-lg transition-colors',
               'focus:outline-none focus-visible:ring-2 focus-visible:ring-primary',

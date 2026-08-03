@@ -129,7 +129,6 @@ export function GitSidebar({ projectPath }: GitSidebarProps): React.JSX.Element 
           )}
         </>
       )}
-
     </div>
   )
 }

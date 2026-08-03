@@ -83,15 +83,13 @@ vi.mock('@/stores/app-settings-store', () => ({
   useDefaultProjectColor: vi.fn(() => 'blue'),
   useAppSettings: vi.fn(() => ({
     sidebarVisible: true,
-    fileExplorerVisible: true,
-    gitVisible: false
+    sidebarView: 'explorer'
   })),
   useAppSettingsStore: {
     getState: vi.fn(() => ({
       settings: {
         sidebarVisible: true,
-        fileExplorerVisible: true,
-        gitVisible: false
+        sidebarView: 'explorer'
       }
     }))
   }
@@ -152,13 +150,18 @@ vi.mock('@/hooks/use-command-history', () => ({
   useAllCommandHistory: vi.fn(() => [])
 }))
 
-const { mockUpdatePanelVisibility, mockWaitForPendingAppSettingsPersistence } = vi.hoisted(() => ({
+const {
+  mockUpdatePanelVisibility,
+  mockUpdateAppSetting,
+  mockWaitForPendingAppSettingsPersistence
+} = vi.hoisted(() => ({
   mockUpdatePanelVisibility: vi.fn(() => Promise.resolve()),
+  mockUpdateAppSetting: vi.fn(() => Promise.resolve()),
   mockWaitForPendingAppSettingsPersistence: vi.fn(() => Promise.resolve())
 }))
 
 vi.mock('@/hooks/use-app-settings', () => ({
-  useUpdateAppSetting: vi.fn(() => vi.fn()),
+  useUpdateAppSetting: vi.fn(() => mockUpdateAppSetting),
   useUpdatePanelVisibility: vi.fn(() => mockUpdatePanelVisibility),
   waitForPendingAppSettingsPersistence: mockWaitForPendingAppSettingsPersistence
 }))
@@ -294,7 +297,7 @@ beforeEach(() => {
   mockUseActiveTerminalId.mockReturnValue('')
   mockUpdatePanelVisibility.mockReset()
   mockWaitForPendingAppSettingsPersistence.mockReset()
-  useFileExplorerStore.setState({ isVisible: true })
+  useFileExplorerStore.setState({})
   mockApi.filesystem.watchDirectory.mockReset()
   mockApi.filesystem.unwatchDirectory.mockReset()
   mockApi.filesystem.watchDirectory.mockResolvedValue({ success: true })
@@ -679,8 +682,8 @@ describe('WorkspaceLayout - Empty States', () => {
 
       fireEvent.keyDown(window, { key: 'G', ctrlKey: true, shiftKey: true })
 
-      expect(mockUpdatePanelVisibility).toHaveBeenCalledWith('gitVisible', true)
-      expect(mockUpdatePanelVisibility).toHaveBeenCalledWith('fileExplorerVisible', false)
+      // One setting names the view, so switching is a single write
+      expect(mockUpdateAppSetting).toHaveBeenCalledWith('sidebarView', 'git')
     })
 
     it('does not toggle panel shortcuts when focus is in input', () => {
@@ -693,7 +696,6 @@ describe('WorkspaceLayout - Empty States', () => {
       fireEvent.keyDown(input, { key: 'b', ctrlKey: true })
       fireEvent.keyDown(input, { key: 'B', ctrlKey: true, shiftKey: true })
 
-      expect(useFileExplorerStore.getState().isVisible).toBe(true)
       expect(mockUpdatePanelVisibility).not.toHaveBeenCalled()
 
       document.body.removeChild(input)

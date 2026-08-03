@@ -1,33 +1,36 @@
 import { useEffect, useCallback } from 'react'
 import { useAppSettingsStore } from '@/stores/app-settings-store'
-import { useFileExplorerStore } from '@/stores/file-explorer-store'
-import { useGitStore } from '@/stores/git-store'
 import { useTerminalPanelStore } from '@/stores/terminal-panel-store'
 import { persistenceApi, terminalApi } from '@/lib/api'
-import type { AppSettings } from '@/types/settings'
+import type { AppSettings, SidebarViewId } from '@/types/settings'
 import { DEFAULT_APP_SETTINGS, APP_SETTINGS_KEY } from '@/types/settings'
 
 // Registry of persisted panel-visibility settings. Adding a toggleable panel
 // means adding a single entry here — the write queue, snapshot, loader, and
 // reset logic all derive from this list.
-const PANEL_SETTING_KEYS = [
-  'sidebarVisible',
-  'fileExplorerVisible',
-  'gitVisible',
-  'terminalPanelVisible'
-] as const
-
-type PanelSettingKey = (typeof PANEL_SETTING_KEYS)[number]
-
-// How a setting applies to the UI store that mirrors it. `sidebarVisible` has
-// no entry on purpose: the sidebar reads the setting directly, so there is no
-// second copy of the flag to keep in sync.
-const PANEL_VISIBILITY_APPLIERS: Partial<
-  Record<PanelSettingKey, (visible: boolean) => void>
+// `null` marks a setting the UI reads directly — the sidebar and its view are
+// taken straight from settings, so there is no second copy to keep in sync.
+const PANEL_VISIBILITY_APPLIERS: Record<
+  string,
+  ((visible: boolean) => void) | null
 > = {
-  fileExplorerVisible: (visible) => useFileExplorerStore.getState().setVisible(visible),
-  gitVisible: (visible) => useGitStore.getState().setVisible(visible),
+  sidebarVisible: null,
   terminalPanelVisible: (visible) => useTerminalPanelStore.getState().setVisible(visible)
+}
+
+const PANEL_SETTING_KEYS = Object.keys(PANEL_VISIBILITY_APPLIERS) as PanelSettingKey[]
+
+type PanelSettingKey = 'sidebarVisible' | 'terminalPanelVisible'
+
+/**
+ * Read the sidebar view out of settings written by an older build, where each
+ * view had its own `*Visible` flag.
+ */
+function migrateSidebarView(persisted: AppSettings, merged: AppSettings): SidebarViewId {
+  if (typeof persisted.sidebarView === 'string') return merged.sidebarView
+  const legacy = persisted as unknown as Record<string, unknown>
+  if (legacy.gitVisible === true) return 'git'
+  return DEFAULT_APP_SETTINGS.sidebarView
 }
 
 type PanelWriteRequest = {
@@ -150,6 +153,12 @@ export function useAppSettingsLoader(): void {
         if ((settings as unknown as Record<string, unknown>).terminalRenderer === 'canvas') {
           settings = { ...settings, terminalRenderer: 'dom' as const }
         }
+
+        // The sidebar view used to be a boolean per view. Carry the old
+        // selection over; settings written when the filer was a sidebar view
+        // have no equivalent now that it is a workspace tab, so they land on
+        // the default rather than on a view that no longer exists.
+        settings = { ...settings, sidebarView: migrateSidebarView(result.data, settings) }
 
         // Terminals used to live in workspace panes. Reveal the dock once for
         // settings saved before the move, then persist so a later hide sticks.

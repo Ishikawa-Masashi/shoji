@@ -26,6 +26,23 @@ const KEYBOARD_RESIZE_STEP = 16
  * Provides a persisted, clamped width plus mouse-drag and keyboard handlers
  * for a `role="separator"` resize handle on the panel's inner edge.
  */
+function readStoredWidth(
+  storageKey: string,
+  minWidth: number,
+  maxWidth: number,
+  defaultWidth: number
+): number {
+  try {
+    const savedWidth = window.localStorage?.getItem(storageKey)
+    if (!savedWidth) return defaultWidth
+    const parsed = Number.parseInt(savedWidth, 10)
+    if (Number.isNaN(parsed)) return defaultWidth
+    return Math.max(minWidth, Math.min(maxWidth, parsed))
+  } catch {
+    return defaultWidth
+  }
+}
+
 export function usePanelResize({
   side,
   storageKey,
@@ -33,17 +50,17 @@ export function usePanelResize({
   maxWidth,
   defaultWidth
 }: PanelResizeOptions): PanelResize {
-  const [width, setWidth] = useState(() => {
-    try {
-      const savedWidth = window.localStorage?.getItem(storageKey)
-      if (!savedWidth) return defaultWidth
-      const parsed = Number.parseInt(savedWidth, 10)
-      if (Number.isNaN(parsed)) return defaultWidth
-      return Math.max(minWidth, Math.min(maxWidth, parsed))
-    } catch {
-      return defaultWidth
-    }
-  })
+  const [width, setWidth] = useState(() =>
+    readStoredWidth(storageKey, minWidth, maxWidth, defaultWidth)
+  )
+  // Re-read when the panel switches to a different stored width. Doing it here
+  // rather than remounting the caller keeps whatever else the panel is hosting
+  // (the projects list, its scroll position) alive across the switch.
+  const appliedKeyRef = useRef(storageKey)
+  if (appliedKeyRef.current !== storageKey) {
+    appliedKeyRef.current = storageKey
+    setWidth(readStoredWidth(storageKey, minWidth, maxWidth, defaultWidth))
+  }
   const resizeStateRef = useRef<{ startX: number; startWidth: number } | null>(null)
   const resizeCleanupRef = useRef<(() => void) | null>(null)
 

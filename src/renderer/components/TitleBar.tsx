@@ -20,7 +20,6 @@ export function TitleBar({
   const navigate = useNavigate()
   const location = useLocation()
 
-
   useEffect(() => {
     return windowApi.onMaximizeChange((maximized) => {
       setIsMaximized(maximized)
@@ -75,7 +74,6 @@ export function TitleBar({
             className={location.pathname === '/settings' ? 'text-foreground' : 'text-muted-foreground'}
           />
         </button>
-
 
         <div className="w-px h-4 bg-border mx-1" aria-hidden="true" />
 

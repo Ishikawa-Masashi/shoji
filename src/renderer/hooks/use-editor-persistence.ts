@@ -7,6 +7,7 @@ import {
   useWorkspaceStore,
   findPaneById,
   editorTabId,
+  filerTabId,
   browserTabId
 } from '@/stores/workspace-store'
 import { useBrowserSessionStore } from '@/stores/browser-session-store'
@@ -42,7 +43,16 @@ interface PersistedBrowserTabRef {
   url?: string
 }
 
-type PersistedTabRef = PersistedEditorTabRef | PersistedTerminalTabRef | PersistedBrowserTabRef
+/** The filer's cwds are stored separately, so the tab only needs its identity. */
+interface PersistedFilerTabRef {
+  type: 'filer'
+}
+
+type PersistedTabRef =
+  | PersistedEditorTabRef
+  | PersistedTerminalTabRef
+  | PersistedBrowserTabRef
+  | PersistedFilerTabRef
 
 interface PersistedLeafNode {
   type: 'leaf'
@@ -78,7 +88,7 @@ interface PersistedEditorState {
   // v2: pane layout
   paneLayout?: PersistedPaneNodeInput
   activePaneId?: string
-  // Sidebar dual-pane filer working directories
+  // Dual-pane filer working directories
   filerCwds?: { left: string; right: string }
 }
 
@@ -112,6 +122,10 @@ function serializePaneTree(node: PaneNode): PersistedPaneNode {
       if (tab.type === 'browser') {
         const browserTab = useBrowserSessionStore.getState().tabs.get(tab.browserTabId)
         return [{ type: 'browser', browserTabId: tab.browserTabId, url: browserTab?.url }]
+      }
+
+      if (tab.type === 'filer') {
+        return [{ type: 'filer' }]
       }
 
       // Diff tabs are views onto a working-tree state that will not necessarily
@@ -215,7 +229,10 @@ function reconcilePaneTabs(root: PaneNode, openFilePaths: Set<string>): PaneNode
 }
 
 // Deserialize pane tree with full tab mapping
-function deserializePaneTree(persisted: PersistedPaneNodeInput): PaneNode {
+function deserializePaneTree(
+  persisted: PersistedPaneNodeInput,
+  projectId: string
+): PaneNode {
   if (persisted.type === 'leaf') {
     const tabs: WorkspaceTab[] = ('tabs' in persisted ? persisted.tabs : []).flatMap(
       (tab): WorkspaceTab[] => {
@@ -229,6 +246,12 @@ function deserializePaneTree(persisted: PersistedPaneNodeInput): PaneNode {
               preview: false
             }
           ]
+        }
+
+        if (tab.type === 'filer') {
+          // The filer instance is keyed by project id, restored just below with
+          // the cwds saved alongside this tree.
+          return [{ type: 'filer', id: filerTabId(projectId), filerId: projectId }]
         }
 
         if (tab.type === 'browser') {
@@ -273,7 +296,7 @@ function deserializePaneTree(persisted: PersistedPaneNodeInput): PaneNode {
     type: 'split',
     id: persisted.id,
     direction: persisted.direction,
-    children: persisted.children.map(deserializePaneTree),
+    children: persisted.children.map((child) => deserializePaneTree(child, projectId)),
     sizes: persisted.sizes
   }
 }
@@ -324,7 +347,7 @@ export function useEditorPersistence(projectId: string): void {
           // No persisted state — reset to single empty pane
           useWorkspaceStore.getState().resetLayout()
           if (rootPath) {
-            // Initialize the sidebar filer at the project root
+            // Initialize the filer at the project root
             void useFilerStore.getState().createFiler(projectId, rootPath)
           }
           return
@@ -338,7 +361,7 @@ export function useEditorPersistence(projectId: string): void {
         const filteredExpandedDirs = filterExpandedDirsByRoot(persisted.expandedDirs, rootPath)
         explorerStore.setExpandedDirs(new Set(filteredExpandedDirs))
 
-        // Restore the sidebar filer with its last working directories.
+        // Restore the filer with its last working directories.
         // createFiler is a no-op when the instance already exists, so switching
         // back to a project keeps its in-memory cursor and marks.
         if (rootPath) {
@@ -392,7 +415,7 @@ export function useEditorPersistence(projectId: string): void {
 
         // Restore pane layout — single atomic setState replaces the old tree
         if (persisted.paneLayout) {
-          const restoredTree = deserializePaneTree(persisted.paneLayout)
+          const restoredTree = deserializePaneTree(persisted.paneLayout, projectId)
           const openFilePaths = new Set(useEditorStore.getState().openFiles.keys())
           const cleanTree = reconcilePaneTabs(restoredTree, openFilePaths)
           useWorkspaceStore.getState().loadProjectWorkspace(cleanTree, persisted.activePaneId)
@@ -505,7 +528,7 @@ export function persistState(projectId: string): void {
     activePaneId: workspaceState.activePaneId
   }
 
-  // The sidebar filer instance is keyed by project id
+  // The filer instance is keyed by project id
   const filer = useFilerStore.getState().filers.get(projectId)
   if (filer) {
     data.filerCwds = { left: filer.left.cwd, right: filer.right.cwd }

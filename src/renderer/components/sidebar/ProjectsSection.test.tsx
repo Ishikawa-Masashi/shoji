@@ -4,6 +4,19 @@ import { MemoryRouter } from 'react-router-dom'
 import { ProjectsSection } from './ProjectsSection'
 import type { Project } from '@/types/project'
 
+vi.mock('@/stores/project-store', () => ({
+  useProjects: () => projects,
+  useActiveProjectId: () => '1',
+  useProjectActions: () => ({
+    selectProject: vi.fn(),
+    updateProject: vi.fn(),
+    deleteProject: vi.fn(),
+    archiveProject: vi.fn(),
+    restoreProject: vi.fn(),
+    reorderProjects: vi.fn()
+  })
+}))
+
 vi.mock('@/lib/api', () => ({
   shellApi: {
     getAvailableShells: vi.fn().mockResolvedValue({
@@ -13,27 +26,18 @@ vi.mock('@/lib/api', () => ({
   }
 }))
 
-const projects: Project[] = [
-  { id: '1', name: 'Project One', color: 'blue', gitBranch: 'main' },
-  { id: '2', name: 'Project Two', color: 'green', gitBranch: 'develop' }
-]
+const { projects } = vi.hoisted(() => ({
+  projects: [
+    { id: '1', name: 'Project One', color: 'blue', gitBranch: 'main' },
+    { id: '2', name: 'Project Two', color: 'green', gitBranch: 'develop' }
+  ] as Project[]
+}))
 
-function renderSection(overrides: Record<string, unknown> = {}) {
+function renderSection() {
   const onNewProject = vi.fn()
   render(
     <MemoryRouter>
-      <ProjectsSection
-        projects={projects}
-        activeProjectId="1"
-        onSelectProject={vi.fn()}
-        onNewProject={onNewProject}
-        onUpdateProject={vi.fn()}
-        onDeleteProject={vi.fn()}
-        onArchiveProject={vi.fn()}
-        onRestoreProject={vi.fn()}
-        onReorderProjects={vi.fn()}
-        {...overrides}
-      />
+      <ProjectsSection onNewProject={onNewProject} />
     </MemoryRouter>
   )
   return { onNewProject }
@@ -71,17 +75,7 @@ describe('ProjectsSection', () => {
   it('remembers the collapsed state across mounts', () => {
     const { unmount } = render(
       <MemoryRouter>
-        <ProjectsSection
-          projects={projects}
-          activeProjectId="1"
-          onSelectProject={vi.fn()}
-          onNewProject={vi.fn()}
-          onUpdateProject={vi.fn()}
-          onDeleteProject={vi.fn()}
-          onArchiveProject={vi.fn()}
-          onRestoreProject={vi.fn()}
-          onReorderProjects={vi.fn()}
-        />
+        <ProjectsSection onNewProject={vi.fn()} />
       </MemoryRouter>
     )
     fireEvent.click(screen.getByRole('button', { expanded: true }))

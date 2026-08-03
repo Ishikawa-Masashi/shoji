@@ -22,47 +22,43 @@ export type AppSettingsSection =
 
 export type SettingsCategoryId = ProjectSettingsSection | AppSettingsSection
 
-export interface SettingsCategory {
-  id: SettingsCategoryId
-  scope: SettingsScope
-  /** i18n key under the `settings` namespace, `categories.<id>`. */
-  labelKey: string
-  /** English fallback, used until the namespace is fully translated. */
-  label: string
-}
+/**
+ * A discriminated union so the scope and the id cannot disagree: moving a
+ * section between scopes without updating its id type is a compile error, not
+ * a page that silently renders nothing.
+ */
+export type SettingsCategory =
+  | { scope: 'project'; id: ProjectSettingsSection; labelKey: string }
+  | { scope: 'app'; id: AppSettingsSection; labelKey: string }
 
 export const SETTINGS_CATEGORIES: SettingsCategory[] = [
-  { id: 'general', scope: 'project', labelKey: 'categories.general', label: 'General' },
-  { id: 'env', scope: 'project', labelKey: 'categories.env', label: 'Environment Variables' },
-  { id: 'shell', scope: 'project', labelKey: 'categories.shell', label: 'Shell' },
-  { id: 'language', scope: 'app', labelKey: 'categories.language', label: 'Language' },
+  { id: 'general', scope: 'project', labelKey: 'categories.general' },
+  { id: 'env', scope: 'project', labelKey: 'categories.env' },
+  { id: 'shell', scope: 'project', labelKey: 'categories.shell' },
+  { id: 'language', scope: 'app', labelKey: 'categories.language' },
   {
     id: 'terminal-appearance',
     scope: 'app',
     labelKey: 'categories.terminalAppearance',
-    label: 'Terminal Appearance'
   },
   {
     id: 'default-shell',
     scope: 'app',
     labelKey: 'categories.defaultShell',
-    label: 'Default Shell'
   },
   {
     id: 'terminal-behavior',
     scope: 'app',
     labelKey: 'categories.terminalBehavior',
-    label: 'Terminal Behavior'
   },
   {
     id: 'project-defaults',
     scope: 'app',
     labelKey: 'categories.projectDefaults',
-    label: 'New Project Defaults'
   },
-  { id: 'shortcuts', scope: 'app', labelKey: 'categories.shortcuts', label: 'Keyboard Shortcuts' },
-  { id: 'updates', scope: 'app', labelKey: 'categories.updates', label: 'Updates' },
-  { id: 'reset', scope: 'app', labelKey: 'categories.reset', label: 'Reset Settings' }
+  { id: 'shortcuts', scope: 'app', labelKey: 'categories.shortcuts' },
+  { id: 'updates', scope: 'app', labelKey: 'categories.updates' },
+  { id: 'reset', scope: 'app', labelKey: 'categories.reset' }
 ]
 
 export const DEFAULT_SETTINGS_CATEGORY: SettingsCategoryId = 'general'
@@ -73,6 +69,18 @@ export function resolveCategory(value: string | null): SettingsCategoryId {
   return match ? match.id : DEFAULT_SETTINGS_CATEGORY
 }
 
-export function getScope(id: SettingsCategoryId): SettingsScope {
-  return SETTINGS_CATEGORIES.find((category) => category.id === id)?.scope ?? 'project'
+/** The category entry for an id — always present, ids come from this list. */
+export function findCategory(id: SettingsCategoryId): SettingsCategory {
+  return (
+    SETTINGS_CATEGORIES.find((category) => category.id === id) ?? SETTINGS_CATEGORIES[0]
+  )
+}
+
+/**
+ * Route to a settings category. Callers get the id checked, so renaming a
+ * category is a compile error rather than a link that silently lands on the
+ * default page.
+ */
+export function settingsPath(category: SettingsCategoryId): string {
+  return `/settings?category=${category}`
 }

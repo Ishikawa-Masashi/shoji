@@ -70,7 +70,6 @@ const {
   mockFileExplorerStoreState: {
     setRootPath: vi.fn(),
     setRootLoadError: vi.fn(),
-    toggleVisibility: vi.fn()
   },
   mockCloseRequested: vi.fn(() => vi.fn()),
   mockRespondToClose: vi.fn(),
@@ -102,7 +101,6 @@ vi.mock('@/stores/terminal-store', () => ({
 }))
 
 vi.mock('@/stores/file-explorer-store', () => ({
-  useFileExplorerVisible: () => false,
   useFileExplorerStore: {
     getState: () => mockFileExplorerStoreState
   }

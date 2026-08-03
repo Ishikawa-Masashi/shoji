@@ -1,6 +1,8 @@
 import { useState, useRef, useEffect, useCallback } from "react";
+import { useTranslation } from "react-i18next";
 import { useShallow } from "zustand/shallow";
 import { X as XIcon, Columns2, GitCompare, Globe, Maximize2, Minimize2 } from "lucide-react";
+import type { LucideIcon } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { EditorTab } from "./EditorTab";
 import { fileName } from "@/components/git/git-format";
@@ -216,7 +218,7 @@ function BrowserTabInline({
 }
 
 interface SimpleTabProps {
-	icon: React.ReactNode;
+	icon: LucideIcon;
 	label: string;
 	/** Tooltip text — usually the full path the label truncates. */
 	title: string;
@@ -240,7 +242,7 @@ interface SimpleTabProps {
  * keep their own components; everything else shares this one.
  */
 function SimpleTab({
-	icon,
+	icon: Icon,
 	label,
 	title,
 	isPreview = false,
@@ -279,7 +281,7 @@ function SimpleTab({
 				<div className="absolute right-0 top-1 bottom-1 w-0.5 bg-primary rounded-full" />
 			)}
 
-			{icon}
+			<Icon size={12} className={cn("mr-2", isActive && "text-primary")} />
 			<span
 				className={cn(
 					"text-[11px] font-medium truncate",
@@ -318,6 +320,9 @@ export function WorkspaceTabBar({
 	onAddBrowserTab,
 	onCloseEditorTab,
 }: WorkspaceTabBarProps): React.JSX.Element {
+	// The filer's own namespace already names it in every locale
+	const { t: tFiler } = useTranslation("filer");
+	const filerLabel = tFiler("title");
 	const { setActiveTab, setActivePane, fullscreenPaneId, togglePaneFullscreen } =
 		useWorkspaceStore(
 			useShallow((state) => ({
@@ -544,43 +549,16 @@ export function WorkspaceTabBar({
 											onDragLeave={handleTabDragLeave}
 											onDrop={(e) => handleTabDrop(tab.id, e)}
 										/>
-									) : tab.type === "diff" ? (
+									) : tab.type === "diff" || tab.type === "filer" ? (
 										<SimpleTab
-											icon={
-												<GitCompare
-													size={12}
-													className={cn("mr-2", tab.id === activeTabId && "text-primary")}
-												/>
-											}
-											label={fileName(tab.filePath)}
-											title={`${tab.filePath} (${tab.staged ? "staged" : "working tree"})`}
-											isPreview={tab.preview}
-											isActive={tab.id === activeTabId}
-											isDragging={dragging}
-											isDropTarget={isTarget}
-											dropPosition={position}
-											onSelect={() => {
-												setActiveTab(paneId, tab.id);
-												setActivePane(paneId);
-											}}
-											onClose={() =>
-												useWorkspaceStore.getState().closeTab(paneId, tab.id)
-											}
-											onDragStart={(e) => handleTabDragStart(tab.id, e)}
-											onDragOver={(e) => handleTabDragOver(tab.id, e)}
-											onDragLeave={handleTabDragLeave}
-											onDrop={(e) => handleTabDrop(tab.id, e)}
-										/>
-									) : tab.type === "filer" ? (
-										<SimpleTab
-											icon={
-												<Columns2
-													size={12}
-													className={cn("mr-2", tab.id === activeTabId && "text-primary")}
-												/>
-											}
-											label="Filer"
-											title="Dual-pane filer"
+											{...(tab.type === "diff"
+												? {
+														icon: GitCompare,
+														label: fileName(tab.filePath),
+														title: `${tab.filePath} (${tab.staged ? "staged" : "working tree"})`,
+														isPreview: tab.preview,
+													}
+												: { icon: Columns2, label: filerLabel, title: filerLabel })}
 											isActive={tab.id === activeTabId}
 											isDragging={dragging}
 											isDropTarget={isTarget}

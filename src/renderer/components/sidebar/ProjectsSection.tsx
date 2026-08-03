@@ -1,20 +1,17 @@
 import { ChevronDown, ChevronRight, Plus } from 'lucide-react'
 import { ProjectSidebar } from '@/components/ProjectSidebar'
 import { usePersistedChoice } from '@/hooks/use-persisted-choice'
-import type { Project } from '@/types/project'
+import {
+  useActiveProjectId,
+  useProjectActions,
+  useProjects
+} from '@/stores/project-store'
 
 const PROJECTS_SECTION_STORAGE_KEY = 'termul:sidebar-projects-section'
 
 interface ProjectsSectionProps {
-  projects: Project[]
-  activeProjectId: string
-  onSelectProject: (id: string) => void
+  /** Opening the new-project modal is the layout's job, so it stays a prop. */
   onNewProject: () => void
-  onUpdateProject: (id: string, updates: Partial<Project>) => void
-  onDeleteProject: (id: string) => void
-  onArchiveProject: (id: string) => void
-  onRestoreProject: (id: string) => void
-  onReorderProjects: (projectIds: string[]) => void
 }
 
 /**
@@ -25,16 +22,18 @@ interface ProjectsSectionProps {
  * shares the sidebar's width and collapses to a single row when not in use.
  */
 export function ProjectsSection({
-  projects,
-  activeProjectId,
-  onSelectProject,
-  onNewProject,
-  onUpdateProject,
-  onDeleteProject,
-  onArchiveProject,
-  onRestoreProject,
-  onReorderProjects
+  onNewProject
 }: ProjectsSectionProps): React.JSX.Element {
+  const projects = useProjects()
+  const activeProjectId = useActiveProjectId()
+  const {
+    selectProject,
+    updateProject,
+    deleteProject,
+    archiveProject,
+    restoreProject,
+    reorderProjects
+  } = useProjectActions()
   const [state, setState] = usePersistedChoice(
     PROJECTS_SECTION_STORAGE_KEY,
     ['expanded', 'collapsed'] as const,
@@ -77,12 +76,12 @@ export function ProjectsSection({
           <ProjectSidebar
             projects={projects}
             activeProjectId={activeProjectId}
-            onSelectProject={onSelectProject}
-            onUpdateProject={onUpdateProject}
-            onDeleteProject={onDeleteProject}
-            onArchiveProject={onArchiveProject}
-            onRestoreProject={onRestoreProject}
-            onReorderProjects={onReorderProjects}
+            onSelectProject={selectProject}
+            onUpdateProject={updateProject}
+            onDeleteProject={deleteProject}
+            onArchiveProject={archiveProject}
+            onRestoreProject={restoreProject}
+            onReorderProjects={reorderProjects}
           />
         </div>
       )}

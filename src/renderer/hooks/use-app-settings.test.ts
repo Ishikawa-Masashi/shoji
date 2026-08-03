@@ -40,7 +40,6 @@ describe('use-app-settings', () => {
       settings: { ...DEFAULT_APP_SETTINGS },
       isLoaded: false
     })
-    useFileExplorerStore.setState({ isVisible: true })
 
     mockPersistenceRead.mockResolvedValue({ success: true, data: null })
     mockPersistenceWrite.mockResolvedValue({ success: true, data: undefined })
@@ -63,7 +62,7 @@ describe('use-app-settings', () => {
     await waitFor(() => {
       expect(useAppSettingsStore.getState().isLoaded).toBe(true)
       expect(useAppSettingsStore.getState().settings.sidebarVisible).toBe(false)
-      expect(useFileExplorerStore.getState().isVisible).toBe(true)
+      expect(useAppSettingsStore.getState().settings.sidebarView).toBe('explorer')
     })
   })
 
@@ -205,10 +204,10 @@ describe('use-app-settings', () => {
     const { result } = renderHook(() => useUpdatePanelVisibility())
 
     let firstError: unknown
-    const first = result.current('fileExplorerVisible', false).catch((error) => {
+    const first = result.current('terminalPanelVisible', false).catch((error) => {
       firstError = error
     })
-    const second = result.current('fileExplorerVisible', true)
+    const second = result.current('terminalPanelVisible', true)
 
     await first
     await second
@@ -219,15 +218,14 @@ describe('use-app-settings', () => {
     expect(mockPersistenceWrite).toHaveBeenNthCalledWith(
       1,
       APP_SETTINGS_KEY,
-      expect.objectContaining({ fileExplorerVisible: false })
+      expect.objectContaining({ terminalPanelVisible: false })
     )
     expect(mockPersistenceWrite).toHaveBeenNthCalledWith(
       2,
       APP_SETTINGS_KEY,
-      expect.objectContaining({ fileExplorerVisible: true })
+      expect.objectContaining({ terminalPanelVisible: true })
     )
-    expect(useAppSettingsStore.getState().settings.fileExplorerVisible).toBe(true)
-    expect(useFileExplorerStore.getState().isVisible).toBe(true)
+    expect(useAppSettingsStore.getState().settings.terminalPanelVisible).toBe(true)
   })
 
   it('keeps debounced writes for non-panel app settings', async () => {
@@ -243,7 +241,6 @@ describe('use-app-settings', () => {
   })
 
   it('resets panel stores when app settings are reset', async () => {
-    useFileExplorerStore.setState({ isVisible: false })
 
     const { result } = renderHook(() => useResetAppSettings())
 
@@ -252,8 +249,8 @@ describe('use-app-settings', () => {
     expect(useAppSettingsStore.getState().settings.sidebarVisible).toBe(
       DEFAULT_APP_SETTINGS.sidebarVisible
     )
-    expect(useFileExplorerStore.getState().isVisible).toBe(
-      DEFAULT_APP_SETTINGS.fileExplorerVisible
+    expect(useAppSettingsStore.getState().settings.terminalPanelVisible).toBe(
+      DEFAULT_APP_SETTINGS.terminalPanelVisible
     )
     expect(mockPersistenceWrite).toHaveBeenCalledWith(APP_SETTINGS_KEY, DEFAULT_APP_SETTINGS)
   })

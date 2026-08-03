@@ -351,6 +351,21 @@ describe('useEditorPersistence', () => {
     ])
   })
 
+  it('round-trips the filer tab, whose cwds are already persisted alongside it', async () => {
+    mockWorkspaceState.root = {
+      type: 'leaf',
+      id: 'pane-root',
+      tabs: [{ type: 'filer', id: 'filer-project-a', filerId: 'project-a' }],
+      activeTabId: 'filer-project-a'
+    }
+    mockWorkspaceState.activePaneId = 'pane-root'
+
+    persistState('project-a')
+
+    const payload = mockPersistenceWriteDebounced.mock.calls[0][1]
+    expect(payload.paneLayout.tabs).toEqual([{ type: 'filer' }])
+  })
+
   it('restores pane layout, drops persisted terminal tabs, and prunes missing editor tabs', async () => {
     mockPersistenceRead.mockResolvedValue({
       success: true,

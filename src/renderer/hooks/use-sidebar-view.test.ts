@@ -2,12 +2,12 @@ import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { renderHook } from '@testing-library/react'
 import { useSidebarView } from './use-sidebar-view'
 
-const { mockUpdatePanelVisibility, settings } = vi.hoisted(() => ({
+const { mockUpdatePanelVisibility, mockUpdateAppSetting, settings } = vi.hoisted(() => ({
   mockUpdatePanelVisibility: vi.fn(() => Promise.resolve()),
+  mockUpdateAppSetting: vi.fn(() => Promise.resolve()),
   settings: {
     sidebarVisible: true,
-    fileExplorerVisible: true,
-    gitVisible: false
+    sidebarView: 'explorer' as const
   }
 }))
 
@@ -17,7 +17,8 @@ vi.mock('@/stores/app-settings-store', () => ({
 }))
 
 vi.mock('@/hooks/use-app-settings', () => ({
-  useUpdatePanelVisibility: () => mockUpdatePanelVisibility
+  useUpdatePanelVisibility: () => mockUpdatePanelVisibility,
+  useUpdateAppSetting: () => mockUpdateAppSetting
 }))
 
 function setSettings(next: Partial<typeof settings>): void {
@@ -27,11 +28,8 @@ function setSettings(next: Partial<typeof settings>): void {
 describe('useSidebarView', () => {
   beforeEach(() => {
     mockUpdatePanelVisibility.mockClear()
-    setSettings({
-      sidebarVisible: true,
-      fileExplorerVisible: true,
-      gitVisible: false
-    })
+    mockUpdateAppSetting.mockClear()
+    setSettings({ sidebarVisible: true, sidebarView: 'explorer' })
   })
 
   it('reports the flagged view and whether the sidebar is open', () => {
@@ -41,20 +39,20 @@ describe('useSidebarView', () => {
     expect(result.current.isOpen).toBe(true)
   })
 
-  it('falls back to the first view when no flag is set', () => {
-    setSettings({ fileExplorerVisible: false })
+  it('falls back to the first view when the stored one is unknown', () => {
+    setSettings({ sidebarView: 'filer' as never })
 
     const { result } = renderHook(() => useSidebarView())
 
-    // Persisted state from an older build can have every flag off; the sidebar
-    // still needs something to show.
+    // Persisted state can name a view an older build had; the sidebar still
+    // needs something to show.
     expect(result.current.activeView.id).toBe('explorer')
   })
 
   it('collapses the sidebar when the showing view is selected again', async () => {
     const { result } = renderHook(() => useSidebarView())
 
-    await result.current.selectView('fileExplorerVisible')
+    await result.current.selectView('explorer')
 
     expect(mockUpdatePanelVisibility).toHaveBeenCalledTimes(1)
     expect(mockUpdatePanelVisibility).toHaveBeenCalledWith('sidebarVisible', false)
@@ -64,10 +62,10 @@ describe('useSidebarView', () => {
     setSettings({ sidebarVisible: false })
     const { result } = renderHook(() => useSidebarView())
 
-    await result.current.selectView('gitVisible')
+    await result.current.selectView('git')
 
-    expect(mockUpdatePanelVisibility).toHaveBeenCalledWith('gitVisible', true)
-    expect(mockUpdatePanelVisibility).toHaveBeenCalledWith('fileExplorerVisible', false)
+    // One write for the view, one for opening — not one per registered view
+    expect(mockUpdateAppSetting).toHaveBeenCalledWith('sidebarView', 'git')
     expect(mockUpdatePanelVisibility).toHaveBeenCalledWith('sidebarVisible', true)
   })
 
@@ -75,7 +73,7 @@ describe('useSidebarView', () => {
     setSettings({ sidebarVisible: false })
     const { result } = renderHook(() => useSidebarView())
 
-    await result.current.selectView('fileExplorerVisible')
+    await result.current.selectView('explorer')
 
     expect(mockUpdatePanelVisibility).toHaveBeenCalledWith('sidebarVisible', true)
   })
@@ -89,11 +87,12 @@ describe('useSidebarView', () => {
     expect(mockUpdatePanelVisibility).toHaveBeenCalledWith('sidebarVisible', false)
   })
 
-  it('does not rewrite view flags that are already correct', async () => {
+  it('does not rewrite the view when it is already showing', async () => {
     const { result } = renderHook(() => useSidebarView())
 
-    await result.current.switchTo('fileExplorerVisible')
+    await result.current.switchTo('explorer')
 
+    expect(mockUpdateAppSetting).not.toHaveBeenCalled()
     expect(mockUpdatePanelVisibility).not.toHaveBeenCalled()
   })
 })

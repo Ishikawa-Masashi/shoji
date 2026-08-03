@@ -58,7 +58,6 @@ function commit(id: string, parents: string[] = []): GitCommit {
 beforeEach(() => {
   vi.clearAllMocks()
   useGitStore.getState().reset()
-  useGitStore.setState({ isVisible: false })
 
   mockGitApi.getStatus.mockResolvedValue({ success: true, data: repoStatus() })
   mockGitApi.stageFiles.mockResolvedValue({ success: true, data: undefined })
@@ -291,15 +290,13 @@ describe('git-store', () => {
   })
 
   describe('reset', () => {
-    it('clears repository state but keeps the panel visible', async () => {
+    it('clears repository state', async () => {
       await useGitStore.getState().refresh(PROJECT)
-      useGitStore.getState().setVisible(true)
 
       useGitStore.getState().reset()
 
       expect(useGitStore.getState().files).toEqual([])
       expect(useGitStore.getState().isRepository).toBe(false)
-      expect(useGitStore.getState().isVisible).toBe(true)
     })
   })
 })

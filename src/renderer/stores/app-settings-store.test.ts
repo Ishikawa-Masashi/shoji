@@ -113,8 +113,7 @@ describe("app-settings-store", () => {
 				confirmTerminalClose: true,
 				terminalUrlOpenMode: "termul" as const,
 				sidebarVisible: false,
-				fileExplorerVisible: true,
-				gitVisible: false,
+				sidebarView: "explorer" as const,
 				terminalPanelVisible: false,
 				terminalPanelMigrated: true,
 			};
@@ -146,8 +145,7 @@ describe("app-settings-store", () => {
 					confirmTerminalClose: false,
 					terminalUrlOpenMode: "termul",
 					sidebarVisible: false,
-					fileExplorerVisible: false,
-					gitVisible: false,
+					sidebarView: "git" as const,
 					terminalPanelVisible: false,
 					terminalPanelMigrated: true,
 				},
@@ -163,10 +161,10 @@ describe("app-settings-store", () => {
 	});
 
 	describe("panel visibility settings", () => {
-		it("should default sidebar and file explorer visibility to true", () => {
+		it("should default the sidebar to visible, showing the explorer", () => {
 			const { settings } = useAppSettingsStore.getState();
 			expect(settings.sidebarVisible).toBe(true);
-			expect(settings.fileExplorerVisible).toBe(true);
+			expect(settings.sidebarView).toBe("explorer");
 		});
 
 		it("should update sidebar visibility setting", () => {
@@ -176,11 +174,11 @@ describe("app-settings-store", () => {
 			expect(settings.sidebarVisible).toBe(false);
 		});
 
-		it("should update file explorer visibility setting", () => {
+		it("should update which view the sidebar shows", () => {
 			const { updateSetting } = useAppSettingsStore.getState();
-			updateSetting("fileExplorerVisible", false);
+			updateSetting("sidebarView", "git");
 			const { settings } = useAppSettingsStore.getState();
-			expect(settings.fileExplorerVisible).toBe(false);
+			expect(settings.sidebarView).toBe("git");
 		});
 	});
 
