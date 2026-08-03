@@ -176,8 +176,10 @@ export const AGENT_PROVIDERS: AgentProvider[] = [
   {
     id: 'gemini',
     label: 'Google Gemini',
-    defaultModel: 'gemini-3.1-pro-preview',
-    models: ['gemini-3.1-pro-preview', 'gemini-2.5-flash']
+    // Flash rather than Pro: Gemini's Pro models have a free-tier quota of zero,
+    // so a key without billing enabled fails on the very first prompt.
+    defaultModel: 'gemini-2.5-flash',
+    models: ['gemini-2.5-flash', 'gemini-3.1-pro-preview']
   },
   {
     id: 'openrouter',
