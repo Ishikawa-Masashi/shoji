@@ -18,6 +18,17 @@ export interface AgentHealth {
   workspaceRoot: string
 }
 
+/**
+ * One tab's saved conversation. `history` is the runtime's own transcript,
+ * opaque to the renderer and handed straight back to the sidecar so a restored
+ * chat is one the agent remembers too.
+ */
+export interface PersistedAgentSession {
+  sessionId: string
+  messages: AgentMessage[]
+  history: unknown[]
+}
+
 /** A tool call waiting on the user before it may run. */
 export interface AgentApproval {
   toolCallId: string

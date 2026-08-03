@@ -85,6 +85,7 @@ import {
 } from "@/hooks/use-app-settings";
 import { useFileWatcher } from "@/hooks/use-file-watcher";
 import { useEditorPersistence } from "@/hooks/use-editor-persistence";
+import { useAgentPersistence } from "@/hooks/use-agent-persistence";
 import { DEFAULT_APP_SETTINGS } from "@/types/settings";
 import { toast } from "sonner";
 import { TitleBar } from "@/components/TitleBar";
@@ -296,6 +297,7 @@ export default function WorkspaceLayout(): React.JSX.Element {
 
 	// Editor state persistence
 	useEditorPersistence(activeProjectId);
+	useAgentPersistence(activeProjectId);
 
 	useEffect(() => {
 		return () => {

@@ -37,9 +37,14 @@ export async function getAgentHealth(): Promise<AgentHealth> {
  * Queue a prompt. Resolves once the run has started — the answer arrives as
  * `chat.delta` events, so callers stream rather than await the whole reply.
  */
-export async function sendAgentPrompt(sessionId: string, prompt: string): Promise<void> {
+export async function sendAgentPrompt(
+  sessionId: string,
+  prompt: string,
+  /** Restored transcript, sent only so the sidecar can rehydrate a new session. */
+  history?: unknown[]
+): Promise<void> {
   await connectAgent()
-  await client.request('chat.send', { sessionId, prompt })
+  await client.request('chat.send', { sessionId, prompt, history })
 }
 
 export async function abortAgentRun(sessionId: string): Promise<void> {

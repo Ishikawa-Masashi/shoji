@@ -66,6 +66,16 @@ export type AgentChatEvent =
       name: 'chat.approval.resolved'
       payload: { sessionId: string; toolCallId: string; approved: boolean }
     }
+  | {
+      /**
+       * The runtime's own transcript after a run. Persisted verbatim and handed
+       * back on `chat.send` so a restored conversation is one the *agent* also
+       * remembers — mapping the UI's rendering back into model messages would
+       * lose tool calls and their results.
+       */
+      name: 'chat.history'
+      payload: { sessionId: string; messages: unknown[] }
+    }
 
 export type SidecarMessage = SidecarResponse | SidecarEvent
 

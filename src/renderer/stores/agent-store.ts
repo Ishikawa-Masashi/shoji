@@ -6,7 +6,11 @@ import {
   resolveAgentApproval,
   sendAgentPrompt
 } from '@/lib/agent-api'
-import type { AgentApproval, AgentMessage } from '@shared/types/agent.types'
+import type {
+  AgentApproval,
+  AgentMessage,
+  PersistedAgentSession
+} from '@shared/types/agent.types'
 
 /**
  * Chat transcripts, one per agent tab.
@@ -21,6 +25,13 @@ interface AgentSessionState {
   isRunning: boolean
   /** Tool calls parked on the user, oldest first. */
   approvals: AgentApproval[]
+  /**
+   * The runtime's own transcript, opaque here. Persisted and handed back to the
+   * sidecar so a restored conversation is one the agent remembers as well.
+   */
+  history: unknown[]
+  /** True until the restored history has been handed to the sidecar once. */
+  needsRestore: boolean
 }
 
 interface AgentState {
@@ -33,9 +44,19 @@ interface AgentState {
   abort: (sessionId: string) => Promise<void>
   approve: (sessionId: string, toolCallId: string, approved: boolean) => Promise<void>
   clear: (sessionId: string) => void
+  /** Replace all transcripts, e.g. after loading a project's saved chats. */
+  hydrate: (sessions: PersistedAgentSession[]) => void
+  /** What to persist: transcripts only, never in-flight or approval state. */
+  snapshot: () => PersistedAgentSession[]
 }
 
-const EMPTY_SESSION: AgentSessionState = { messages: [], isRunning: false, approvals: [] }
+const EMPTY_SESSION: AgentSessionState = {
+  messages: [],
+  isRunning: false,
+  approvals: [],
+  history: [],
+  needsRestore: false
+}
 
 function nextId(): string {
   return crypto.randomUUID()
@@ -148,6 +169,14 @@ export const useAgentStore = create<AgentState>((set, get) => {
             }))
             break
 
+          case 'chat.history':
+            updateSession(data.sessionId, (session) => ({
+              ...session,
+              history: Array.isArray(data.messages) ? data.messages : session.history,
+              needsRestore: false
+            }))
+            break
+
           case 'chat.error':
             updateStreamingMessage(data.sessionId, (message) => ({
               ...message,
@@ -181,7 +210,15 @@ export const useAgentStore = create<AgentState>((set, get) => {
       }))
 
       try {
-        await sendAgentPrompt(sessionId, trimmed)
+        // Only the first send after a restore carries the history; afterwards
+        // the sidecar owns the live conversation. Cleared here rather than on
+        // the reply, so handing it over is what marks it handed over.
+        const session = get().sessions.get(sessionId)
+        const history = session?.needsRestore ? session.history : undefined
+        if (history) {
+          updateSession(sessionId, (current) => ({ ...current, needsRestore: false }))
+        }
+        await sendAgentPrompt(sessionId, trimmed, history)
       } catch (cause) {
         updateStreamingMessage(sessionId, (message) => ({
           ...message,
@@ -220,7 +257,35 @@ export const useAgentStore = create<AgentState>((set, get) => {
 
     clear: (sessionId: string): void => {
       updateSession(sessionId, () => EMPTY_SESSION)
-    }
+    },
+
+    hydrate: (persisted: PersistedAgentSession[]): void => {
+      set({
+        sessions: new Map(
+          persisted.map((entry) => [
+            entry.sessionId,
+            {
+              messages: entry.messages,
+              history: entry.history,
+              // Nothing was running when this was saved, and the sidecar has no
+              // session yet — the next prompt hands the history over.
+              isRunning: false,
+              approvals: [],
+              needsRestore: entry.history.length > 0
+            }
+          ])
+        )
+      })
+    },
+
+    snapshot: (): PersistedAgentSession[] =>
+      [...get().sessions.entries()]
+        .filter(([, session]) => session.messages.length > 0)
+        .map(([sessionId, session]) => ({
+          sessionId,
+          messages: session.messages,
+          history: session.history
+        }))
   }
 })
 

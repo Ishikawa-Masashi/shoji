@@ -44,7 +44,9 @@ export interface ChatSession {
 export function createChatSession(
   sessionId: string,
   workspaceRoot: string,
-  emit: Emit
+  emit: Emit,
+  /** Transcript from a previous app run, as emitted by `chat.history`. */
+  history?: unknown[]
 ): ChatSession {
   const apiKey = process.env[API_KEY_ENV]
   if (!apiKey) throw new MissingApiKeyError()
@@ -123,7 +125,20 @@ export function createChatSession(
       }
   })
 
+  // Restoring counts as having run: the next prompt continues the conversation
+  // rather than starting a fresh one.
   let hasRun = false
+  if (history && history.length > 0) {
+    agent.restore(history as Parameters<typeof agent.restore>[0])
+    hasRun = true
+  }
+
+  function publishHistory(): void {
+    emit({
+      name: 'chat.history',
+      payload: { sessionId, messages: [...agent.snapshot().messages] }
+    })
+  }
 
   return {
     async send(prompt: string): Promise<void> {
@@ -145,6 +160,10 @@ export function createChatSession(
             message: cause instanceof Error ? cause.message : String(cause)
           }
         })
+      } finally {
+        // Published even on failure: a run that errored partway still moved the
+        // conversation, and losing that would silently rewind it.
+        publishHistory()
       }
     },
 

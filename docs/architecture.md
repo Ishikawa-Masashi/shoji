@@ -275,6 +275,15 @@ event, including one per streamed token. `sidecar/chat.ts` projects those down
 to `chat.delta` / `chat.tool` / `chat.done` / `chat.error` so a reply does not
 push the whole transcript over the socket on each token.
 
+**Persistence.** `use-agent-persistence.ts` saves transcripts per project under
+`agent-chats/<projectId>`. Alongside the rendered messages it stores the
+runtime's *own* transcript verbatim (`chat.history`), which the next
+`chat.send` hands back so `agent.restore()` can rehydrate it — mapping the UI's
+rendering back into model messages would lose tool calls and their results, and
+a restored chat the agent did not remember would be a lie. In-flight runs and
+pending approvals are deliberately not saved: restoring one would offer to
+approve a write that nothing is waiting for.
+
 **Credentials.** Read from `ANTHROPIC_API_KEY` in the sidecar's environment;
 nothing is written to disk. A Finder-launched app inherits launchd's
 environment, not a shell profile's, so the key has to reach the app some other

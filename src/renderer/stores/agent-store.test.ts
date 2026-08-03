@@ -44,7 +44,7 @@ describe('agent-store', () => {
     expect(session()?.messages[0].text).toBe('what is here?')
     expect(session()?.messages[1].pending).toBe(true)
     expect(session()?.isRunning).toBe(true)
-    expect(mockSendAgentPrompt).toHaveBeenCalledWith(SESSION, 'what is here?')
+    expect(mockSendAgentPrompt).toHaveBeenCalledWith(SESSION, 'what is here?', undefined)
   })
 
   it('appends deltas to the one streaming turn rather than adding messages', async () => {
@@ -191,6 +191,65 @@ describe('agent-store', () => {
     emit('chat.approval.resolved', { toolCallId: 'call-1', approved: true })
 
     expect(session()?.approvals.map((a) => a.toolCallId)).toEqual(['call-2'])
+  })
+
+  it('persists transcripts but never in-flight or approval state', async () => {
+    await useAgentStore.getState().send(SESSION, 'hi')
+    emit('chat.approval', { toolCallId: 'call-1', toolName: 'write_file', input: {} })
+    emit('chat.history', { messages: [{ id: 'a', role: 'user' }] })
+
+    const snapshot = useAgentStore.getState().snapshot()
+
+    expect(snapshot).toHaveLength(1)
+    expect(snapshot[0].sessionId).toBe(SESSION)
+    expect(snapshot[0].history).toEqual([{ id: 'a', role: 'user' }])
+    // Restoring a pending approval would offer to approve a call nothing awaits
+    expect(snapshot[0]).not.toHaveProperty('approvals')
+    expect(snapshot[0]).not.toHaveProperty('isRunning')
+  })
+
+  it('leaves empty chats out of what is saved', async () => {
+    useAgentStore.getState().clear(SESSION)
+
+    expect(useAgentStore.getState().snapshot()).toEqual([])
+  })
+
+  it('restores a conversation as idle with nothing pending', () => {
+    useAgentStore.getState().hydrate([
+      {
+        sessionId: SESSION,
+        messages: [
+          { id: 'm1', role: 'user', text: 'earlier', toolCalls: [], pending: false }
+        ],
+        history: [{ id: 'a', role: 'user' }]
+      }
+    ])
+
+    expect(session()?.messages[0].text).toBe('earlier')
+    expect(session()?.isRunning).toBe(false)
+    expect(session()?.approvals).toEqual([])
+  })
+
+  it('hands the restored history over on the first prompt only', async () => {
+    useAgentStore.getState().hydrate([
+      { sessionId: SESSION, messages: [], history: [{ id: 'a', role: 'user' }] }
+    ])
+
+    await useAgentStore.getState().send(SESSION, 'continue')
+    expect(mockSendAgentPrompt).toHaveBeenLastCalledWith(SESSION, 'continue', [
+      { id: 'a', role: 'user' }
+    ])
+
+    // The sidecar owns the live conversation from here on
+    emit('chat.done', { text: 'ok', inputTokens: 1, outputTokens: 1 })
+    await useAgentStore.getState().send(SESSION, 'again')
+    expect(mockSendAgentPrompt).toHaveBeenLastCalledWith(SESSION, 'again', undefined)
+  })
+
+  it('sends no history for a conversation that never had one', async () => {
+    await useAgentStore.getState().send(SESSION, 'hi')
+
+    expect(mockSendAgentPrompt).toHaveBeenCalledWith(SESSION, 'hi', undefined)
   })
 
   it('keeps transcripts separate per tab', async () => {

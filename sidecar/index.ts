@@ -83,7 +83,8 @@ const handlers: Record<string, Handler> = {
     if (!session) {
       // Throws when credentials are missing, which surfaces as a failed
       // response rather than a silent dead chat.
-      session = createChatSession(sessionId, workspaceRoot, broadcast)
+      const history = Array.isArray(args.history) ? args.history : undefined
+      session = createChatSession(sessionId, workspaceRoot, broadcast, history)
       sessions.set(sessionId, session)
     }
 
