@@ -53,6 +53,7 @@ describe('use-app-settings', () => {
       data: {
         ...DEFAULT_APP_SETTINGS,
         sidebarVisible: false,
+        rightSidebarVisible: false,
         fileExplorerVisible: true
       }
     })

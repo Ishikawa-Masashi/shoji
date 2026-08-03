@@ -4,6 +4,7 @@ import { motion } from "framer-motion";
 import { FolderKanban, Terminal } from "lucide-react";
 import { ActivityBar } from "@/components/sidebar/ActivityBar";
 import { SidebarShell } from "@/components/sidebar/SidebarShell";
+import { RightSidebar } from "@/components/sidebar/RightSidebar";
 import { PaneRenderer } from "@/components/workspace/PaneRenderer";
 import { PaneDndProvider } from "@/hooks/use-pane-dnd";
 import { StatusBar } from "@/components/StatusBar";
@@ -77,6 +78,7 @@ import {
 } from "@/stores/keyboard-shortcuts-store";
 import { isMac } from "@/lib/platform";
 import {
+	useAppSettings,
 	useTerminalFontSize,
 } from "@/stores/app-settings-store";
 import {
@@ -157,6 +159,7 @@ export default function WorkspaceLayout(): React.JSX.Element {
 	// shows no sidebar — the activity bar must not claim otherwise.
 	const isSidebarShowing =
 		isSidebarVisible && !!activeProject && hasProjectPath(activeProject);
+	const isRightSidebarVisible = useAppSettings().rightSidebarVisible;
 	const isTerminalPanelVisible = useTerminalPanelVisible();
 	const terminalPanelHeight = useTerminalPanelStore((state) => state.height);
 	const terminalDockRef = useRef<HTMLDivElement>(null);
@@ -465,6 +468,15 @@ export default function WorkspaceLayout(): React.JSX.Element {
 
 	const handleOpenAgent = useCallback(() => {
 		setIsCommandPaletteOpen(false);
+		void updatePanelVisibility("rightSidebarVisible", true).catch((error) => {
+			toast.error(
+				error instanceof Error ? error.message : "Failed to show the agent",
+			);
+		});
+	}, [updatePanelVisibility]);
+
+	const handleOpenAgentTab = useCallback(() => {
+		setIsCommandPaletteOpen(false);
 		useWorkspaceStore.getState().addAgentTab();
 	}, []);
 
@@ -574,6 +586,20 @@ export default function WorkspaceLayout(): React.JSX.Element {
 							);
 						});
 					}
+					return;
+
+				// The agent's home is the right sidebar; a tab is the opt-in.
+				case "toggleAgentSidebar":
+					e.preventDefault();
+					e.stopPropagation();
+					void updatePanelVisibility(
+						"rightSidebarVisible",
+						!isRightSidebarVisible,
+					).catch((error) => {
+						toast.error(
+							error instanceof Error ? error.message : "Failed to toggle the agent",
+						);
+					});
 					return;
 
 				// Split the active pane, putting the active tab in the new one.
@@ -770,6 +796,7 @@ export default function WorkspaceLayout(): React.JSX.Element {
 		sidebarViews,
 		switchSidebarView,
 		toggleSidebar,
+		isRightSidebarVisible,
 		isTerminalPanelVisible,
 	]);
 
@@ -1045,6 +1072,23 @@ export default function WorkspaceLayout(): React.JSX.Element {
 								</>
 							)}
 						</main>
+
+						{/* The agent, beside the code rather than in place of it */}
+						{isRightSidebarVisible && (
+							<RightSidebar
+								onClose={() => {
+									void updatePanelVisibility("rightSidebarVisible", false).catch(
+										(error) => {
+											toast.error(
+												error instanceof Error
+													? error.message
+													: "Failed to hide the agent",
+											);
+										},
+									);
+								}}
+							/>
+						)}
 					</div>
 				</PaneDndProvider>
 			</div>
@@ -1065,6 +1109,7 @@ export default function WorkspaceLayout(): React.JSX.Element {
 				onNewBrowserTab={handleNewBrowserTab}
 				onOpenFiler={activeProjectId ? handleOpenFiler : undefined}
 				onOpenAgent={handleOpenAgent}
+				onOpenAgentTab={handleOpenAgentTab}
 				onSaveSnapshot={handleOpenSnapshotModal}
 				onOpenProjectSettings={handleOpenProjectSettings}
 				onOpenAppPreferences={handleOpenAppPreferences}

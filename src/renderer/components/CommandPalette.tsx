@@ -27,7 +27,12 @@ import { getColorClasses } from '@/lib/colors'
 import { cn } from '@/lib/utils'
 import { useRecentCommandIds, useSaveRecentCommand } from '@/hooks/use-recent-commands'
 
-type CommandShortcutId = 'newTerminal' | 'newBrowserTab' | 'toggleFiler' | 'commandHistory'
+type CommandShortcutId =
+  | 'newTerminal'
+  | 'newBrowserTab'
+  | 'toggleFiler'
+  | 'toggleAgentSidebar'
+  | 'commandHistory'
 
 interface CommandPaletteProps {
   isOpen: boolean
@@ -39,6 +44,7 @@ interface CommandPaletteProps {
   onNewBrowserTab?: () => void
   onOpenFiler?: () => void
   onOpenAgent?: () => void
+  onOpenAgentTab?: () => void
   onOpenProjectSettings?: () => void
   onOpenAppPreferences?: () => void
   onOpenCommandHistory?: () => void
@@ -97,6 +103,7 @@ export function CommandPalette({
   onNewBrowserTab,
   onOpenFiler,
   onOpenAgent,
+  onOpenAgentTab,
   onOpenProjectSettings,
   onOpenAppPreferences,
   onOpenCommandHistory,
@@ -144,10 +151,24 @@ export function CommandPalette({
               id: 'open-agent',
               category: 'workspace' as const,
               icon: <Sparkles aria-hidden="true" size={16} />,
-              label: 'New Agent Chat',
-              description: 'Ask an AI agent about this workspace',
-              keywords: ['ai', 'agent', 'chat', 'assistant', 'cline'],
+              label: 'Agent',
+              description: 'Show the agent in the right sidebar',
+              keywords: ['ai', 'agent', 'chat', 'assistant', 'cline', 'sidebar'],
+              shortcut: getShortcutLabel?.('toggleAgentSidebar'),
               execute: onOpenAgent
+            }
+          ]
+        : []),
+      ...(onOpenAgentTab
+        ? [
+            {
+              id: 'open-agent-tab',
+              category: 'workspace' as const,
+              icon: <Sparkles aria-hidden="true" size={16} />,
+              label: 'New Agent Chat in Tab',
+              description: 'Open a separate agent conversation with more room',
+              keywords: ['ai', 'agent', 'chat', 'tab', 'new'],
+              execute: onOpenAgentTab
             }
           ]
         : []),
@@ -268,6 +289,7 @@ export function CommandPalette({
       onNewBrowserTab,
       onOpenFiler,
       onOpenAgent,
+      onOpenAgentTab,
       onOpenProjectSettings,
       onOpenAppPreferences,
       onOpenCommandHistory,

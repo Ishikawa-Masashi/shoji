@@ -83,12 +83,14 @@ vi.mock('@/stores/app-settings-store', () => ({
   useDefaultProjectColor: vi.fn(() => 'blue'),
   useAppSettings: vi.fn(() => ({
     sidebarVisible: true,
+    rightSidebarVisible: false,
     sidebarView: 'explorer'
   })),
   useAppSettingsStore: {
     getState: vi.fn(() => ({
       settings: {
         sidebarVisible: true,
+        rightSidebarVisible: false,
         sidebarView: 'explorer'
       }
     }))

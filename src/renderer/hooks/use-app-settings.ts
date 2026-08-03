@@ -15,12 +15,13 @@ const PANEL_VISIBILITY_APPLIERS: Record<
   ((visible: boolean) => void) | null
 > = {
   sidebarVisible: null,
+  rightSidebarVisible: null,
   terminalPanelVisible: (visible) => useTerminalPanelStore.getState().setVisible(visible)
 }
 
 const PANEL_SETTING_KEYS = Object.keys(PANEL_VISIBILITY_APPLIERS) as PanelSettingKey[]
 
-type PanelSettingKey = 'sidebarVisible' | 'terminalPanelVisible'
+type PanelSettingKey = 'sidebarVisible' | 'rightSidebarVisible' | 'terminalPanelVisible'
 
 /**
  * Read the sidebar view out of settings written by an older build, where each

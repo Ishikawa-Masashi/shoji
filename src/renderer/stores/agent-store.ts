@@ -2,6 +2,7 @@ import { create } from 'zustand'
 import { useShallow } from 'zustand/shallow'
 import {
   abortAgentRun,
+  closeAgentSession,
   onAgentEvent,
   resolveAgentApproval,
   sendAgentPrompt
@@ -47,6 +48,8 @@ interface AgentState {
   send: (sessionId: string, prompt: string, workspaceRoot: string) => Promise<void>
   abort: (sessionId: string) => Promise<void>
   approve: (sessionId: string, toolCallId: string, approved: boolean) => Promise<void>
+  /** Drop the sidecar's session while keeping the transcript for later. */
+  release: (sessionId: string) => Promise<void>
   clear: (sessionId: string) => void
   /** Replace all transcripts, e.g. after loading a project's saved chats. */
   hydrate: (sessions: PersistedAgentSession[]) => void
@@ -277,6 +280,21 @@ export const useAgentStore = create<AgentState>((set, get) => {
       updateSession(sessionId, (session) => ({ ...session, isRunning: false }))
     },
 
+    release: async (sessionId: string): Promise<void> => {
+      // The sidecar forgets the conversation, so the next prompt has to hand the
+      // history back — otherwise reopening a chat shows messages the agent no
+      // longer remembers.
+      updateSession(sessionId, (session) => ({
+        ...session,
+        isRunning: false,
+        approvals: [],
+        needsRestore: session.history.length > 0
+      }))
+      await closeAgentSession(sessionId).catch(() => {
+        // Already gone; nothing to release.
+      })
+    },
+
     clear: (sessionId: string): void => {
       updateSession(sessionId, () => EMPTY_SESSION)
       markDirty()
@@ -320,13 +338,14 @@ export function useAgentSession(sessionId: string): AgentSessionState {
 
 export function useAgentActions(): Pick<
   AgentState,
-  'send' | 'abort' | 'approve' | 'clear'
+  'send' | 'abort' | 'approve' | 'release' | 'clear'
 > {
   return useAgentStore(
     useShallow((state) => ({
       send: state.send,
       abort: state.abort,
       approve: state.approve,
+      release: state.release,
       clear: state.clear
     }))
   )

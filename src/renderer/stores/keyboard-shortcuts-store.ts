@@ -238,6 +238,7 @@ export const SHORTCUT_PRIORITY: readonly string[] = [
   'toggleSourceControl',
   'toggleFiler',
   'sidebarToggle',
+  'toggleAgentSidebar',
   'splitPaneRight',
   'splitPaneDown',
   'toggleTerminalPanel',

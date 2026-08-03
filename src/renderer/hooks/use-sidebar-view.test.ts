@@ -7,6 +7,7 @@ const { mockUpdatePanelVisibility, mockUpdateAppSetting, settings } = vi.hoisted
   mockUpdateAppSetting: vi.fn(() => Promise.resolve()),
   settings: {
     sidebarVisible: true,
+    rightSidebarVisible: false,
     sidebarView: 'explorer' as const
   }
 }))

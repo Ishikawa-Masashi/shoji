@@ -62,6 +62,12 @@ export interface AppSettings {
 	terminalUrlOpenMode: TerminalUrlOpenMode; // Controls how Ctrl/Cmd+Click terminal URLs are opened
 	sidebarVisible: boolean;
 	/**
+	 * The right-hand sidebar, which hosts the agent. Separate from
+	 * `sidebarVisible` because the two are independent surfaces — the agent sits
+	 * beside your code, not instead of the explorer.
+	 */
+	rightSidebarVisible: boolean;
+	/**
 	 * Which tool view the sidebar shows. One choice, so it is one setting —
 	 * a boolean per view made "none selected" and "two selected" representable,
 	 * and cost one whole-settings write per flag on every switch.
@@ -146,6 +152,7 @@ export const DEFAULT_APP_SETTINGS: AppSettings = {
 	terminalUrlOpenMode: "system",
 	sidebarVisible: true,
 	sidebarView: "explorer",
+	rightSidebarVisible: false,
 	// The dock is the only host for terminals, so it starts open
 	terminalPanelVisible: true,
 	terminalPanelMigrated: true,
@@ -277,6 +284,12 @@ export const DEFAULT_KEYBOARD_SHORTCUTS: KeyboardShortcutsConfig = {
 		label: "Show Source Control",
 		description: "Switch the sidebar to the git source-control view",
 		defaultKey: "ctrl+shift+g",
+	},
+	toggleAgentSidebar: {
+		id: "toggleAgentSidebar",
+		label: "Toggle Agent",
+		description: "Show or hide the agent in the right sidebar",
+		defaultKey: "ctrl+shift+a",
 	},
 	splitPaneRight: {
 		id: "splitPaneRight",

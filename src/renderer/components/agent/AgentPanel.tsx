@@ -3,7 +3,6 @@ import { Check, Loader2, Send, Square, Wrench, X } from 'lucide-react'
 import { cn } from '@/lib/utils'
 import { useAgentActions, useAgentSession } from '@/stores/agent-store'
 import { useActiveProject } from '@/stores/project-store'
-import { closeAgentSession } from '@/lib/agent-api'
 import type { AgentApproval, AgentMessage } from '@shared/types/agent.types'
 
 interface AgentPanelProps {
@@ -17,7 +16,7 @@ export function AgentPanel({ sessionId, isVisible }: AgentPanelProps): React.JSX
   // process happens to be running.
   const workspaceRoot = useActiveProject()?.path ?? ''
   const { messages, isRunning, approvals } = useAgentSession(sessionId)
-  const { send, abort, approve } = useAgentActions()
+  const { send, abort, approve, release } = useAgentActions()
   const [draft, setDraft] = useState('')
   const inputRef = useRef<HTMLTextAreaElement>(null)
   const transcriptRef = useRef<HTMLDivElement>(null)
@@ -38,15 +37,14 @@ export function AgentPanel({ sessionId, isVisible }: AgentPanelProps): React.JSX
     if (isVisible) inputRef.current?.focus()
   }, [isVisible])
 
-  // Closing the tab must drop the sidecar's session too, or its Agent — with
-  // the transcript, any in-flight call and any parked approval — outlives it.
+  // Closing the tab, or hiding the sidebar, must drop the sidecar's session too
+  // — its Agent holds the transcript, any in-flight call and any parked
+  // approval. The store keeps the messages and re-sends the history next time.
   useEffect(() => {
     return () => {
-      void closeAgentSession(sessionId).catch(() => {
-        // The sidecar is already gone; nothing to release.
-      })
+      void release(sessionId)
     }
-  }, [sessionId])
+  }, [release, sessionId])
 
   const submit = useCallback((): void => {
     const prompt = draft

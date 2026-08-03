@@ -1,10 +1,17 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 
-const { mockSendAgentPrompt, mockAbortAgentRun, mockResolveApproval, listeners } =
+const {
+  mockSendAgentPrompt,
+  mockAbortAgentRun,
+  mockResolveApproval,
+  mockCloseAgentSession,
+  listeners
+} =
   vi.hoisted(() => ({
     mockSendAgentPrompt: vi.fn(() => Promise.resolve()),
     mockAbortAgentRun: vi.fn(() => Promise.resolve()),
-    mockResolveApproval: vi.fn(() => Promise.resolve()),
+      mockResolveApproval: vi.fn(() => Promise.resolve()),
+    mockCloseAgentSession: vi.fn(() => Promise.resolve()),
     listeners: [] as ((name: string, payload: unknown) => void)[]
   }))
 
@@ -12,6 +19,7 @@ vi.mock('@/lib/agent-api', () => ({
   sendAgentPrompt: mockSendAgentPrompt,
   abortAgentRun: mockAbortAgentRun,
   resolveAgentApproval: mockResolveApproval,
+  closeAgentSession: mockCloseAgentSession,
   onAgentEvent: (listener: (name: string, payload: unknown) => void) => {
     listeners.push(listener)
     return () => {}
@@ -267,6 +275,43 @@ describe('agent-store', () => {
 
     emit('chat.done', { text: 'ab', inputTokens: 1, outputTokens: 1 })
     expect(useAgentStore.getState().persistRevision).toBeGreaterThan(afterSend)
+  })
+
+  it('re-sends the history after the session is released', async () => {
+    await useAgentStore.getState().send(SESSION, 'hi', ROOT)
+    emit('chat.history', { messages: [{ id: 'a', role: 'user' }] })
+    emit('chat.done', { text: 'ok', inputTokens: 1, outputTokens: 1 })
+
+    // Hiding the sidebar drops the sidecar's session but keeps the transcript
+    await useAgentStore.getState().release(SESSION)
+
+    expect(mockCloseAgentSession).toHaveBeenCalledWith(SESSION)
+    expect(session()?.messages).toHaveLength(2)
+
+    await useAgentStore.getState().send(SESSION, 'again', ROOT)
+
+    // Otherwise the reopened chat shows messages the agent no longer remembers
+    expect(mockSendAgentPrompt).toHaveBeenLastCalledWith(SESSION, 'again', ROOT, [
+      { id: 'a', role: 'user' }
+    ])
+  })
+
+  it('does not ask for a restore when there was no conversation', async () => {
+    await useAgentStore.getState().release(SESSION)
+    await useAgentStore.getState().send(SESSION, 'hi', ROOT)
+
+    expect(mockSendAgentPrompt).toHaveBeenCalledWith(SESSION, 'hi', ROOT, undefined)
+  })
+
+  it('clears a pending approval when the session is released', async () => {
+    await useAgentStore.getState().send(SESSION, 'write', ROOT)
+    emit('chat.approval', { toolCallId: 'call-1', toolName: 'write_file', input: {} })
+
+    await useAgentStore.getState().release(SESSION)
+
+    // Nothing is waiting on that answer any more
+    expect(session()?.approvals).toEqual([])
+    expect(session()?.isRunning).toBe(false)
   })
 
   it('keeps transcripts separate per tab', async () => {

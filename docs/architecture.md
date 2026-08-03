@@ -256,6 +256,19 @@ Two things are deliberate:
 The renderer reaching a WebSocket rather than Tauri IPC needs no CSP change:
 `connect-src` already allows `ws://localhost:*` for the MCP bridge.
 
+**Where it lives.** The right sidebar (`components/sidebar/RightSidebar.tsx`),
+with a pane tab as the opt-in alternative. A chat is a companion to the code
+you are reading: a tab's default is "replace the editor", a sidebar's is "sit
+beside it". Long output is not a reason to prefer the tab — diffs open as their
+own tabs already. Both surfaces render the same `AgentPanel`; the sidebar owns
+one fixed session id and tabs generate their own, so several conversations can
+coexist.
+
+Hiding the sidebar unmounts the panel, which releases the sidecar's session.
+The store keeps the transcript and re-arms `needsRestore`, so the next prompt
+hands the history back — otherwise a reopened chat would show messages the
+agent no longer remembers.
+
 **Workspace root.** Supplied by the renderer on `chat.send` from
 `activeProject.path`, never taken from the sidecar's `process.cwd()`. The app is
 multi-project, and a packaged app's cwd can be `/` — which would make the
