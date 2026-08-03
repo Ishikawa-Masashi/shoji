@@ -47,6 +47,15 @@ export async function abortAgentRun(sessionId: string): Promise<void> {
   await client.request('chat.abort', { sessionId })
 }
 
+/** Approve or refuse a tool call the agent parked on the user. */
+export async function resolveAgentApproval(
+  sessionId: string,
+  toolCallId: string,
+  approved: boolean
+): Promise<void> {
+  await client.request('chat.approve', { sessionId, toolCallId, approved })
+}
+
 export function onAgentEvent(listener: AgentEventListener): () => void {
   return client.onEvent(listener)
 }

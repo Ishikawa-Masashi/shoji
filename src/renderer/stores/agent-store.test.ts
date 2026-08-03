@@ -1,14 +1,17 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 
-const { mockSendAgentPrompt, mockAbortAgentRun, listeners } = vi.hoisted(() => ({
-  mockSendAgentPrompt: vi.fn(() => Promise.resolve()),
-  mockAbortAgentRun: vi.fn(() => Promise.resolve()),
-  listeners: [] as ((name: string, payload: unknown) => void)[]
-}))
+const { mockSendAgentPrompt, mockAbortAgentRun, mockResolveApproval, listeners } =
+  vi.hoisted(() => ({
+    mockSendAgentPrompt: vi.fn(() => Promise.resolve()),
+    mockAbortAgentRun: vi.fn(() => Promise.resolve()),
+    mockResolveApproval: vi.fn(() => Promise.resolve()),
+    listeners: [] as ((name: string, payload: unknown) => void)[]
+  }))
 
 vi.mock('@/lib/agent-api', () => ({
   sendAgentPrompt: mockSendAgentPrompt,
   abortAgentRun: mockAbortAgentRun,
+  resolveAgentApproval: mockResolveApproval,
   onAgentEvent: (listener: (name: string, payload: unknown) => void) => {
     listeners.push(listener)
     return () => {}
@@ -135,6 +138,59 @@ describe('agent-store', () => {
     expect(mockAbortAgentRun).toHaveBeenCalledWith(SESSION)
     expect(session()?.isRunning).toBe(false)
     expect(session()?.messages[1].pending).toBe(false)
+  })
+
+  it('surfaces a tool call that is waiting on the user', async () => {
+    await useAgentStore.getState().send(SESSION, 'write a file')
+
+    emit('chat.approval', {
+      toolCallId: 'call-1',
+      toolName: 'write_file',
+      input: { path: 'notes.md', content: 'hello' }
+    })
+
+    expect(session()?.approvals).toEqual([
+      { toolCallId: 'call-1', toolName: 'write_file', input: { path: 'notes.md', content: 'hello' } }
+    ])
+  })
+
+  it('reports the decision and clears the prompt', async () => {
+    await useAgentStore.getState().send(SESSION, 'write a file')
+    emit('chat.approval', { toolCallId: 'call-1', toolName: 'write_file', input: {} })
+
+    await useAgentStore.getState().approve(SESSION, 'call-1', true)
+
+    expect(mockResolveApproval).toHaveBeenCalledWith(SESSION, 'call-1', true)
+    expect(session()?.approvals).toEqual([])
+  })
+
+  it('carries a decline through as a decline', async () => {
+    await useAgentStore.getState().send(SESSION, 'write a file')
+    emit('chat.approval', { toolCallId: 'call-1', toolName: 'write_file', input: {} })
+
+    await useAgentStore.getState().approve(SESSION, 'call-1', false)
+
+    expect(mockResolveApproval).toHaveBeenCalledWith(SESSION, 'call-1', false)
+  })
+
+  it('clears the prompt when the sidecar settles it on its own', async () => {
+    await useAgentStore.getState().send(SESSION, 'write a file')
+    emit('chat.approval', { toolCallId: 'call-1', toolName: 'write_file', input: {} })
+
+    // Fires on timeout and on abort, not just on a user decision
+    emit('chat.approval.resolved', { toolCallId: 'call-1', approved: false })
+
+    expect(session()?.approvals).toEqual([])
+  })
+
+  it('keeps several pending approvals distinct', async () => {
+    await useAgentStore.getState().send(SESSION, 'write two files')
+    emit('chat.approval', { toolCallId: 'call-1', toolName: 'write_file', input: {} })
+    emit('chat.approval', { toolCallId: 'call-2', toolName: 'write_file', input: {} })
+
+    emit('chat.approval.resolved', { toolCallId: 'call-1', approved: true })
+
+    expect(session()?.approvals.map((a) => a.toolCallId)).toEqual(['call-2'])
   })
 
   it('keeps transcripts separate per tab', async () => {

@@ -51,6 +51,21 @@ export type AgentChatEvent =
       }
     }
   | { name: 'chat.error'; payload: { sessionId: string; message: string } }
+  | {
+      /** A tool wants to run and its policy says to ask first. */
+      name: 'chat.approval'
+      payload: {
+        sessionId: string
+        toolCallId: string
+        toolName: string
+        input: unknown
+      }
+    }
+  | {
+      /** The request is settled — by the user, a timeout, or the run ending. */
+      name: 'chat.approval.resolved'
+      payload: { sessionId: string; toolCallId: string; approved: boolean }
+    }
 
 export type SidecarMessage = SidecarResponse | SidecarEvent
 

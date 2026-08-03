@@ -256,11 +256,19 @@ Two things are deliberate:
 The renderer reaching a WebSocket rather than Tauri IPC needs no CSP change:
 `connect-src` already allows `ws://localhost:*` for the MCP bridge.
 
-**Tools.** `sidecar/tools.ts` exposes `read_file` and `list_directory`, both
-read-only and confined to the workspace root by `resolveInsideWorkspace`. The
-agent chooses what it reads and everything it reads is sent to a model API, so
+**Tools.** `sidecar/tools.ts` exposes `read_file`, `list_directory` and
+`write_file`, all confined to the workspace root by `resolveInsideWorkspace`.
+The agent chooses the paths and everything it reads is sent to a model API, so
 an unscoped read tool is an exfiltration path (`~/.ssh/id_rsa`, `.env` outside
 the project). Confinement is enforced in code, not asked for in the prompt.
+
+**Approval.** `TOOL_POLICIES` marks the reads `autoApprove` and `write_file`
+not, which makes the SDK call `requestToolApproval` before every write. The
+sidecar parks that call in `sidecar/approvals.ts`, emits `chat.approval`, and
+resumes when the renderer answers with `chat.approve`. Every path that is not
+an explicit approval resolves to **refused**: the five-minute timeout and a
+cancelled run both decline, so an unattended chat cannot become a way to get a
+write through.
 
 **Events.** The SDK attaches a full conversation snapshot to every runtime
 event, including one per streamed token. `sidecar/chat.ts` projects those down

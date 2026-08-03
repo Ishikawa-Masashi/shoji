@@ -1,14 +1,18 @@
 /**
  * Tools the agent may call.
  *
- * Both are read-only and confined to the workspace root. The agent chooses what
- * to read and everything it reads is sent to a model API, so an unscoped read
- * tool is an exfiltration path (`~/.ssh/id_rsa`, `.env`, credentials outside the
+ * All of them are confined to the workspace root. The agent chooses the paths
+ * and everything it reads is sent to a model API, so an unscoped read tool is
+ * an exfiltration path (`~/.ssh/id_rsa`, `.env`, credentials outside the
  * project). Confinement is enforced here rather than trusted to the prompt.
+ *
+ * `write_file` additionally requires the user's approval per call; see
+ * `TOOL_POLICIES` and the approval plumbing in `chat.ts`.
  */
 import { createTool } from '@cline/sdk'
-import { readdir, readFile, stat } from 'node:fs/promises'
-import { isAbsolute, relative, resolve } from 'node:path'
+import { mkdir, readdir, readFile, stat, writeFile } from 'node:fs/promises'
+import { dirname, isAbsolute, relative, resolve } from 'node:path'
+import type { ToolPolicy } from '@cline/shared'
 
 /** Large files blow the context window and the bill; refuse rather than truncate silently. */
 const MAX_FILE_BYTES = 256 * 1024
@@ -36,6 +40,16 @@ export function resolveInsideWorkspace(root: string, candidate: string): string 
     throw new PathOutsideWorkspaceError(candidate)
   }
   return resolve(absolute)
+}
+
+/**
+ * Which tools may run unattended. Reads are confined and reversible; a write
+ * changes the user's files, so it asks every time.
+ */
+export const TOOL_POLICIES: Record<string, ToolPolicy> = {
+  read_file: { autoApprove: true },
+  list_directory: { autoApprove: true },
+  write_file: { autoApprove: false }
 }
 
 export function createWorkspaceTools(workspaceRoot: string) {
@@ -93,5 +107,27 @@ export function createWorkspaceTools(workspaceRoot: string) {
     }
   })
 
-  return [readFileTool, listDirectoryTool]
+  const writeFileTool = createTool({
+    name: 'write_file',
+    description:
+      'Write a UTF-8 text file in the workspace, creating or replacing it. Paths are relative to the workspace root. Requires the user to approve each call.',
+    inputSchema: {
+      type: 'object',
+      properties: {
+        path: { type: 'string', description: 'Path relative to the workspace root.' },
+        content: { type: 'string', description: 'Full new contents of the file.' }
+      },
+      required: ['path', 'content']
+    },
+    execute: async (input: { path: string; content: string }) => {
+      const target = resolveInsideWorkspace(workspaceRoot, input.path)
+      // Parent directories are created because the agent often writes a new
+      // file into a directory it also just decided to add.
+      await mkdir(dirname(target), { recursive: true })
+      await writeFile(target, input.content, 'utf8')
+      return { path: input.path, bytesWritten: Buffer.byteLength(input.content, 'utf8') }
+    }
+  })
+
+  return [readFileTool, listDirectoryTool, writeFileTool]
 }

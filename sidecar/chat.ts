@@ -7,7 +7,8 @@
  * what the UI actually renders.
  */
 import { Agent } from '@cline/sdk'
-import { createWorkspaceTools } from './tools'
+import { createApprovalRegistry } from './approvals'
+import { createWorkspaceTools, TOOL_POLICIES } from './tools'
 import type { AgentChatEvent } from './protocol'
 
 /** Where credentials come from. Nothing is written to disk by this app. */
@@ -36,6 +37,8 @@ type Emit = (event: AgentChatEvent) => void
 export interface ChatSession {
   send: (prompt: string) => Promise<void>
   abort: () => void
+  /** Answer a pending `chat.approval`. Unknown ids are ignored. */
+  resolveApproval: (toolCallId: string, approved: boolean) => void
 }
 
 export function createChatSession(
@@ -46,12 +49,34 @@ export function createChatSession(
   const apiKey = process.env[API_KEY_ENV]
   if (!apiKey) throw new MissingApiKeyError()
 
+  const approvals = createApprovalRegistry({
+    onSettled: (toolCallId, approved) =>
+      emit({ name: 'chat.approval.resolved', payload: { sessionId, toolCallId, approved } })
+  })
+
   const agent = new Agent({
     providerId: process.env.TERMUL_AGENT_PROVIDER ?? DEFAULT_PROVIDER,
     modelId: process.env.TERMUL_AGENT_MODEL ?? DEFAULT_MODEL,
     apiKey,
     systemPrompt: SYSTEM_PROMPT,
-    tools: createWorkspaceTools(workspaceRoot)
+    tools: createWorkspaceTools(workspaceRoot),
+    toolPolicies: TOOL_POLICIES,
+    requestToolApproval: async (request) => {
+      emit({
+        name: 'chat.approval',
+        payload: {
+          sessionId,
+          toolCallId: request.toolCallId,
+          toolName: request.toolName,
+          input: request.input
+        }
+      })
+      const approved = await approvals.request(request.toolCallId)
+      return {
+        approved,
+        reason: approved ? undefined : 'the user declined this tool call'
+      }
+    }
   })
 
   agent.subscribe((event) => {
@@ -124,7 +149,14 @@ export function createChatSession(
     },
 
     abort(): void {
+      // Anything still waiting on the user would otherwise never resolve, since
+      // the run that asked for it is gone.
+      approvals.refuseAll()
       agent.abort('cancelled by the user')
+    },
+
+    resolveApproval(toolCallId: string, approved: boolean): void {
+      approvals.settle(toolCallId, approved)
     }
   }
 }

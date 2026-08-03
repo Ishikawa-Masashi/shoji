@@ -1,8 +1,8 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
-import { Loader2, Send, Square, Wrench } from 'lucide-react'
+import { Check, Loader2, Send, Square, Wrench, X } from 'lucide-react'
 import { cn } from '@/lib/utils'
 import { useAgentActions, useAgentSession } from '@/stores/agent-store'
-import type { AgentMessage } from '@shared/types/agent.types'
+import type { AgentApproval, AgentMessage } from '@shared/types/agent.types'
 
 interface AgentPanelProps {
   /** One transcript per agent tab. */
@@ -11,8 +11,8 @@ interface AgentPanelProps {
 }
 
 export function AgentPanel({ sessionId, isVisible }: AgentPanelProps): React.JSX.Element {
-  const { messages, isRunning } = useAgentSession(sessionId)
-  const { send, abort } = useAgentActions()
+  const { messages, isRunning, approvals } = useAgentSession(sessionId)
+  const { send, abort, approve } = useAgentActions()
   const [draft, setDraft] = useState('')
   const inputRef = useRef<HTMLTextAreaElement>(null)
   const transcriptRef = useRef<HTMLDivElement>(null)
@@ -27,7 +27,7 @@ export function AgentPanel({ sessionId, isVisible }: AgentPanelProps): React.JSX
     if (distanceFromBottom < 80) {
       transcript.scrollTop = transcript.scrollHeight
     }
-  }, [messages])
+  }, [messages, approvals])
 
   useEffect(() => {
     if (isVisible) inputRef.current?.focus()
@@ -54,6 +54,14 @@ export function AgentPanel({ sessionId, isVisible }: AgentPanelProps): React.JSX
         ) : (
           messages.map((message) => <Turn key={message.id} message={message} />)
         )}
+
+        {approvals.map((approval) => (
+          <ApprovalPrompt
+            key={approval.toolCallId}
+            approval={approval}
+            onDecide={(approved) => void approve(sessionId, approval.toolCallId, approved)}
+          />
+        ))}
       </div>
 
       <div className="shrink-0 border-t border-border p-2 flex items-end gap-2">
@@ -98,6 +106,65 @@ export function AgentPanel({ sessionId, isVisible }: AgentPanelProps): React.JSX
       </div>
     </div>
   )
+}
+
+/**
+ * A tool call the agent parked on the user. Shown inline at the end of the
+ * transcript, where the user is already reading, rather than as a modal that
+ * would hide the reasoning that led to it.
+ */
+function ApprovalPrompt({
+  approval,
+  onDecide
+}: {
+  approval: AgentApproval
+  onDecide: (approved: boolean) => void
+}): React.JSX.Element {
+  const summary = describeApprovalInput(approval.input)
+
+  return (
+    <div
+      className="rounded-md border border-primary/40 bg-primary/5 p-3 space-y-2"
+      data-testid="agent-approval"
+    >
+      <p className="text-xs text-foreground">
+        <span className="font-semibold">{approval.toolName}</span> wants to run
+      </p>
+      {summary && (
+        <pre className="text-[11px] text-muted-foreground whitespace-pre-wrap break-words max-h-40 overflow-y-auto">
+          {summary}
+        </pre>
+      )}
+      <div className="flex items-center gap-2">
+        <button
+          type="button"
+          onClick={() => onDecide(true)}
+          className="inline-flex items-center gap-1 h-7 px-3 rounded-md bg-primary text-primary-foreground text-xs font-medium hover:bg-primary/90 transition-colors"
+        >
+          <Check size={12} />
+          Approve
+        </button>
+        <button
+          type="button"
+          onClick={() => onDecide(false)}
+          className="inline-flex items-center gap-1 h-7 px-3 rounded-md hover:bg-secondary text-muted-foreground hover:text-foreground text-xs transition-colors"
+        >
+          <X size={12} />
+          Decline
+        </button>
+      </div>
+    </div>
+  )
+}
+
+/** Render a tool's arguments for review, without drowning the user in JSON. */
+function describeApprovalInput(input: unknown): string {
+  if (!input || typeof input !== 'object') return ''
+  const record = input as Record<string, unknown>
+  if (typeof record.path === 'string' && typeof record.content === 'string') {
+    return `${record.path}\n\n${record.content}`
+  }
+  return JSON.stringify(record, null, 2)
 }
 
 function Turn({ message }: { message: AgentMessage }): React.JSX.Element {

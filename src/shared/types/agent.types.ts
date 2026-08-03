@@ -18,6 +18,13 @@ export interface AgentHealth {
   workspaceRoot: string
 }
 
+/** A tool call waiting on the user before it may run. */
+export interface AgentApproval {
+  toolCallId: string
+  toolName: string
+  input: unknown
+}
+
 /** A turn in the transcript. Tool activity is folded into the assistant turn. */
 export interface AgentMessage {
   id: string

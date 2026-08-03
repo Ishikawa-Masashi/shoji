@@ -95,6 +95,17 @@ const handlers: Record<string, Handler> = {
     const sessionId = requireSessionId(args)
     sessions.get(sessionId)?.abort()
     return { aborted: true }
+  },
+
+  /** Answer a pending approval. The parked tool call resumes or is refused. */
+  'chat.approve': (args) => {
+    const sessionId = requireSessionId(args)
+    const toolCallId = args.toolCallId
+    if (typeof toolCallId !== 'string' || !toolCallId) {
+      throw new Error('toolCallId is required')
+    }
+    sessions.get(sessionId)?.resolveApproval(toolCallId, args.approved === true)
+    return { settled: true }
   }
 }
 

@@ -1,7 +1,12 @@
 import { create } from 'zustand'
 import { useShallow } from 'zustand/shallow'
-import { abortAgentRun, onAgentEvent, sendAgentPrompt } from '@/lib/agent-api'
-import type { AgentMessage } from '@shared/types/agent.types'
+import {
+  abortAgentRun,
+  onAgentEvent,
+  resolveAgentApproval,
+  sendAgentPrompt
+} from '@/lib/agent-api'
+import type { AgentApproval, AgentMessage } from '@shared/types/agent.types'
 
 /**
  * Chat transcripts, one per agent tab.
@@ -14,6 +19,8 @@ interface AgentSessionState {
   messages: AgentMessage[]
   /** A run is in flight; sending is disabled and cancelling is offered. */
   isRunning: boolean
+  /** Tool calls parked on the user, oldest first. */
+  approvals: AgentApproval[]
 }
 
 interface AgentState {
@@ -24,10 +31,11 @@ interface AgentState {
   subscribe: () => void
   send: (sessionId: string, prompt: string) => Promise<void>
   abort: (sessionId: string) => Promise<void>
+  approve: (sessionId: string, toolCallId: string, approved: boolean) => Promise<void>
   clear: (sessionId: string) => void
 }
 
-const EMPTY_SESSION: AgentSessionState = { messages: [], isRunning: false }
+const EMPTY_SESSION: AgentSessionState = { messages: [], isRunning: false, approvals: [] }
 
 function nextId(): string {
   return crypto.randomUUID()
@@ -115,6 +123,31 @@ export const useAgentStore = create<AgentState>((set, get) => {
             updateSession(data.sessionId, (session) => ({ ...session, isRunning: false }))
             break
 
+          case 'chat.approval':
+            updateSession(data.sessionId, (session) => ({
+              ...session,
+              approvals: [
+                ...session.approvals,
+                {
+                  toolCallId: String(data.toolCallId ?? ''),
+                  toolName: String(data.toolName ?? ''),
+                  input: data.input
+                }
+              ]
+            }))
+            break
+
+          case 'chat.approval.resolved':
+            // Also fires on timeout and on abort, so the prompt clears even
+            // when the user was not the one who answered.
+            updateSession(data.sessionId, (session) => ({
+              ...session,
+              approvals: session.approvals.filter(
+                (approval) => approval.toolCallId !== data.toolCallId
+              )
+            }))
+            break
+
           case 'chat.error':
             updateStreamingMessage(data.sessionId, (message) => ({
               ...message,
@@ -138,6 +171,7 @@ export const useAgentStore = create<AgentState>((set, get) => {
 
       // The assistant turn is appended up front so deltas have somewhere to land.
       updateSession(sessionId, (session) => ({
+        ...session,
         isRunning: true,
         messages: [
           ...session.messages,
@@ -158,6 +192,24 @@ export const useAgentStore = create<AgentState>((set, get) => {
       }
     },
 
+    approve: async (
+      sessionId: string,
+      toolCallId: string,
+      approved: boolean
+    ): Promise<void> => {
+      // Clear optimistically: the sidecar confirms with chat.approval.resolved,
+      // but the button should not stay live while that round-trips.
+      updateSession(sessionId, (session) => ({
+        ...session,
+        approvals: session.approvals.filter(
+          (approval) => approval.toolCallId !== toolCallId
+        )
+      }))
+      await resolveAgentApproval(sessionId, toolCallId, approved).catch(() => {
+        // The run is gone; nothing is waiting on the answer any more.
+      })
+    },
+
     abort: async (sessionId: string): Promise<void> => {
       await abortAgentRun(sessionId).catch(() => {
         // Already gone; the run is over either way.
@@ -167,7 +219,7 @@ export const useAgentStore = create<AgentState>((set, get) => {
     },
 
     clear: (sessionId: string): void => {
-      updateSession(sessionId, () => ({ messages: [], isRunning: false }))
+      updateSession(sessionId, () => EMPTY_SESSION)
     }
   }
 })
@@ -178,8 +230,16 @@ export function useAgentSession(sessionId: string): AgentSessionState {
   )
 }
 
-export function useAgentActions(): Pick<AgentState, 'send' | 'abort' | 'clear'> {
+export function useAgentActions(): Pick<
+  AgentState,
+  'send' | 'abort' | 'approve' | 'clear'
+> {
   return useAgentStore(
-    useShallow((state) => ({ send: state.send, abort: state.abort, clear: state.clear }))
+    useShallow((state) => ({
+      send: state.send,
+      abort: state.abort,
+      approve: state.approve,
+      clear: state.clear
+    }))
   )
 }
