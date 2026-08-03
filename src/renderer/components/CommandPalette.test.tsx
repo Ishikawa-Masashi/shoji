@@ -106,12 +106,14 @@ describe('CommandPalette', () => {
     fireEvent.change(input, { target: { value: 'settings' } })
     await waitFor(() => {
       expect(screen.getByText('Project Settings')).toBeInTheDocument()
-      expect(screen.getByText('App Preferences')).toBeInTheDocument()
+      expect(screen.getByText('Application Settings')).toBeInTheDocument()
     })
 
+    // "prefs" still finds the app-scoped entry after the rename, so muscle
+    // memory for the old "Preferences" name keeps working
     fireEvent.change(input, { target: { value: 'prefs' } })
     await waitFor(() => {
-      expect(screen.getByText('App Preferences')).toBeInTheDocument()
+      expect(screen.getByText('Application Settings')).toBeInTheDocument()
     })
 
     fireEvent.change(input, { target: { value: 'history' } })
@@ -143,7 +145,7 @@ describe('CommandPalette', () => {
       { label: 'New Browser Tab', commandId: 'new-browser-tab', callback: 'onNewBrowserTab' },
       { label: 'Save Workspace Snapshot', commandId: 'save-snapshot', callback: 'onSaveSnapshot' },
       { label: 'Project Settings', commandId: 'open-project-settings', callback: 'onOpenProjectSettings' },
-      { label: 'App Preferences', commandId: 'open-app-preferences', callback: 'onOpenAppPreferences' },
+      { label: 'Application Settings', commandId: 'open-app-preferences', callback: 'onOpenAppPreferences' },
       { label: 'Command History', commandId: 'open-command-history', callback: 'onOpenCommandHistory' },
       { label: 'Open Shortcut Menu', commandId: 'open-shortcut-menu', callback: 'onOpenShortcutMenu' }
     ]
@@ -179,7 +181,7 @@ describe('CommandPalette', () => {
     expect(screen.queryByText('New Browser Tab')).not.toBeInTheDocument()
     expect(screen.queryByText('Save Workspace Snapshot')).not.toBeInTheDocument()
     expect(screen.queryByText('Project Settings')).not.toBeInTheDocument()
-    expect(screen.queryByText('App Preferences')).not.toBeInTheDocument()
+    expect(screen.queryByText('Application Settings')).not.toBeInTheDocument()
     expect(screen.queryByText('Command History')).not.toBeInTheDocument()
     expect(screen.queryByText('Open Shortcut Menu')).not.toBeInTheDocument()
     expect(screen.getByText('Switch to Project: Alpha')).toBeInTheDocument()

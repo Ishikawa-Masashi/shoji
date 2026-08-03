@@ -389,14 +389,16 @@ export default function WorkspaceLayout(): React.JSX.Element {
 		setIsCreateSnapshotModalOpen(true);
 	}, []);
 
+	// Both land on the one settings screen, differing only in which category it
+	// opens on — the scope is now a section of a single page.
 	const handleOpenProjectSettings = useCallback(() => {
 		setIsCommandPaletteOpen(false);
-		navigate("/settings");
+		navigate("/settings?category=general");
 	}, [navigate]);
 
 	const handleOpenAppPreferences = useCallback(() => {
 		setIsCommandPaletteOpen(false);
-		navigate("/preferences");
+		navigate("/settings?category=language");
 	}, [navigate]);
 
 	const handleOpenCommandHistory = useCallback(() => {

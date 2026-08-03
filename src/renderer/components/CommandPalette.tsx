@@ -152,8 +152,8 @@ export function CommandPalette({
               category: 'navigation' as const,
               icon: <Settings aria-hidden="true" size={16} />,
               label: 'Project Settings',
-              description: 'Configure the active project workspace',
-              keywords: ['settings', 'project', 'configure', 'config'],
+              description: 'Settings scoped to the active project',
+              keywords: ['settings', 'project', 'configure', 'config', 'env', 'shell'],
               execute: onOpenProjectSettings
             }
           ]
@@ -164,9 +164,18 @@ export function CommandPalette({
               id: 'open-app-preferences',
               category: 'navigation' as const,
               icon: <SlidersHorizontal aria-hidden="true" size={16} />,
-              label: 'App Preferences',
-              description: 'Open global application preferences',
-              keywords: ['preferences', 'prefs', 'settings', 'app', 'global'],
+              label: 'Application Settings',
+              description: 'Settings that apply to every project',
+              keywords: [
+                'preferences',
+                'prefs',
+                'settings',
+                'app',
+                'global',
+                'shortcuts',
+                'language',
+                'updates'
+              ],
               execute: onOpenAppPreferences
             }
           ]

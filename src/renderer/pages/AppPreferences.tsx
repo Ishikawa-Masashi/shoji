@@ -15,6 +15,7 @@ import {
   useLanguageSetting
 } from '@/stores/app-settings-store'
 import { useTranslation } from 'react-i18next'
+import type { AppSettingsSection } from './settings/settings-categories'
 import {
   SUPPORTED_LANGUAGES,
   LANGUAGE_LABELS,
@@ -45,8 +46,14 @@ import { useUpdaterState, useUpdaterActions } from '@/stores/updater-store'
 import { shellApi, terminalApi } from '@/lib/api'
 import { isAurUpdateMode } from '@/lib/tauri-updater-api'
 
-export default function AppPreferences(): React.JSX.Element {
-  const navigate = useNavigate()
+interface AppPreferencesProps {
+  /** The section to show, or null while a project-scoped category is selected. */
+  activeSection: AppSettingsSection | null
+}
+
+export default function AppPreferences({
+  activeSection
+}: AppPreferencesProps): React.JSX.Element | null {
   const isAurUpdater = isAurUpdateMode()
   const fontFamily = useTerminalFontFamily()
   const fontSize = useTerminalFontSize()
@@ -178,33 +185,16 @@ export default function AppPreferences(): React.JSX.Element {
     }).format(date)
   }
 
+  if (!activeSection) return null
+
   return (
     <>
       <main className="flex-1 flex flex-col min-w-0 h-full relative">
-        {/* Header */}
-        <div className="h-16 flex items-center justify-between px-8 border-b border-border bg-card flex-shrink-0">
-          <div>
-            <h1 className="text-xl font-semibold text-foreground leading-tight">
-              Application Preferences
-            </h1>
-            <p className="text-xs text-muted-foreground">
-              Configure global application settings
-            </p>
-          </div>
-          <button
-            onClick={() => { navigate('/') }}
-            className="group flex items-center justify-center h-8 w-8 rounded-md hover:bg-secondary transition-colors focus:outline-none focus-visible:ring-2 focus-visible:ring-primary"
-            title="Close"
-            aria-label="Close preferences"
-          >
-            <X size={18} className="text-muted-foreground group-hover:text-foreground" />
-          </button>
-        </div>
-
         {/* Content */}
         <div className="flex-1 overflow-y-auto p-8 pb-32">
           <div className="max-w-4xl mx-auto space-y-12">
           {/* Language Section */}
+          {activeSection === 'language' && (
           <section>
             <div className="flex items-start gap-6 border-b border-border pb-8">
               <div className="w-1/3 pt-1">
@@ -234,8 +224,10 @@ export default function AppPreferences(): React.JSX.Element {
               </div>
             </div>
           </section>
+          )}
 
           {/* Terminal Appearance Section */}
+          {activeSection === 'terminal-appearance' && (
           <section>
             <div className="flex items-start gap-6 border-b border-border pb-8">
               <div className="w-1/3 pt-1">
@@ -353,8 +345,10 @@ export default function AppPreferences(): React.JSX.Element {
               </div>
             </div>
           </section>
+          )}
 
           {/* Default Shell Section */}
+          {activeSection === 'default-shell' && (
           <section>
             <div className="flex items-start gap-6 border-b border-border pb-8">
               <div className="w-1/3 pt-1">
@@ -401,8 +395,10 @@ export default function AppPreferences(): React.JSX.Element {
               </div>
             </div>
           </section>
+          )}
 
           {/* Terminal Behavior Section */}
+          {activeSection === 'terminal-behavior' && (
           <section>
             <div className="flex items-start gap-6 border-b border-border pb-8">
               <div className="w-1/3 pt-1">
@@ -485,8 +481,10 @@ export default function AppPreferences(): React.JSX.Element {
               </div>
             </div>
           </section>
+          )}
 
           {/* New Project Defaults Section */}
+          {activeSection === 'project-defaults' && (
           <section>
             <div className="flex items-start gap-6 border-b border-border pb-8">
               <div className="w-1/3 pt-1">
@@ -526,8 +524,10 @@ export default function AppPreferences(): React.JSX.Element {
               </div>
             </div>
           </section>
+          )}
 
           {/* Keyboard Shortcuts Section */}
+          {activeSection === 'shortcuts' && (
           <section>
             <div className="flex items-start gap-6 border-b border-border pb-8">
               <div className="w-1/3 pt-1">
@@ -559,8 +559,10 @@ export default function AppPreferences(): React.JSX.Element {
               </div>
             </div>
           </section>
+          )}
 
           {/* Updates Section */}
+          {activeSection === 'updates' && (
           <section>
             <div className="flex items-start gap-6 border-b border-border pb-8">
               <div className="w-1/3 pt-1">
@@ -704,8 +706,10 @@ export default function AppPreferences(): React.JSX.Element {
               </div>
             </div>
           </section>
+          )}
 
           {/* Reset Section */}
+          {activeSection === 'reset' && (
           <section>
             <div className="flex items-start gap-6 pb-8">
               <div className="w-1/3 pt-1">
@@ -725,6 +729,7 @@ export default function AppPreferences(): React.JSX.Element {
               </div>
             </div>
           </section>
+          )}
         </div>
       </div>
       </main>

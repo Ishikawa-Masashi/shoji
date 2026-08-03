@@ -3,5 +3,28 @@
     "label": "言語",
     "description": "アプリの表示言語。「システム」は OS の言語に従います。",
     "system": "システム"
+  },
+  "title": "設定",
+  "close": "閉じる",
+  "scopes": {
+    "project": "プロジェクト",
+    "app": "アプリケーション"
+  },
+  "categories": {
+    "general": "全般",
+    "env": "環境変数",
+    "shell": "シェル",
+    "language": "言語",
+    "terminalAppearance": "ターミナルの外観",
+    "defaultShell": "既定のシェル",
+    "terminalBehavior": "ターミナルの動作",
+    "projectDefaults": "新規プロジェクトの既定値",
+    "shortcuts": "キーボードショートカット",
+    "updates": "アップデート",
+    "reset": "設定のリセット"
+  },
+  "subtitle": {
+    "project": "対象:",
+    "app": "すべてのプロジェクトに適用される設定"
   }
 }

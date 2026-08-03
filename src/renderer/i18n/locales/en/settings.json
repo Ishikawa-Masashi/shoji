@@ -3,5 +3,28 @@
     "label": "Language",
     "description": "Language for the app interface. \"System\" follows your operating system.",
     "system": "System"
+  },
+  "title": "Settings",
+  "close": "Close",
+  "scopes": {
+    "project": "Project",
+    "app": "Application"
+  },
+  "categories": {
+    "general": "General",
+    "env": "Environment Variables",
+    "shell": "Shell",
+    "language": "Language",
+    "terminalAppearance": "Terminal Appearance",
+    "defaultShell": "Default Shell",
+    "terminalBehavior": "Terminal Behavior",
+    "projectDefaults": "New Project Defaults",
+    "shortcuts": "Keyboard Shortcuts",
+    "updates": "Updates",
+    "reset": "Reset Settings"
+  },
+  "subtitle": {
+    "project": "Settings for",
+    "app": "Settings that apply to every project"
   }
 }

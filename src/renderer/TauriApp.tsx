@@ -3,13 +3,12 @@ import { Toaster } from '@/components/ui/toaster'
 import { Toaster as Sonner } from '@/components/ui/sonner'
 import { TooltipProvider } from '@/components/ui/tooltip'
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
-import { createHashRouter, RouterProvider } from 'react-router-dom'
+import { createHashRouter, Navigate, RouterProvider } from 'react-router-dom'
 import { getCurrentWindow } from '@tauri-apps/api/window'
 import { useWindowState } from '@/hooks/use-window-state'
 import WorkspaceLayout from './layouts/WorkspaceLayout'
 import WorkspaceDashboard from './pages/WorkspaceDashboard'
-import ProjectSettings from './pages/ProjectSettings'
-import AppPreferences from './pages/AppPreferences'
+import SettingsPage from './pages/SettingsPage'
 import WorkspaceSnapshots from './pages/WorkspaceSnapshots'
 import NotFound from './pages/NotFound'
 import { useTerminalAutoSave } from './hooks/useTerminalAutoSave'
@@ -62,8 +61,9 @@ const router = createHashRouter(
       children: [
         { index: true, element: <WorkspaceDashboard /> },
         { path: 'snapshots', element: <WorkspaceSnapshots /> },
-        { path: 'settings', element: <ProjectSettings /> },
-        { path: 'preferences', element: <AppPreferences /> }
+        { path: 'settings', element: <SettingsPage /> },
+        // Preferences merged into /settings; the old path still resolves
+        { path: 'preferences', element: <Navigate to="/settings?category=language" replace /> }
       ]
     },
     { path: '*', element: <NotFound /> }

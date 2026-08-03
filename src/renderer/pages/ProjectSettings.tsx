@@ -16,11 +16,23 @@ import { cn } from '@/lib/utils'
 import { Skeleton } from '@/components/ui/skeleton'
 import { dialogApi, shellApi, filesystemApi } from '@/lib/api'
 import { parseEnvFile, mergeEnvVars } from '@/lib/env-parser'
+import type { ProjectSettingsSection } from './settings/settings-categories'
 
-export default function ProjectSettings() {
-  const navigate = useNavigate()
+interface ProjectSettingsProps {
+  /** The section to show, or null while an app-scoped category is selected. */
+  activeSection: ProjectSettingsSection | null
+  /**
+   * Lets the settings shell block navigation while edits are pending — this
+   * page saves explicitly, unlike the app-scoped one which writes on change.
+   */
+  onDirtyChange?: (isDirty: boolean) => void
+}
+
+export default function ProjectSettings({
+  activeSection,
+  onDirtyChange
+}: ProjectSettingsProps) {
   const [isNewProjectModalOpen, setIsNewProjectModalOpen] = useState(false)
-  const [isCloseConfirmOpen, setIsCloseConfirmOpen] = useState(false)
   const activeProject = useActiveProject()
   const activeProjectId = useActiveProjectId()
   const {
@@ -160,47 +172,22 @@ export default function ProjectSettings() {
     }
   }
 
+  // The shell owns the close affordance, so it needs to know when leaving
+  // would discard work.
+  useEffect(() => {
+    onDirtyChange?.(hasChanges)
+  }, [hasChanges, onDirtyChange])
+
+  if (!activeSection) return null
+
   return (
     <>
       <main className="flex-1 flex flex-col min-w-0 h-full relative">
-        {/* Header */}
-        <div className="h-16 flex items-center justify-between px-8 border-b border-border bg-card flex-shrink-0">
-          <div className="flex items-center gap-3">
-            <div className="p-2 bg-primary/10 rounded text-primary">
-              <Settings size={20} />
-            </div>
-            <div>
-              <h1 className="text-xl font-semibold text-foreground leading-tight">
-                Project Settings
-              </h1>
-              <p className="text-xs text-muted-foreground">
-                Configuration for{' '}
-                <span className="font-semibold text-secondary-foreground">
-                  {activeProject?.name}
-                </span>
-              </p>
-            </div>
-          </div>
-          <button
-            onClick={() => {
-              if (hasChanges) {
-                setIsCloseConfirmOpen(true)
-              } else {
-                navigate('/')
-              }
-            }}
-            className="group flex items-center justify-center h-8 w-8 rounded-md hover:bg-secondary transition-colors focus:outline-none focus-visible:ring-2 focus-visible:ring-primary"
-            title="Close"
-            aria-label="Close project settings"
-          >
-            <X size={18} className="text-muted-foreground group-hover:text-foreground" />
-          </button>
-        </div>
-
         {/* Content */}
         <div className="flex-1 overflow-y-auto p-8 pb-32">
           <div className="max-w-4xl mx-auto space-y-12">
             {/* General Section */}
+            {activeSection === 'general' && (
             <section>
               <div className="flex items-start gap-6 border-b border-border pb-8">
                 <div className="w-1/3 pt-1">
@@ -286,8 +273,10 @@ export default function ProjectSettings() {
                 </div>
               </div>
             </section>
+            )}
 
             {/* Environment Variables Section */}
+            {activeSection === 'env' && (
             <section>
               <div className="flex items-start gap-6 border-b border-border pb-8">
                 <div className="w-1/3 pt-1">
@@ -376,8 +365,10 @@ export default function ProjectSettings() {
                 </div>
               </div>
             </section>
+            )}
 
             {/* Shell Settings Section */}
+            {activeSection === 'shell' && (
             <section>
               <div className="flex items-start gap-6">
                 <div className="w-1/3 pt-1">
@@ -441,6 +432,7 @@ export default function ProjectSettings() {
                 </div>
               </div>
             </section>
+            )}
           </div>
         </div>
 
@@ -474,19 +466,6 @@ export default function ProjectSettings() {
         onCreateProject={addProject}
       />
 
-      <ConfirmDialog
-        isOpen={isCloseConfirmOpen}
-        title="Unsaved Changes"
-        message={`You have unsaved changes in ${activeProject?.name ?? 'this project'}. Leaving will discard them.`}
-        confirmLabel="Leave"
-        cancelLabel="Cancel"
-        variant="danger"
-        onConfirm={() => {
-          setIsCloseConfirmOpen(false)
-          navigate('/')
-        }}
-        onCancel={() => setIsCloseConfirmOpen(false)}
-      />
     </>
   )
 }

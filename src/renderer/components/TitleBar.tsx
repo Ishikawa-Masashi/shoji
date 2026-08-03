@@ -1,5 +1,5 @@
 import { useState, useEffect } from 'react'
-import { Minus, Square, Copy, X, Settings, SlidersHorizontal } from 'lucide-react'
+import { Minus, Square, Copy, X, Settings } from 'lucide-react'
 import { TitleBarShortcutsPopover } from '@/components/TitleBarShortcutsPopover'
 import { useNavigate, useLocation } from 'react-router-dom'
 import { windowApi } from '@/lib/api'
@@ -76,18 +76,6 @@ export function TitleBar({
           />
         </button>
 
-        <button
-          onClick={(e) => { e.stopPropagation(); navigate('/preferences'); }}
-          className={focusableButtonClass}
-          title="Preferences"
-          aria-label="Open preferences"
-          aria-current={location.pathname === '/preferences' ? 'page' : undefined}
-        >
-          <SlidersHorizontal
-            size={16}
-            className={location.pathname === '/preferences' ? 'text-foreground' : 'text-muted-foreground'}
-          />
-        </button>
 
         <div className="w-px h-4 bg-border mx-1" aria-hidden="true" />
 
