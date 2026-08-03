@@ -222,6 +222,40 @@ This is one of the most custom parts of the app architecture.
 
 `migrations.rs` implements migration versioning/history/rollback scaffolding backed by Tauri store. Startup runs can fail the app if migration integrity fails.
 
+### Agent Sidecar
+
+The agent is backed by the Cline SDK (`@cline/sdk`), which requires a Node
+runtime. It can therefore run in neither the webview nor the Rust process, so it
+lives in a third process:
+
+```
+Tauri (Rust) ──spawn──> Bun sidecar (@cline/sdk) ──> model API
+     │                        ▲
+  webview ──── ws://127.0.0.1:<port>?token=… ──┘
+```
+
+- `sidecar/index.ts` — Bun WebSocket server. Binds an **ephemeral port** so two
+  app instances cannot collide, and prints it on stdout behind
+  `TERMUL_SIDECAR_READY`.
+- `src-tauri/src/agent_sidecar.rs` — supervises the child. Starts it **lazily**
+  on the first `agent_sidecar_info` call, so users who never open the agent do
+  not pay a Node process at launch.
+- `src/renderer/lib/agent-sidecar-client.ts` — transport (request/response
+  correlation by id, plus unsolicited events).
+- `src/renderer/lib/agent-api.ts` — the facade components and stores use, the
+  same seam every other native capability sits behind.
+
+Two things are deliberate:
+
+- **The token, not the origin, authenticates.** A localhost socket is reachable
+  by anything running as this user, and non-browser clients simply omit the
+  `Origin` header. Rust generates a token per launch and hands it to both sides.
+- **Piped stdin is the orphan guard.** The sidecar exits when its stdin closes,
+  so it cannot outlive an app that was `SIGKILL`ed without unwinding.
+
+The renderer reaching a WebSocket rather than Tauri IPC needs no CSP change:
+`connect-src` already allows `ws://localhost:*` for the MCP bridge.
+
 ## Data and Persistence Architecture
 
 ### Renderer-Side Persistence

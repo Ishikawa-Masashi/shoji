@@ -1,0 +1,46 @@
+/**
+ * Agent API facade.
+ *
+ * Components and stores use this rather than the Tauri command or the socket
+ * directly, so they stay testable in jsdom — the same seam every other native
+ * capability in `lib/` sits behind.
+ */
+import { createTauriAgentApi } from './tauri-agent-api'
+import { createAgentSidecarClient } from './agent-sidecar-client'
+import type { AgentEventListener, AgentSidecarClient } from './agent-sidecar-client'
+import type { AgentApi, AgentHealth } from '@shared/types/agent.types'
+
+const nativeApi: AgentApi = createTauriAgentApi()
+const client: AgentSidecarClient = createAgentSidecarClient()
+
+/**
+ * Bring up the sidecar and connect to it. Safe to call repeatedly — starting is
+ * idempotent in Rust and connecting is a no-op once the socket is open.
+ */
+export async function connectAgent(): Promise<void> {
+  if (client.isConnected) return
+
+  const info = await nativeApi.getSidecarInfo()
+  if (!info.success) {
+    throw new Error(info.error ?? 'could not start the agent sidecar')
+  }
+  await client.connect(info.data)
+}
+
+/** Round-trips the sidecar, confirming the Cline SDK loaded in that process. */
+export async function getAgentHealth(): Promise<AgentHealth> {
+  await connectAgent()
+  return client.request<AgentHealth>('health')
+}
+
+export function onAgentEvent(listener: AgentEventListener): () => void {
+  return client.onEvent(listener)
+}
+
+export function disconnectAgent(): void {
+  client.close()
+}
+
+export function isAgentConnected(): boolean {
+  return client.isConnected
+}

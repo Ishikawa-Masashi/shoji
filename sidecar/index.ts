@@ -1,0 +1,125 @@
+/**
+ * Agent sidecar.
+ *
+ * Hosts `@cline/sdk` in a Bun process because the SDK requires a Node runtime:
+ * it can run neither in the webview nor inside Tauri's Rust process. The
+ * renderer reaches it over a local WebSocket, which the app's existing CSP
+ * already allows (`ws://localhost:*`, in place for the MCP bridge).
+ *
+ * Started and supervised by Rust; see `src-tauri/src/agent_sidecar.rs`.
+ */
+import { CORE_BUILD_VERSION } from '@cline/sdk'
+import { READY_PREFIX } from './protocol'
+import type { SidecarHealth, SidecarRequest, SidecarResponse } from './protocol'
+
+/**
+ * Shared secret handed to both sides by Rust. A local WebSocket is reachable by
+ * anything else running as this user, and browser Origin headers are trivially
+ * absent on non-browser clients, so the token — not the origin — is what
+ * actually authenticates a connection.
+ */
+const AUTH_TOKEN = process.env.TERMUL_SIDECAR_TOKEN ?? ''
+
+/** Defence in depth alongside the token: reject obviously foreign web origins. */
+const TRUSTED_ORIGINS = new Set([
+  'tauri://localhost',
+  'http://tauri.localhost',
+  'https://tauri.localhost',
+  'http://localhost:5173',
+  'http://127.0.0.1:5173'
+])
+
+const workspaceRoot = process.cwd()
+
+type Handler = (args: Record<string, unknown>) => Promise<unknown> | unknown
+
+const handlers: Record<string, Handler> = {
+  /** Round-trips the SDK version so callers can confirm it really loaded. */
+  health: (): SidecarHealth => ({
+    sdkVersion: CORE_BUILD_VERSION,
+    pid: process.pid,
+    workspaceRoot
+  })
+}
+
+function isTrustedOrigin(request: Request): boolean {
+  const origin = request.headers.get('origin')?.trim()
+  return !origin || TRUSTED_ORIGINS.has(origin)
+}
+
+function isAuthorized(request: Request): boolean {
+  if (!AUTH_TOKEN) return false
+  const url = new URL(request.url)
+  return url.searchParams.get('token') === AUTH_TOKEN
+}
+
+function respond(id: string, ok: boolean, result?: unknown, error?: string): string {
+  const message: SidecarResponse = { type: 'response', id, ok, result, error }
+  return JSON.stringify(message)
+}
+
+async function handleRequest(raw: string): Promise<string | null> {
+  let request: SidecarRequest
+  try {
+    request = JSON.parse(raw) as SidecarRequest
+  } catch {
+    return null
+  }
+  if (request.type !== 'command' || typeof request.id !== 'string') return null
+
+  const handler = handlers[request.command]
+  if (!handler) {
+    return respond(request.id, false, undefined, `unknown command: ${request.command}`)
+  }
+
+  try {
+    return respond(request.id, true, await handler(request.args ?? {}))
+  } catch (cause) {
+    return respond(
+      request.id,
+      false,
+      undefined,
+      cause instanceof Error ? cause.message : String(cause)
+    )
+  }
+}
+
+if (!AUTH_TOKEN) {
+  console.error('TERMUL_SIDECAR_TOKEN is required; refusing to start unauthenticated')
+  process.exit(1)
+}
+
+// Port 0 asks the OS for a free port, so a second app instance cannot collide
+// with the first. Rust reads the chosen port off stdout.
+const server = Bun.serve({
+  port: Number(process.env.TERMUL_SIDECAR_PORT ?? 0),
+  hostname: '127.0.0.1',
+  fetch(request, bunServer) {
+    if (!isTrustedOrigin(request) || !isAuthorized(request)) {
+      return new Response('forbidden', { status: 403 })
+    }
+    if (bunServer.upgrade(request)) return undefined
+    return new Response('expected a websocket upgrade', { status: 426 })
+  },
+  websocket: {
+    async message(ws, message) {
+      const reply = await handleRequest(
+        typeof message === 'string' ? message : new TextDecoder().decode(message)
+      )
+      if (reply) ws.send(reply)
+    }
+  }
+})
+
+console.log(`${READY_PREFIX}${JSON.stringify({ port: server.port })}`)
+
+function shutdown(): void {
+  server.stop(true)
+  process.exit(0)
+}
+
+process.on('SIGTERM', shutdown)
+process.on('SIGINT', shutdown)
+// Rust holds stdin open; its closing means the app is gone and so should we.
+process.stdin.on('close', shutdown)
+process.stdin.resume()

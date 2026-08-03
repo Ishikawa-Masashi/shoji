@@ -1442,6 +1442,39 @@ pub async fn git_get_commit_diff(
     .await
 }
 
+/// Repo root in development, where `sidecar/index.ts` lives. Cargo runs us from
+/// `src-tauri/`, so step out of it when that is where we are.
+fn sidecar_workspace_root() -> PathBuf {
+    let cwd = std::env::current_dir().unwrap_or_else(|_| PathBuf::from("."));
+    if cwd.file_name().is_some_and(|name| name == "src-tauri") {
+        cwd.parent().map(PathBuf::from).unwrap_or(cwd)
+    } else {
+        cwd
+    }
+}
+
+/// Port and token for the agent sidecar, starting it on first call.
+#[tauri::command]
+pub async fn agent_sidecar_info(
+    state: State<'_, Arc<crate::agent_sidecar::AgentSidecar>>,
+) -> Result<IpcResult<crate::agent_sidecar::AgentSidecarInfo>, String> {
+    if let Some(info) = state.info() {
+        return Ok(IpcResult::success(info));
+    }
+
+    // Starting blocks until the sidecar reports its port, so keep it off the
+    // IPC thread.
+    let root = sidecar_workspace_root();
+    let sidecar = Arc::clone(&state);
+    let started = tauri::async_runtime::spawn_blocking(move || sidecar.start(root)).await;
+
+    Ok(match started {
+        Ok(Ok(info)) => IpcResult::success(info),
+        Ok(Err(cause)) => IpcResult::error(cause, "SIDECAR_START_FAILED"),
+        Err(cause) => IpcResult::error(cause.to_string(), "SIDECAR_START_FAILED"),
+    })
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

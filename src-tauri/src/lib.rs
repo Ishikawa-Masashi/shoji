@@ -1,4 +1,5 @@
 // Module declarations
+mod agent_sidecar;
 mod browser_tab_manager;
 mod commands;
 mod git;
@@ -617,6 +618,11 @@ pub fn run() {
 
             app.manage(ViewMenuState::default());
 
+            // The agent sidecar is started lazily on first use: it costs a Bun
+            // process and a Node runtime, which users who never open the agent
+            // should not pay for at launch.
+            app.manage(Arc::new(agent_sidecar::AgentSidecar::default()));
+
             // Create CWD Tracker (takes app_handle directly)
             let cwd_tracker = Arc::new(CwdTracker::new(handle.clone()));
             app.manage(cwd_tracker.clone());
@@ -710,6 +716,8 @@ pub fn run() {
             commands::terminal_add_renderer_ref,
             commands::terminal_remove_renderer_ref,
             commands::terminal_set_visibility,
+            // Agent sidecar commands
+            commands::agent_sidecar_info,
             // Browser tab commands
             commands::browser_tab_create,
             commands::browser_tab_navigate,
