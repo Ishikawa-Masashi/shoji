@@ -1,5 +1,6 @@
 import { invoke } from '@tauri-apps/api/core'
 import type { IpcResult } from '@shared/types/ipc.types'
+import { AGENT_PROVIDERS } from '@shared/types/agent.types'
 import type {
   AgentApi,
   AgentCredentialStatus,
@@ -25,20 +26,30 @@ export function createTauriAgentApi(): AgentApi {
     },
 
     async getCredentialStatus(
-      provider?: string
+      provider: string
     ): Promise<IpcResult<AgentCredentialStatus>> {
       return invokeAgent('agent_credentials_status', { provider })
     },
 
     async setApiKey(input: {
-      provider?: string
+      provider: string
       apiKey: string
     }): Promise<IpcResult<void>> {
-      return invokeAgent('agent_credentials_set', input)
+      return invokeAgent('agent_credentials_set', {
+        ...input,
+        providers: AGENT_PROVIDERS.map((provider) => provider.id)
+      })
     },
 
-    async deleteApiKey(input: { provider?: string } = {}): Promise<IpcResult<void>> {
-      return invokeAgent('agent_credentials_delete', input)
+    async deleteApiKey(input: { provider: string }): Promise<IpcResult<void>> {
+      return invokeAgent('agent_credentials_delete', {
+        ...input,
+        providers: AGENT_PROVIDERS.map((provider) => provider.id)
+      })
+    },
+
+    async pushCredentials(providers: string[]): Promise<IpcResult<void>> {
+      return invokeAgent('agent_credentials_push', { providers })
     }
   }
 }

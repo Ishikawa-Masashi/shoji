@@ -30,6 +30,7 @@ const { useAgentStore } = await import('./agent-store')
 
 const SESSION = 'session-1'
 const ROOT = '/workspace/project'
+const PROVIDER = 'anthropic'
 const MODEL = 'claude-sonnet-4-6'
 
 function emit(name: string, payload: Record<string, unknown>): void {
@@ -50,17 +51,17 @@ beforeEach(() => {
 
 describe('agent-store', () => {
   it('shows the question and a pending answer before the model replies', async () => {
-    await useAgentStore.getState().send(SESSION, 'what is here?', ROOT, MODEL)
+    await useAgentStore.getState().send(SESSION, 'what is here?', ROOT, PROVIDER, MODEL)
 
     expect(session()?.messages.map((m) => m.role)).toEqual(['user', 'assistant'])
     expect(session()?.messages[0].text).toBe('what is here?')
     expect(session()?.messages[1].pending).toBe(true)
     expect(session()?.isRunning).toBe(true)
-    expect(mockSendAgentPrompt).toHaveBeenCalledWith(SESSION, 'what is here?', ROOT, MODEL, undefined)
+    expect(mockSendAgentPrompt).toHaveBeenCalledWith(SESSION, 'what is here?', ROOT, PROVIDER, MODEL, undefined)
   })
 
   it('appends deltas to the one streaming turn rather than adding messages', async () => {
-    await useAgentStore.getState().send(SESSION, 'hi', ROOT, MODEL)
+    await useAgentStore.getState().send(SESSION, 'hi', ROOT, PROVIDER, MODEL)
 
     emit('chat.delta', { text: 'Hel' })
     emit('chat.delta', { text: 'lo' })
@@ -70,7 +71,7 @@ describe('agent-store', () => {
   })
 
   it('ignores events addressed to another session', async () => {
-    await useAgentStore.getState().send(SESSION, 'hi', ROOT, MODEL)
+    await useAgentStore.getState().send(SESSION, 'hi', ROOT, PROVIDER, MODEL)
 
     for (const listener of listeners) {
       listener('chat.delta', { sessionId: 'someone-else', text: 'nope' })
@@ -80,7 +81,7 @@ describe('agent-store', () => {
   })
 
   it('marks a tool finished in place instead of listing it twice', async () => {
-    await useAgentStore.getState().send(SESSION, 'read it', ROOT, MODEL)
+    await useAgentStore.getState().send(SESSION, 'read it', ROOT, PROVIDER, MODEL)
 
     emit('chat.tool', { status: 'started', toolName: 'read_file' })
     emit('chat.tool', { status: 'finished', toolName: 'read_file' })
@@ -91,7 +92,7 @@ describe('agent-store', () => {
   })
 
   it('settles the turn when the run finishes', async () => {
-    await useAgentStore.getState().send(SESSION, 'hi', ROOT, MODEL)
+    await useAgentStore.getState().send(SESSION, 'hi', ROOT, PROVIDER, MODEL)
     emit('chat.delta', { text: 'done' })
 
     emit('chat.done', { text: 'done', inputTokens: 10, outputTokens: 2 })
@@ -101,7 +102,7 @@ describe('agent-store', () => {
   })
 
   it('falls back to the run text when no deltas arrived', async () => {
-    await useAgentStore.getState().send(SESSION, 'hi', ROOT, MODEL)
+    await useAgentStore.getState().send(SESSION, 'hi', ROOT, PROVIDER, MODEL)
 
     emit('chat.done', { text: 'whole reply', inputTokens: 1, outputTokens: 1 })
 
@@ -109,7 +110,7 @@ describe('agent-store', () => {
   })
 
   it('surfaces a failed run on the turn it belongs to', async () => {
-    await useAgentStore.getState().send(SESSION, 'hi', ROOT, MODEL)
+    await useAgentStore.getState().send(SESSION, 'hi', ROOT, PROVIDER, MODEL)
 
     emit('chat.error', { message: 'ANTHROPIC_API_KEY is not set.' })
 
@@ -121,29 +122,29 @@ describe('agent-store', () => {
   it('surfaces a send that never reached the sidecar', async () => {
     mockSendAgentPrompt.mockRejectedValueOnce(new Error('sidecar is not connected'))
 
-    await useAgentStore.getState().send(SESSION, 'hi', ROOT, MODEL)
+    await useAgentStore.getState().send(SESSION, 'hi', ROOT, PROVIDER, MODEL)
 
     expect(session()?.messages[1].error).toBe('sidecar is not connected')
     expect(session()?.isRunning).toBe(false)
   })
 
   it('refuses a second prompt while a run is in flight', async () => {
-    await useAgentStore.getState().send(SESSION, 'first', ROOT, MODEL)
-    await useAgentStore.getState().send(SESSION, 'second', ROOT, MODEL)
+    await useAgentStore.getState().send(SESSION, 'first', ROOT, PROVIDER, MODEL)
+    await useAgentStore.getState().send(SESSION, 'second', ROOT, PROVIDER, MODEL)
 
     expect(mockSendAgentPrompt).toHaveBeenCalledTimes(1)
     expect(session()?.messages).toHaveLength(2)
   })
 
   it('ignores an empty prompt', async () => {
-    await useAgentStore.getState().send(SESSION, '   ', ROOT, MODEL)
+    await useAgentStore.getState().send(SESSION, '   ', ROOT, PROVIDER, MODEL)
 
     expect(mockSendAgentPrompt).not.toHaveBeenCalled()
     expect(session()).toBeUndefined()
   })
 
   it('stops the run when aborted', async () => {
-    await useAgentStore.getState().send(SESSION, 'hi', ROOT, MODEL)
+    await useAgentStore.getState().send(SESSION, 'hi', ROOT, PROVIDER, MODEL)
 
     await useAgentStore.getState().abort(SESSION)
 
@@ -153,7 +154,7 @@ describe('agent-store', () => {
   })
 
   it('surfaces a tool call that is waiting on the user', async () => {
-    await useAgentStore.getState().send(SESSION, 'write a file', ROOT, MODEL)
+    await useAgentStore.getState().send(SESSION, 'write a file', ROOT, PROVIDER, MODEL)
 
     emit('chat.approval', {
       toolCallId: 'call-1',
@@ -167,7 +168,7 @@ describe('agent-store', () => {
   })
 
   it('reports the decision and clears the prompt', async () => {
-    await useAgentStore.getState().send(SESSION, 'write a file', ROOT, MODEL)
+    await useAgentStore.getState().send(SESSION, 'write a file', ROOT, PROVIDER, MODEL)
     emit('chat.approval', { toolCallId: 'call-1', toolName: 'write_file', input: {} })
 
     await useAgentStore.getState().approve(SESSION, 'call-1', true)
@@ -177,7 +178,7 @@ describe('agent-store', () => {
   })
 
   it('carries a decline through as a decline', async () => {
-    await useAgentStore.getState().send(SESSION, 'write a file', ROOT, MODEL)
+    await useAgentStore.getState().send(SESSION, 'write a file', ROOT, PROVIDER, MODEL)
     emit('chat.approval', { toolCallId: 'call-1', toolName: 'write_file', input: {} })
 
     await useAgentStore.getState().approve(SESSION, 'call-1', false)
@@ -186,7 +187,7 @@ describe('agent-store', () => {
   })
 
   it('clears the prompt when the sidecar settles it on its own', async () => {
-    await useAgentStore.getState().send(SESSION, 'write a file', ROOT, MODEL)
+    await useAgentStore.getState().send(SESSION, 'write a file', ROOT, PROVIDER, MODEL)
     emit('chat.approval', { toolCallId: 'call-1', toolName: 'write_file', input: {} })
 
     // Fires on timeout and on abort, not just on a user decision
@@ -196,7 +197,7 @@ describe('agent-store', () => {
   })
 
   it('keeps several pending approvals distinct', async () => {
-    await useAgentStore.getState().send(SESSION, 'write two files', ROOT, MODEL)
+    await useAgentStore.getState().send(SESSION, 'write two files', ROOT, PROVIDER, MODEL)
     emit('chat.approval', { toolCallId: 'call-1', toolName: 'write_file', input: {} })
     emit('chat.approval', { toolCallId: 'call-2', toolName: 'write_file', input: {} })
 
@@ -206,7 +207,7 @@ describe('agent-store', () => {
   })
 
   it('persists transcripts but never in-flight or approval state', async () => {
-    await useAgentStore.getState().send(SESSION, 'hi', ROOT, MODEL)
+    await useAgentStore.getState().send(SESSION, 'hi', ROOT, PROVIDER, MODEL)
     emit('chat.approval', { toolCallId: 'call-1', toolName: 'write_file', input: {} })
     emit('chat.history', { messages: [{ id: 'a', role: 'user' }] })
 
@@ -247,25 +248,25 @@ describe('agent-store', () => {
       { sessionId: SESSION, messages: [], history: [{ id: 'a', role: 'user' }] }
     ])
 
-    await useAgentStore.getState().send(SESSION, 'continue', ROOT, MODEL)
-    expect(mockSendAgentPrompt).toHaveBeenLastCalledWith(SESSION, 'continue', ROOT, MODEL, [
+    await useAgentStore.getState().send(SESSION, 'continue', ROOT, PROVIDER, MODEL)
+    expect(mockSendAgentPrompt).toHaveBeenLastCalledWith(SESSION, 'continue', ROOT, PROVIDER, MODEL, [
       { id: 'a', role: 'user' }
     ])
 
     // The sidecar owns the live conversation from here on
     emit('chat.done', { text: 'ok', inputTokens: 1, outputTokens: 1 })
-    await useAgentStore.getState().send(SESSION, 'again', ROOT, MODEL)
-    expect(mockSendAgentPrompt).toHaveBeenLastCalledWith(SESSION, 'again', ROOT, MODEL, undefined)
+    await useAgentStore.getState().send(SESSION, 'again', ROOT, PROVIDER, MODEL)
+    expect(mockSendAgentPrompt).toHaveBeenLastCalledWith(SESSION, 'again', ROOT, PROVIDER, MODEL, undefined)
   })
 
   it('sends no history for a conversation that never had one', async () => {
-    await useAgentStore.getState().send(SESSION, 'hi', ROOT, MODEL)
+    await useAgentStore.getState().send(SESSION, 'hi', ROOT, PROVIDER, MODEL)
 
-    expect(mockSendAgentPrompt).toHaveBeenCalledWith(SESSION, 'hi', ROOT, MODEL, undefined)
+    expect(mockSendAgentPrompt).toHaveBeenCalledWith(SESSION, 'hi', ROOT, PROVIDER, MODEL, undefined)
   })
 
   it('marks the conversation dirty at run boundaries, not per token', async () => {
-    await useAgentStore.getState().send(SESSION, 'hi', ROOT, MODEL)
+    await useAgentStore.getState().send(SESSION, 'hi', ROOT, PROVIDER, MODEL)
     const afterSend = useAgentStore.getState().persistRevision
 
     emit('chat.delta', { text: 'a' })
@@ -279,7 +280,7 @@ describe('agent-store', () => {
   })
 
   it('re-sends the history after the session is released', async () => {
-    await useAgentStore.getState().send(SESSION, 'hi', ROOT, MODEL)
+    await useAgentStore.getState().send(SESSION, 'hi', ROOT, PROVIDER, MODEL)
     emit('chat.history', { messages: [{ id: 'a', role: 'user' }] })
     emit('chat.done', { text: 'ok', inputTokens: 1, outputTokens: 1 })
 
@@ -289,23 +290,23 @@ describe('agent-store', () => {
     expect(mockCloseAgentSession).toHaveBeenCalledWith(SESSION)
     expect(session()?.messages).toHaveLength(2)
 
-    await useAgentStore.getState().send(SESSION, 'again', ROOT, MODEL)
+    await useAgentStore.getState().send(SESSION, 'again', ROOT, PROVIDER, MODEL)
 
     // Otherwise the reopened chat shows messages the agent no longer remembers
-    expect(mockSendAgentPrompt).toHaveBeenLastCalledWith(SESSION, 'again', ROOT, MODEL, [
+    expect(mockSendAgentPrompt).toHaveBeenLastCalledWith(SESSION, 'again', ROOT, PROVIDER, MODEL, [
       { id: 'a', role: 'user' }
     ])
   })
 
   it('does not ask for a restore when there was no conversation', async () => {
     await useAgentStore.getState().release(SESSION)
-    await useAgentStore.getState().send(SESSION, 'hi', ROOT, MODEL)
+    await useAgentStore.getState().send(SESSION, 'hi', ROOT, PROVIDER, MODEL)
 
-    expect(mockSendAgentPrompt).toHaveBeenCalledWith(SESSION, 'hi', ROOT, MODEL, undefined)
+    expect(mockSendAgentPrompt).toHaveBeenCalledWith(SESSION, 'hi', ROOT, PROVIDER, MODEL, undefined)
   })
 
   it('clears a pending approval when the session is released', async () => {
-    await useAgentStore.getState().send(SESSION, 'write', ROOT, MODEL)
+    await useAgentStore.getState().send(SESSION, 'write', ROOT, PROVIDER, MODEL)
     emit('chat.approval', { toolCallId: 'call-1', toolName: 'write_file', input: {} })
 
     await useAgentStore.getState().release(SESSION)
@@ -316,7 +317,7 @@ describe('agent-store', () => {
   })
 
   it('clearing a chat also drops the sidecar session behind it', async () => {
-    await useAgentStore.getState().send(SESSION, 'hi', ROOT, MODEL)
+    await useAgentStore.getState().send(SESSION, 'hi', ROOT, PROVIDER, MODEL)
     emit('chat.history', { messages: [{ id: 'a', role: 'user' }] })
 
     await useAgentStore.getState().clear(SESSION)
@@ -328,8 +329,8 @@ describe('agent-store', () => {
   })
 
   it('keeps transcripts separate per tab', async () => {
-    await useAgentStore.getState().send(SESSION, 'first tab', ROOT, MODEL)
-    await useAgentStore.getState().send('session-2', 'second tab', ROOT, MODEL)
+    await useAgentStore.getState().send(SESSION, 'first tab', ROOT, PROVIDER, MODEL)
+    await useAgentStore.getState().send('session-2', 'second tab', ROOT, PROVIDER, MODEL)
 
     expect(useAgentStore.getState().sessions.get(SESSION)?.messages[0].text).toBe('first tab')
     expect(useAgentStore.getState().sessions.get('session-2')?.messages[0].text).toBe(

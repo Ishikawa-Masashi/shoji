@@ -8,6 +8,7 @@
 import { createTauriAgentApi } from './tauri-agent-api'
 import { createAgentSidecarClient } from './agent-sidecar-client'
 import type { AgentEventListener, AgentSidecarClient } from './agent-sidecar-client'
+import { AGENT_PROVIDERS } from '@shared/types/agent.types'
 import type { AgentApi, AgentHealth } from '@shared/types/agent.types'
 
 /** Credential and sidecar operations. The socket half is the functions below. */
@@ -28,6 +29,10 @@ export async function connectAgent(): Promise<void> {
     throw new Error(info.error ?? 'could not start the agent sidecar')
   }
   await client.connect(info.data)
+
+  // Hand over the stored keys before anyone can send. Doing it here rather than
+  // at spawn keeps the provider list in one place — the renderer's registry.
+  await nativeApi.pushCredentials(AGENT_PROVIDERS.map((provider) => provider.id))
 }
 
 /** Round-trips the sidecar, confirming the Cline SDK loaded in that process. */
@@ -45,13 +50,21 @@ export async function sendAgentPrompt(
   prompt: string,
   /** Absolute path the agent's tools are confined to — the active project. */
   workspaceRoot: string,
-  /** Chosen in settings; not a secret, so it travels with the prompt. */
+  /** Chosen in settings; neither is a secret, so both travel with the prompt. */
+  provider: string,
   model: string,
   /** Restored transcript, sent only so the sidecar can rehydrate a new session. */
   history?: unknown[]
 ): Promise<void> {
   await connectAgent()
-  await client.request('chat.send', { sessionId, prompt, workspaceRoot, model, history })
+  await client.request('chat.send', {
+    sessionId,
+    prompt,
+    workspaceRoot,
+    provider,
+    model,
+    history
+  })
 }
 
 export async function abortAgentRun(sessionId: string): Promise<void> {

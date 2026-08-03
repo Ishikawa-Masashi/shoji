@@ -4,6 +4,7 @@ import { toast } from 'sonner'
 import { agentApi } from '@/lib/agent-api'
 import { useAgentStore } from '@/stores/agent-store'
 import { useAppSettings } from '@/stores/app-settings-store'
+import { AGENT_PROVIDERS, findAgentProvider } from '@shared/types/agent.types'
 import { useUpdateAppSetting } from '@/hooks/use-app-settings'
 
 /**
@@ -15,25 +16,24 @@ import { useUpdateAppSetting } from '@/hooks/use-app-settings'
  * read back.
  */
 
-const MODELS = [
-  'claude-opus-4-7',
-  'claude-sonnet-4-6',
-  'claude-haiku-4-5-20251001'
-]
-
 export function AgentSettingsSection(): React.JSX.Element {
-  const model = useAppSettings().agentModel
+  const { agentProvider: providerId, agentModel: model } = useAppSettings()
   const updateAppSetting = useUpdateAppSetting()
+  const provider = findAgentProvider(providerId)
   const [hasApiKey, setHasApiKey] = useState<boolean | null>(null)
   const [draftKey, setDraftKey] = useState('')
   const [isSaving, setIsSaving] = useState(false)
 
   const refreshStatus = useCallback(async () => {
-    const result = await agentApi.getCredentialStatus()
+    const result = await agentApi.getCredentialStatus(providerId)
     setHasApiKey(result.success ? result.data.hasApiKey : false)
-  }, [])
+  }, [providerId])
 
+  // Each provider has its own key, so switching re-asks the keychain and drops
+  // anything half-typed for the previous one.
   useEffect(() => {
+    setHasApiKey(null)
+    setDraftKey('')
     void refreshStatus()
   }, [refreshStatus])
 
@@ -50,7 +50,7 @@ export function AgentSettingsSection(): React.JSX.Element {
     if (!draftKey.trim()) return
     setIsSaving(true)
     try {
-      const result = await agentApi.setApiKey({ apiKey: draftKey })
+      const result = await agentApi.setApiKey({ provider: providerId, apiKey: draftKey })
       if (!result.success) {
         toast.error(result.error ?? 'Could not save the API key')
         return
@@ -62,10 +62,10 @@ export function AgentSettingsSection(): React.JSX.Element {
     } finally {
       setIsSaving(false)
     }
-  }, [draftKey, refreshStatus, releaseOpenSessions])
+  }, [draftKey, providerId, refreshStatus, releaseOpenSessions])
 
   const remove = useCallback(async () => {
-    const result = await agentApi.deleteApiKey()
+    const result = await agentApi.deleteApiKey({ provider: providerId })
     if (!result.success) {
       toast.error(result.error ?? 'Could not delete the API key')
       return
@@ -73,7 +73,7 @@ export function AgentSettingsSection(): React.JSX.Element {
     await releaseOpenSessions()
     await refreshStatus()
     toast.success('API key removed')
-  }, [refreshStatus, releaseOpenSessions])
+  }, [providerId, refreshStatus, releaseOpenSessions])
 
   return (
     <section>
@@ -92,10 +92,41 @@ export function AgentSettingsSection(): React.JSX.Element {
         <div className="w-2/3 space-y-6">
           <div>
             <label
+              htmlFor="agent-provider"
+              className="block text-sm font-medium text-secondary-foreground mb-2"
+            >
+              Provider
+            </label>
+            <select
+              id="agent-provider"
+              value={providerId}
+              onChange={(event) => {
+                const next = findAgentProvider(event.target.value)
+                void updateAppSetting('agentProvider', next.id)
+                // The old model almost certainly means nothing to the new
+                // provider, so move to one that does.
+                void updateAppSetting('agentModel', next.defaultModel)
+              }}
+              className="w-full bg-secondary/50 border border-border rounded-lg px-3 py-2 text-sm text-foreground focus:ring-2 focus:ring-primary focus:border-transparent outline-none transition-shadow"
+            >
+              {AGENT_PROVIDERS.map((option) => (
+                <option key={option.id} value={option.id}>
+                  {option.label}
+                </option>
+              ))}
+            </select>
+            <p className="text-xs text-muted-foreground mt-1">
+              Each provider keeps its own key, so switching back does not ask
+              you to enter it again.
+            </p>
+          </div>
+
+          <div>
+            <label
               htmlFor="agent-api-key"
               className="block text-sm font-medium text-secondary-foreground mb-2"
             >
-              Anthropic API key
+              {provider.label} API key
             </label>
 
             {hasApiKey === null ? (
@@ -159,18 +190,22 @@ export function AgentSettingsSection(): React.JSX.Element {
             >
               Model
             </label>
-            <select
+            <input
               id="agent-model"
+              type="text"
+              list="agent-model-suggestions"
               value={model}
               onChange={(event) => void updateAppSetting('agentModel', event.target.value)}
+              spellCheck={false}
               className="w-full bg-secondary/50 border border-border rounded-lg px-3 py-2 text-sm text-foreground focus:ring-2 focus:ring-primary focus:border-transparent outline-none transition-shadow"
-            >
-              {MODELS.map((option) => (
-                <option key={option} value={option}>
-                  {option}
-                </option>
+            />
+            {/* Free text with suggestions: model catalogues change faster than
+                this app ships, and a fixed list could not express a new one. */}
+            <datalist id="agent-model-suggestions">
+              {provider.models.map((option) => (
+                <option key={option} value={option} />
               ))}
-            </select>
+            </datalist>
             <p className="text-xs text-muted-foreground mt-1">
               Applies to conversations started after the change.
             </p>

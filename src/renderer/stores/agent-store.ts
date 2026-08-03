@@ -49,6 +49,7 @@ interface AgentState {
     sessionId: string,
     prompt: string,
     workspaceRoot: string,
+    provider: string,
     model: string
   ) => Promise<void>
   abort: (sessionId: string) => Promise<void>
@@ -222,6 +223,7 @@ export const useAgentStore = create<AgentState>((set, get) => {
       sessionId: string,
       prompt: string,
       workspaceRoot: string,
+      provider: string,
       model: string
     ): Promise<void> => {
       const trimmed = prompt.trim()
@@ -250,7 +252,7 @@ export const useAgentStore = create<AgentState>((set, get) => {
         if (history) {
           updateSession(sessionId, (current) => ({ ...current, needsRestore: false }))
         }
-        await sendAgentPrompt(sessionId, trimmed, workspaceRoot, model, history)
+        await sendAgentPrompt(sessionId, trimmed, workspaceRoot, provider, model, history)
       } catch (cause) {
         updateStreamingMessage(sessionId, (message) => ({
           ...message,

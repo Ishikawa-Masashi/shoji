@@ -1,30 +1,27 @@
 /**
- * The agent's credentials, held in memory only.
+ * The agent's API keys, held in memory only.
  *
- * Rust owns the durable copy (the OS keychain) and pushes it down stdin; this
- * process never writes them anywhere. The environment is still read as a
- * fallback so `ANTHROPIC_API_KEY=… bun run sidecar/index.ts` keeps working in
- * development.
+ * Rust owns the durable copy (the OS keychain) and pushes every stored key down
+ * stdin; this process never writes them anywhere. Keeping them all here means
+ * switching provider in settings costs nothing — the key is already present.
+ *
+ * The environment is still read as a fallback so
+ * `ANTHROPIC_API_KEY=… bun run sidecar/index.ts` keeps working in development.
  */
-import type { SidecarCredentials } from './protocol'
 
-const DEFAULT_PROVIDER = 'anthropic'
+let pushedKeys: Record<string, string> = {}
 
-let pushed: SidecarCredentials | null = null
-
-export function setCredentials(next: SidecarCredentials): void {
-  pushed = next
+export function setCredentials(keys: Record<string, string>): void {
+  pushedKeys = keys
 }
 
-export function clearCredentials(): void {
-  pushed = null
-}
+/** The key for `provider`, or null when none is stored. */
+export function apiKeyFor(provider: string): string | null {
+  const pushed = pushedKeys[provider]
+  if (pushed) return pushed
 
-/** The credentials a new session should use, or null when there is no key. */
-export function currentCredentials(): SidecarCredentials | null {
-  if (pushed?.apiKey) return pushed
-
-  const apiKey = process.env.ANTHROPIC_API_KEY
-  if (!apiKey) return null
-  return { provider: process.env.TERMUL_AGENT_PROVIDER ?? DEFAULT_PROVIDER, apiKey }
+  if (provider === 'anthropic' && process.env.ANTHROPIC_API_KEY) {
+    return process.env.ANTHROPIC_API_KEY
+  }
+  return null
 }

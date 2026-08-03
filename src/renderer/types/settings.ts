@@ -67,7 +67,11 @@ export interface AppSettings {
 	 * beside your code, not instead of the explorer.
 	 */
 	rightSidebarVisible: boolean;
-	/** Model the agent talks to. The API key lives in the OS keychain, not here. */
+	/**
+	 * Provider and model the agent talks to. Neither is secret — the API key
+	 * lives in the OS keychain, never here.
+	 */
+	agentProvider: string;
 	agentModel: string;
 	/**
 	 * Which tool view the sidebar shows. One choice, so it is one setting —
@@ -155,6 +159,7 @@ export const DEFAULT_APP_SETTINGS: AppSettings = {
 	sidebarVisible: true,
 	sidebarView: "explorer",
 	rightSidebarVisible: false,
+	agentProvider: "anthropic",
 	agentModel: "claude-sonnet-4-6",
 	// The dock is the only host for terminals, so it starts open
 	terminalPanelVisible: true,

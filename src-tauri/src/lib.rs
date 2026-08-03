@@ -720,6 +720,7 @@ pub fn run() {
             // Agent sidecar commands
             commands::agent_sidecar_info,
             commands::agent_credentials_status,
+            commands::agent_credentials_push,
             commands::agent_credentials_set,
             commands::agent_credentials_delete,
             // Browser tab commands

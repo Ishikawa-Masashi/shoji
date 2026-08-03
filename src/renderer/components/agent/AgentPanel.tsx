@@ -25,7 +25,7 @@ export function AgentPanel({ sessionId, isVisible }: AgentPanelProps): React.JSX
   // The agent's tools are confined to the open project, not to wherever the app
   // process happens to be running.
   const workspaceRoot = useActiveProject()?.path ?? ''
-  const model = useAppSettings().agentModel
+  const { agentProvider: provider, agentModel: model } = useAppSettings()
   const { messages, isRunning, approvals } = useAgentSession(sessionId)
   const { send, abort, approve, release } = useAgentActions()
   const [draft, setDraft] = useState('')
@@ -61,8 +61,8 @@ export function AgentPanel({ sessionId, isVisible }: AgentPanelProps): React.JSX
     const prompt = draft
     if (!prompt.trim() || isRunning || !workspaceRoot) return
     setDraft('')
-    void send(sessionId, prompt, workspaceRoot, model)
-  }, [draft, isRunning, model, send, sessionId, workspaceRoot])
+    void send(sessionId, prompt, workspaceRoot, provider, model)
+  }, [draft, isRunning, model, provider, send, sessionId, workspaceRoot])
 
   return (
     <div

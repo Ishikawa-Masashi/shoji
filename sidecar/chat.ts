@@ -8,7 +8,7 @@
  */
 import { Agent } from '@cline/sdk'
 import { createApprovalRegistry } from './approvals'
-import { currentCredentials } from './credentials'
+import { apiKeyFor } from './credentials'
 import { createWorkspaceTools } from './tools'
 import type { AgentChatEvent } from '../src/shared/types/agent.types'
 
@@ -19,8 +19,8 @@ const SYSTEM_PROMPT = [
 ].join(' ')
 
 export class MissingApiKeyError extends Error {
-  constructor() {
-    super('No API key is set. Add one in Settings → Agent.')
+  constructor(provider: string) {
+    super(`No API key is set for ${provider}. Add one in Settings → Agent.`)
     this.name = 'MissingApiKeyError'
   }
 }
@@ -37,14 +37,15 @@ export interface ChatSession {
 export function createChatSession(
   sessionId: string,
   workspaceRoot: string,
-  /** Chosen in settings; not a secret, so it rides with the request. */
+  /** Chosen in settings; neither is a secret, so both ride with the request. */
+  provider: string,
   model: string,
   emit: Emit,
   /** Transcript from a previous app run, as emitted by `chat.history`. */
   history?: unknown[]
 ): ChatSession {
-  const credentials = currentCredentials()
-  if (!credentials) throw new MissingApiKeyError()
+  const apiKey = apiKeyFor(provider)
+  if (!apiKey) throw new MissingApiKeyError(provider)
 
   let nextApprovalId = 0
   const approvals = createApprovalRegistry({
@@ -53,9 +54,9 @@ export function createChatSession(
   })
 
   const agent = new Agent({
-    providerId: credentials.provider,
+    providerId: provider,
     modelId: model,
-    apiKey: credentials.apiKey,
+    apiKey,
     systemPrompt: SYSTEM_PROMPT,
     // The gate lives in the tools rather than in the SDK's policy table, so a
     // renamed tool or a changed default cannot quietly un-gate a write.

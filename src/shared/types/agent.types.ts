@@ -140,6 +140,82 @@ export interface AgentMessage {
   error?: string
 }
 
+/**
+ * Providers offered in settings.
+ *
+ * The SDK accepts ~180; these are the ones usable with nothing but an API key.
+ * Anything needing extra configuration (Bedrock and Vertex want cloud
+ * credentials, `openai-compatible` wants a base URL) is left out until there is
+ * UI for it.
+ *
+ * Model is a free-text field rather than a fixed list: catalogues change faster
+ * than this app ships, and a stale dropdown that cannot express a new model is
+ * worse than typing one. `models` are suggestions, not limits.
+ */
+export interface AgentProvider {
+  /** Passed to the SDK as `providerId`, and used as the keychain account. */
+  id: string
+  label: string
+  defaultModel: string
+  models: string[]
+}
+
+export const AGENT_PROVIDERS: AgentProvider[] = [
+  {
+    id: 'anthropic',
+    label: 'Anthropic',
+    defaultModel: 'claude-sonnet-4-6',
+    models: ['claude-opus-4-7', 'claude-sonnet-4-6', 'claude-haiku-4-5-20251001']
+  },
+  {
+    id: 'openai-native',
+    label: 'OpenAI',
+    defaultModel: 'gpt-5.5',
+    models: ['gpt-5.5', 'gpt-5.1', 'o4-mini']
+  },
+  {
+    id: 'gemini',
+    label: 'Google Gemini',
+    defaultModel: 'gemini-3.1-pro-preview',
+    models: ['gemini-3.1-pro-preview', 'gemini-2.5-flash']
+  },
+  {
+    id: 'openrouter',
+    label: 'OpenRouter',
+    defaultModel: 'anthropic/claude-sonnet-4.6',
+    models: ['anthropic/claude-sonnet-4.6', 'openai/gpt-5.5']
+  },
+  {
+    id: 'deepseek',
+    label: 'DeepSeek',
+    defaultModel: 'deepseek-chat',
+    models: ['deepseek-chat', 'deepseek-reasoner']
+  },
+  { id: 'xai', label: 'xAI', defaultModel: 'grok-4', models: ['grok-4'] },
+  {
+    id: 'groq',
+    label: 'Groq',
+    defaultModel: 'llama-3.3-70b-versatile',
+    models: ['llama-3.3-70b-versatile']
+  },
+  {
+    id: 'mistral',
+    label: 'Mistral',
+    defaultModel: 'mistral-large-latest',
+    models: ['mistral-large-latest']
+  },
+  {
+    id: 'moonshot',
+    label: 'Moonshot',
+    defaultModel: 'kimi-k2.5',
+    models: ['kimi-k2.5']
+  }
+]
+
+export function findAgentProvider(id: string): AgentProvider {
+  return AGENT_PROVIDERS.find((provider) => provider.id === id) ?? AGENT_PROVIDERS[0]
+}
+
 /** Whether a key is stored. The key itself never leaves the keychain. */
 export interface AgentCredentialStatus {
   provider: string
@@ -149,8 +225,13 @@ export interface AgentCredentialStatus {
 export interface AgentApi {
   /** Start the sidecar if needed and return how to reach it. */
   getSidecarInfo: () => Promise<IpcResult<AgentSidecarInfo>>
-  getCredentialStatus: (provider?: string) => Promise<IpcResult<AgentCredentialStatus>>
+  getCredentialStatus: (provider: string) => Promise<IpcResult<AgentCredentialStatus>>
   /** Store a key in the OS keychain and hand it to the sidecar. */
-  setApiKey: (input: { provider?: string; apiKey: string }) => Promise<IpcResult<void>>
-  deleteApiKey: (input?: { provider?: string }) => Promise<IpcResult<void>>
+  setApiKey: (input: { provider: string; apiKey: string }) => Promise<IpcResult<void>>
+  deleteApiKey: (input: { provider: string }) => Promise<IpcResult<void>>
+  /**
+   * Hand the sidecar every stored key, so switching provider in settings needs
+   * no round trip through the keychain.
+   */
+  pushCredentials: (providers: string[]) => Promise<IpcResult<void>>
 }

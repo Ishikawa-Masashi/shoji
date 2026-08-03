@@ -11,7 +11,7 @@
 import { CORE_BUILD_VERSION } from '@cline/sdk'
 import { isAbsolute } from 'node:path'
 import { createChatSession } from './chat'
-import { clearCredentials, setCredentials } from './credentials'
+import { setCredentials } from './credentials'
 import { CREDENTIALS_PREFIX, READY_PREFIX } from './protocol'
 import type { ChatSession } from './chat'
 import type {
@@ -89,10 +89,18 @@ const handlers: Record<string, Handler> = {
       }
       // Throws when credentials are missing, which surfaces as a failed
       // response rather than a silent dead chat.
-      const model = typeof args.model === 'string' && args.model ? args.model : ''
-      if (!model) throw new Error('model is required')
+      const provider = typeof args.provider === 'string' ? args.provider : ''
+      const model = typeof args.model === 'string' ? args.model : ''
+      if (!provider || !model) throw new Error('provider and model are required')
       const history = Array.isArray(args.history) ? args.history : undefined
-      session = createChatSession(sessionId, workspaceRoot, model, broadcast, history)
+      session = createChatSession(
+        sessionId,
+        workspaceRoot,
+        provider,
+        model,
+        broadcast,
+        history
+      )
       sessions.set(sessionId, session)
     }
 
@@ -230,14 +238,11 @@ process.stdin.on('data', (chunk: Buffer | string) => {
     newline = stdinBuffer.indexOf('\n')
 
     if (!line.startsWith(CREDENTIALS_PREFIX)) continue
-    const payload = line.slice(CREDENTIALS_PREFIX.length)
     try {
-      const parsed = JSON.parse(payload) as { apiKey?: string }
-      if (parsed.apiKey) {
-        setCredentials(parsed as Parameters<typeof setCredentials>[0])
-      } else {
-        clearCredentials()
+      const parsed = JSON.parse(line.slice(CREDENTIALS_PREFIX.length)) as {
+        keys?: Record<string, string>
       }
+      setCredentials(parsed.keys ?? {})
     } catch {
       // A malformed line is not worth killing the sidecar over.
     }

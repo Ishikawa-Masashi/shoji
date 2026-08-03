@@ -1,7 +1,8 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 
-const { mockGetSidecarInfo, mockClient } = vi.hoisted(() => ({
+const { mockGetSidecarInfo, mockPushCredentials, mockClient } = vi.hoisted(() => ({
   mockGetSidecarInfo: vi.fn(),
+  mockPushCredentials: vi.fn(() => Promise.resolve({ success: true, data: undefined })),
   mockClient: {
     connect: vi.fn(() => Promise.resolve()),
     request: vi.fn(),
@@ -12,7 +13,10 @@ const { mockGetSidecarInfo, mockClient } = vi.hoisted(() => ({
 }))
 
 vi.mock('./tauri-agent-api', () => ({
-  createTauriAgentApi: () => ({ getSidecarInfo: mockGetSidecarInfo })
+  createTauriAgentApi: () => ({
+    getSidecarInfo: mockGetSidecarInfo,
+    pushCredentials: mockPushCredentials
+  })
 }))
 
 vi.mock('./agent-sidecar-client', () => ({
@@ -35,6 +39,15 @@ describe('agent-api', () => {
 
     expect(mockGetSidecarInfo).toHaveBeenCalledTimes(1)
     expect(mockClient.connect).toHaveBeenCalledWith(info)
+  })
+
+  it('hands the stored keys over before anyone can send', async () => {
+    await connectAgent()
+
+    // Otherwise the first prompt races the credentials and fails as unkeyed
+    expect(mockPushCredentials).toHaveBeenCalledWith(
+      expect.arrayContaining(['anthropic'])
+    )
   })
 
   it('does not restart the sidecar once connected', async () => {

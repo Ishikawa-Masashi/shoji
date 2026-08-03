@@ -24,7 +24,7 @@ export interface SidecarReady {
  */
 export const CREDENTIALS_PREFIX = 'TERMUL_SIDECAR_CREDENTIALS '
 
+/** Every stored API key, by provider id. Absent means "no key for that one". */
 export interface SidecarCredentials {
-  provider: string
-  apiKey: string
+  keys: Record<string, string>
 }

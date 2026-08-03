@@ -333,8 +333,16 @@ the webview: the renderer can store a key, ask whether one exists, and delete
 it, but cannot read one back. `Settings → Agent` is written against exactly that
 surface, which is why the field reports "a key is stored" instead of showing it.
 
-The model is not a secret, so it is an ordinary setting (`agentModel`) and rides
-with each `chat.send` rather than through the credential channel.
+Provider and model are not secrets, so they are ordinary settings
+(`agentProvider`, `agentModel`) and ride with each `chat.send`. Keys are stored
+per provider — the keychain account is the provider id — and Rust pushes *all*
+of them at once, so switching provider in settings needs no keychain round trip
+and nothing to re-push. The provider list lives only in the renderer
+(`AGENT_PROVIDERS`); Rust receives it as an argument rather than repeating it.
+
+The model field is free text with suggestions rather than a fixed list: model
+catalogues change faster than this app ships, and a dropdown that cannot express
+a new model is worse than typing one.
 
 Changing or removing a key has to release open sessions: an `Agent` already
 built holds the old key, so the settings screen calls `release` on every session
