@@ -71,7 +71,7 @@ import {
 } from "@/lib/api";
 import {
 	useKeyboardShortcutsStore,
-	matchesShortcut,
+	resolveShortcutId,
 	formatKeyForDisplay,
 } from "@/stores/keyboard-shortcuts-store";
 import { isMac } from "@/lib/platform";
@@ -494,54 +494,193 @@ export default function WorkspaceLayout(): React.JSX.Element {
 				e.target,
 			);
 
-			// Save File (Ctrl+S / ⌘+S) — should work even in editors
-			if (matchesShortcut(e, getActiveKey("saveFile"))) {
-				e.preventDefault();
-				if (activeTab?.type === "editor") {
-					useEditorStore.getState().saveFile(activeTab.filePath);
-				}
-				return;
-			}
+			// One place decides which shortcut a keystroke is, so this handler only
+			// decides what each one does. Chord support lands in the resolver.
+			const shortcutId = resolveShortcutId(e, shortcuts);
 
-			// Close Tab (Ctrl+W / ⌘+W)
-			// On macOS: ⌘+W closes tab, Ctrl+W is forwarded to shell (backward-kill-word)
-			// On Windows/Linux: Ctrl+W closes tab
-			if (matchesShortcut(e, getActiveKey("closeTab"))) {
-				e.preventDefault();
-				// Focus inside the dock closes that terminal — the panel owns the
-				// flow, including the close confirmation.
-				if (isInTerminal) {
-					if (activeTerminalId) {
-						useTerminalPanelStore
-							.getState()
-							.requestCloseTerminal(activeTerminalId);
+			switch (shortcutId) {
+				// Works even in editors: saving is what you want mid-edit
+				case "saveFile":
+					e.preventDefault();
+					if (activeTab?.type === "editor") {
+						useEditorStore.getState().saveFile(activeTab.filePath);
 					}
 					return;
-				}
-				if (activeTab?.type === "editor") {
-					const fileState = useEditorStore
-						.getState()
-						.openFiles.get(activeTab.filePath);
-					if (fileState?.isDirty) {
-						setDirtyCloseFilePath(activeTab.filePath);
-					} else {
-						const didClose = useEditorStore
-							.getState()
-							.closeFileIfIdle(activeTab.filePath);
-						if (didClose) {
-							useWorkspaceStore.getState().removeTab(activeTab.id);
+
+				// On macOS ⌘+W closes the tab; Ctrl+W stays with the shell
+				// (backward-kill-word), which matchesShortcut already enforces.
+				case "closeTab":
+					e.preventDefault();
+					// Focus inside the dock closes that terminal — the panel owns the
+					// flow, including the close confirmation.
+					if (isInTerminal) {
+						if (activeTerminalId) {
+							useTerminalPanelStore
+								.getState()
+								.requestCloseTerminal(activeTerminalId);
 						}
+						return;
 					}
-				} else if (activeTab?.type === "browser") {
-					useBrowserSessionStore.getState().removeTab(activeTab.browserTabId);
-					useWorkspaceStore.getState().removeTab(activeTab.id);
+					if (activeTab?.type === "editor") {
+						const fileState = useEditorStore
+							.getState()
+							.openFiles.get(activeTab.filePath);
+						if (fileState?.isDirty) {
+							setDirtyCloseFilePath(activeTab.filePath);
+						} else {
+							const didClose = useEditorStore
+								.getState()
+								.closeFileIfIdle(activeTab.filePath);
+							if (didClose) {
+								useWorkspaceStore.getState().removeTab(activeTab.id);
+							}
+						}
+					} else if (activeTab?.type === "browser") {
+						useBrowserSessionStore.getState().removeTab(activeTab.browserTabId);
+						useWorkspaceStore.getState().removeTab(activeTab.id);
+					}
+					return;
+
+				// Open the filer. It is a workspace tab, not a sidebar view, so it
+				// does not go through the switcher below.
+				case "toggleFiler":
+					if (!isInEditor && !isInInput && !isInTerminal) {
+						e.preventDefault();
+						handleOpenFiler();
+					}
+					return;
+
+				// Open or close the sidebar, keeping its current view
+				case "sidebarToggle":
+					if (!isInEditor && !isInInput) {
+						e.preventDefault();
+						e.stopPropagation();
+						void toggleSidebar().catch((error) => {
+							toast.error(
+								error instanceof Error
+									? error.message
+									: "Failed to update sidebar visibility",
+							);
+						});
+					}
+					return;
+
+				// Like the sidebar toggle, this works from terminal focus too (the
+				// terminal passthrough lets it through).
+				case "toggleTerminalPanel":
+					e.preventDefault();
+					e.stopPropagation();
+					void updatePanelVisibility(
+						"terminalPanelVisible",
+						!isTerminalPanelVisible,
+					).catch((error) => {
+						toast.error(
+							error instanceof Error
+								? error.message
+								: "Failed to update terminal panel visibility",
+						);
+					});
+					return;
+
+				// ── Global: reachable while typing in an editor, browser or terminal ──
+				case "commandPalette":
+				case "commandPaletteAlt":
+					e.preventDefault();
+					e.stopPropagation();
+					if (document.activeElement instanceof HTMLElement) {
+						document.activeElement.blur();
+					}
+					setIsCommandPaletteOpen(true);
+					return;
+
+				case "commandHistory":
+					e.preventDefault();
+					e.stopPropagation();
+					if (activeProjectId) {
+						if (document.activeElement instanceof HTMLElement) {
+							document.activeElement.blur();
+						}
+						setIsCommandHistoryOpen(true);
+					}
+					return;
+
+				case "newProject":
+					e.preventDefault();
+					e.stopPropagation();
+					if (document.activeElement instanceof HTMLElement) {
+						document.activeElement.blur();
+					}
+					setIsNewProjectModalOpen(true);
+					return;
+
+				// Opens in the terminal dock, workspace only
+				case "newTerminal":
+					if (!isWorkspaceRoute) return;
+					e.preventDefault();
+					e.stopPropagation();
+					void createPanelTerminal();
+					return;
+
+				case "newBrowserTab":
+					if (!isWorkspaceRoute) return;
+					e.preventDefault();
+					e.stopPropagation();
+					handleNewBrowserTab();
+					return;
+
+				case "nextTerminal":
+					e.preventDefault();
+					e.stopPropagation();
+					cycleTab("next");
+					return;
+
+				case "prevTerminal":
+					e.preventDefault();
+					e.stopPropagation();
+					cycleTab("prev");
+					return;
+
+				case "zoomIn": {
+					e.preventDefault();
+					e.stopPropagation();
+					const newSize = Math.min(fontSize + 1, 24);
+					if (newSize !== fontSize) updateAppSetting("terminalFontSize", newSize);
+					return;
 				}
-				return;
+
+				case "zoomOut": {
+					e.preventDefault();
+					e.stopPropagation();
+					const newSize = Math.max(fontSize - 1, 10);
+					if (newSize !== fontSize) updateAppSetting("terminalFontSize", newSize);
+					return;
+				}
+
+				case "zoomReset":
+					e.preventDefault();
+					e.stopPropagation();
+					if (fontSize !== DEFAULT_APP_SETTINGS.terminalFontSize) {
+						updateAppSetting(
+							"terminalFontSize",
+							DEFAULT_APP_SETTINGS.terminalFontSize,
+						);
+					}
+					return;
+
+				// Handled at pane level; swallowed here so the browser does not
+				// open its own find bar.
+				case "terminalSearch":
+					if (isWorkspaceRoute) {
+						e.preventDefault();
+						e.stopPropagation();
+					}
+					return;
 			}
 
-			// Switch the sidebar to a tool view — skip when in editor/input/terminal
-			const requestedView = sidebarViews.find((view) =>
-				matchesShortcut(e, getActiveKey(view.shortcutId)),
+			// Sidebar tool views come from a registry, so they are matched by the
+			// ids it declares rather than listed above.
+			const requestedView = sidebarViews.find(
+				(view) => view.shortcutId === shortcutId,
 			);
 			if (requestedView) {
 				if (!isInEditor && !isInInput && !isInTerminal) {
@@ -557,153 +696,7 @@ export default function WorkspaceLayout(): React.JSX.Element {
 				return;
 			}
 
-			// Open the filer (Ctrl+Shift+D / ⌘+Shift+D). It is a workspace tab, not
-			// a sidebar view, so it does not go through the switcher above.
-			if (matchesShortcut(e, getActiveKey("toggleFiler"))) {
-				if (!isInEditor && !isInInput && !isInTerminal) {
-					e.preventDefault();
-					handleOpenFiler();
-				}
-				return;
-			}
-
-			// Open or close the sidebar (Ctrl+B / ⌘+B), keeping its current view
-			if (matchesShortcut(e, getActiveKey("sidebarToggle"))) {
-				if (!isInEditor && !isInInput) {
-					e.preventDefault();
-					e.stopPropagation();
-					void toggleSidebar().catch((error) => {
-						toast.error(
-							error instanceof Error
-								? error.message
-								: "Failed to update sidebar visibility",
-						);
-					});
-				}
-				return;
-			}
-
-			// Toggle Terminal Panel (Ctrl+J / ⌘+J) — like the sidebar toggle, this
-			// works from terminal focus too (the terminal passthrough lets it through).
-			if (matchesShortcut(e, getActiveKey("toggleTerminalPanel"))) {
-				e.preventDefault();
-				e.stopPropagation();
-				void updatePanelVisibility(
-					"terminalPanelVisible",
-					!isTerminalPanelVisible,
-				).catch((error) => {
-					toast.error(
-						error instanceof Error
-							? error.message
-							: "Failed to update terminal panel visibility",
-					);
-				});
-				return;
-			}
-
-			// ── Global shortcuts — work from any focus context ────────────────
-			// These must be checked before the isInInput/isInEditor guard.
-			// They open overlays or perform workspace actions that should be
-			// reachable while typing in the editor, browser, or terminal.
-
-			// Command palette (Ctrl+K / Ctrl+Shift+P)
-			if (
-				matchesShortcut(e, getActiveKey("commandPalette")) ||
-				matchesShortcut(e, getActiveKey("commandPaletteAlt"))
-			) {
-				e.preventDefault();
-				e.stopPropagation();
-				if (document.activeElement instanceof HTMLElement) {
-					document.activeElement.blur();
-				}
-				setIsCommandPaletteOpen(true);
-				return;
-			}
-
-			// Command history (Ctrl+R)
-			if (matchesShortcut(e, getActiveKey("commandHistory"))) {
-				e.preventDefault();
-				e.stopPropagation();
-				if (activeProjectId) {
-					if (document.activeElement instanceof HTMLElement) {
-						document.activeElement.blur();
-					}
-					setIsCommandHistoryOpen(true);
-				}
-				return;
-			}
-
-			// New project (Ctrl+N)
-			if (matchesShortcut(e, getActiveKey("newProject"))) {
-				e.preventDefault();
-				e.stopPropagation();
-				if (document.activeElement instanceof HTMLElement) {
-					document.activeElement.blur();
-				}
-				setIsNewProjectModalOpen(true);
-				return;
-			}
-
-			// New terminal (Ctrl+T) — opens in the terminal dock, workspace only
-			if (matchesShortcut(e, getActiveKey("newTerminal"))) {
-				if (!isWorkspaceRoute) return;
-				e.preventDefault();
-				e.stopPropagation();
-				void createPanelTerminal();
-				return;
-			}
-
-			// New browser tab (Ctrl+Shift+N) - workspace only
-			if (matchesShortcut(e, getActiveKey("newBrowserTab"))) {
-				if (!isWorkspaceRoute) return;
-				e.preventDefault();
-				e.stopPropagation();
-				handleNewBrowserTab();
-				return;
-			}
-
-			// Tab cycling (Ctrl+PageDown / Ctrl+PageUp)
-			if (matchesShortcut(e, getActiveKey("nextTerminal"))) {
-				e.preventDefault();
-				e.stopPropagation();
-				cycleTab("next");
-				return;
-			}
-			if (matchesShortcut(e, getActiveKey("prevTerminal"))) {
-				e.preventDefault();
-				e.stopPropagation();
-				cycleTab("prev");
-				return;
-			}
-
-			// Zoom in/out/reset
-			if (matchesShortcut(e, getActiveKey("zoomIn"))) {
-				e.preventDefault();
-				e.stopPropagation();
-				const newSize = Math.min(fontSize + 1, 24);
-				if (newSize !== fontSize) updateAppSetting("terminalFontSize", newSize);
-				return;
-			}
-			if (matchesShortcut(e, getActiveKey("zoomOut"))) {
-				e.preventDefault();
-				e.stopPropagation();
-				const newSize = Math.max(fontSize - 1, 10);
-				if (newSize !== fontSize) updateAppSetting("terminalFontSize", newSize);
-				return;
-			}
-			if (matchesShortcut(e, getActiveKey("zoomReset"))) {
-				e.preventDefault();
-				e.stopPropagation();
-				if (fontSize !== DEFAULT_APP_SETTINGS.terminalFontSize) {
-					updateAppSetting(
-						"terminalFontSize",
-						DEFAULT_APP_SETTINGS.terminalFontSize,
-					);
-				}
-				return;
-			}
-
-			// Cmd/Ctrl + 1-9 for project switching
+			// Project switching is positional rather than a registered shortcut.
 			if (
 				(e.metaKey || e.ctrlKey) &&
 				!e.shiftKey &&
@@ -715,16 +708,6 @@ export default function WorkspaceLayout(): React.JSX.Element {
 				if (projects[index]) selectProject(projects[index].id);
 				return;
 			}
-
-			// ── Below this: only runs when NOT in input/editor ────────────────
-			// Terminal search (Ctrl+F) - handled at pane level
-			if (matchesShortcut(e, getActiveKey("terminalSearch"))) {
-				if (isWorkspaceRoute) {
-					e.preventDefault();
-					e.stopPropagation();
-				}
-				return;
-			}
 		};
 
 		window.addEventListener("keydown", handleKeyDown);
@@ -734,7 +717,7 @@ export default function WorkspaceLayout(): React.JSX.Element {
 		selectProject,
 		activeProjectId,
 		activeTerminalId,
-		getActiveKey,
+		shortcuts,
 		fontSize,
 		updateAppSetting,
 		isWorkspaceRoute,

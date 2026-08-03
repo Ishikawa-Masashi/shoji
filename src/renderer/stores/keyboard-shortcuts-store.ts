@@ -189,3 +189,60 @@ export function matchesShortcut(e: KeyboardEvent, shortcutKey: string): boolean 
 
   return false
 }
+
+/**
+ * The order a keystroke is offered to shortcuts. First match wins.
+ *
+ * This used to be implicit in the order of an if-chain in WorkspaceLayout,
+ * which meant priority could shift by moving a block. Two shortcuts only
+ * compete when the user binds both to one key, but that is exactly when the
+ * resolution needs to be predictable — and stated somewhere a reader can find.
+ *
+ * Ids missing from this list still resolve, at the lowest priority, so adding a
+ * shortcut cannot silently make it unreachable.
+ */
+export const SHORTCUT_PRIORITY: readonly string[] = [
+  'saveFile',
+  'closeTab',
+  'toggleFileExplorer',
+  'toggleSourceControl',
+  'toggleFiler',
+  'sidebarToggle',
+  'toggleTerminalPanel',
+  'commandPalette',
+  'commandPaletteAlt',
+  'commandHistory',
+  'newProject',
+  'newTerminal',
+  'newBrowserTab',
+  'nextTerminal',
+  'prevTerminal',
+  'zoomIn',
+  'zoomOut',
+  'zoomReset',
+  'terminalSearch'
+]
+
+/**
+ * Which shortcut, if any, a keystroke triggers.
+ *
+ * One place resolves a key to an id, so callers switch on the result instead of
+ * each testing every shortcut themselves. That also gives the chord support
+ * planned next a single seam to hold its pending state in.
+ */
+export function resolveShortcutId(
+  e: KeyboardEvent,
+  shortcuts: KeyboardShortcutsConfig
+): string | null {
+  const ranked = [
+    ...SHORTCUT_PRIORITY.filter((id) => id in shortcuts),
+    ...Object.keys(shortcuts).filter((id) => !SHORTCUT_PRIORITY.includes(id))
+  ]
+
+  for (const id of ranked) {
+    const shortcut = shortcuts[id]
+    const activeKey = shortcut.customKey ?? shortcut.defaultKey
+    if (activeKey && matchesShortcut(e, activeKey)) return id
+  }
+  return null
+}

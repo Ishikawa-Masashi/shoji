@@ -1,5 +1,13 @@
 import { describe, it, expect, beforeEach, vi } from 'vitest'
-import { useKeyboardShortcutsStore, findConflictingShortcut, normalizeKeyEvent, formatKeyForDisplay, matchesShortcut } from './keyboard-shortcuts-store'
+import {
+  useKeyboardShortcutsStore,
+  findConflictingShortcut,
+  normalizeKeyEvent,
+  formatKeyForDisplay,
+  matchesShortcut,
+  resolveShortcutId,
+  SHORTCUT_PRIORITY
+} from './keyboard-shortcuts-store'
 import { DEFAULT_KEYBOARD_SHORTCUTS } from '@/types/settings'
 
 describe('keyboard-shortcuts-store', () => {
@@ -273,5 +281,86 @@ describe('matchesShortcut', () => {
     if (currentIsMac) return // tested in shell passthrough guard test
     const event = new KeyboardEvent('keydown', { key: 'k', ctrlKey: true })
     expect(matchesShortcut(event, 'ctrl+k')).toBe(true)
+  })
+})
+
+
+describe('resolveShortcutId', () => {
+  beforeEach(() => {
+    // This suite customises bindings, so each test starts from the defaults.
+    useKeyboardShortcutsStore.setState({
+      shortcuts: Object.fromEntries(
+        Object.entries(DEFAULT_KEYBOARD_SHORTCUTS).map(([id, shortcut]) => [
+          id,
+          { ...shortcut }
+        ])
+      ),
+      isLoaded: false
+    })
+  })
+
+  // Platform-independent: metaKey normalises to 'cmd', which matches the
+  // stored 'ctrl+…' on macOS and is aliased on other platforms via ctrlKey.
+  function press(key: string, extra: KeyboardEventInit = {}): KeyboardEvent {
+    return new KeyboardEvent('keydown', { key, ctrlKey: true, metaKey: true, ...extra })
+  }
+
+  it('names the shortcut a keystroke triggers', () => {
+    const { shortcuts } = useKeyboardShortcutsStore.getState()
+
+    expect(resolveShortcutId(press('k'), shortcuts)).toBe('commandPalette')
+    expect(resolveShortcutId(press('s'), shortcuts)).toBe('saveFile')
+    expect(resolveShortcutId(press('b'), shortcuts)).toBe('sidebarToggle')
+  })
+
+  it('returns null for a key no shortcut claims', () => {
+    const { shortcuts } = useKeyboardShortcutsStore.getState()
+
+    expect(resolveShortcutId(new KeyboardEvent('keydown', { key: 'q' }), shortcuts)).toBeNull()
+  })
+
+  it('honours a customised key instead of the default', () => {
+    useKeyboardShortcutsStore.getState().updateShortcut('newProject', 'ctrl+shift+m')
+    const { shortcuts } = useKeyboardShortcutsStore.getState()
+
+    expect(resolveShortcutId(press('m', { shiftKey: true }), shortcuts)).toBe('newProject')
+    // The default no longer resolves to it
+    expect(resolveShortcutId(press('n'), shortcuts)).not.toBe('newProject')
+  })
+
+  it('resolves a contested key by declared priority, not object order', () => {
+    // Two shortcuts on one key is a user-config mistake, but it must resolve
+    // the same way every time.
+    useKeyboardShortcutsStore.getState().updateShortcut('commandHistory', 'ctrl+s')
+    const { shortcuts } = useKeyboardShortcutsStore.getState()
+
+    // saveFile precedes commandHistory in SHORTCUT_PRIORITY
+    expect(SHORTCUT_PRIORITY.indexOf('saveFile')).toBeLessThan(
+      SHORTCUT_PRIORITY.indexOf('commandHistory')
+    )
+    expect(resolveShortcutId(press('s'), shortcuts)).toBe('saveFile')
+  })
+
+  it('still resolves a shortcut that is not in the priority list', () => {
+    const shortcuts = {
+      ...useKeyboardShortcutsStore.getState().shortcuts,
+      somethingNew: {
+        id: 'somethingNew',
+        label: 'Something New',
+        description: '',
+        defaultKey: 'ctrl+shift+y'
+      }
+    }
+
+    // Adding a shortcut must not make it silently unreachable
+    expect(resolveShortcutId(press('y', { shiftKey: true }), shortcuts)).toBe('somethingNew')
+  })
+
+  it('agrees with matchesShortcut, which the terminal passthrough relies on', () => {
+    const { shortcuts } = useKeyboardShortcutsStore.getState()
+    const event = press('j')
+
+    expect(resolveShortcutId(event, shortcuts)).toBe('toggleTerminalPanel')
+    expect(matchesShortcut(event, 'ctrl+j')).toBe(true)
   })
 })

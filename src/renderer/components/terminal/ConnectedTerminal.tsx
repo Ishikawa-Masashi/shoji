@@ -31,7 +31,7 @@ import {
 } from "@/stores/app-settings-store";
 import {
 	useKeyboardShortcutsStore,
-	matchesShortcut,
+	resolveShortcutId,
 } from "@/stores/keyboard-shortcuts-store";
 import { isMac, isPlatformModifier } from "@/lib/platform";
 import { useTerminalStore } from "@/stores/terminal-store";
@@ -100,11 +100,10 @@ function isAppOwnedTerminalShortcut(
 	// 1. App shortcuts take priority over readline passthrough.
 	// This ensures commandPalette, commandHistory, etc. work from terminal
 	// focus even though their Ctrl+key also matches a readline binding.
-	for (const shortcut of Object.values(shortcuts)) {
-		const activeKey = shortcut.customKey ?? shortcut.defaultKey;
-		if (matchesShortcut(event, activeKey)) {
-			return true;
-		}
+	// Resolved through the same seam the workspace handler uses, so the two
+	// cannot disagree about what counts as an app shortcut.
+	if (resolveShortcutId(event, shortcuts) !== null) {
+		return true;
 	}
 
 	// 2. No app shortcut matched — check readline passthrough.
