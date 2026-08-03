@@ -298,6 +298,53 @@ describe('agent-store', () => {
     ])
   })
 
+  it('rebuilds the session when the model changed, keeping the conversation', async () => {
+    await useAgentStore.getState().send(SESSION, 'hi', ROOT, PROVIDER, MODEL)
+    emit('chat.history', { messages: [{ id: 'a', role: 'user' }] })
+    emit('chat.done', { text: 'ok', inputTokens: 1, outputTokens: 1 })
+
+    await useAgentStore.getState().send(SESSION, 'again', ROOT, PROVIDER, 'claude-opus-4-7')
+
+    // The sidecar fixed the model when it built the session, so it has to go
+    expect(mockCloseAgentSession).toHaveBeenCalledWith(SESSION)
+    expect(mockSendAgentPrompt).toHaveBeenLastCalledWith(
+      SESSION,
+      'again',
+      ROOT,
+      PROVIDER,
+      'claude-opus-4-7',
+      [{ id: 'a', role: 'user' }]
+    )
+    expect(session()?.messages).toHaveLength(4)
+  })
+
+  it('rebuilds the session when the provider changed', async () => {
+    await useAgentStore.getState().send(SESSION, 'hi', ROOT, PROVIDER, MODEL)
+    emit('chat.done', { text: 'ok', inputTokens: 1, outputTokens: 1 })
+
+    await useAgentStore.getState().send(SESSION, 'again', ROOT, 'gemini', MODEL)
+
+    expect(mockCloseAgentSession).toHaveBeenCalledWith(SESSION)
+  })
+
+  it('keeps the session when neither provider nor model changed', async () => {
+    await useAgentStore.getState().send(SESSION, 'hi', ROOT, PROVIDER, MODEL)
+    emit('chat.done', { text: 'ok', inputTokens: 1, outputTokens: 1 })
+
+    await useAgentStore.getState().send(SESSION, 'again', ROOT, PROVIDER, MODEL)
+
+    // Rebuilding every prompt would throw away the agent's own context
+    expect(mockCloseAgentSession).not.toHaveBeenCalled()
+    expect(mockSendAgentPrompt).toHaveBeenLastCalledWith(
+      SESSION,
+      'again',
+      ROOT,
+      PROVIDER,
+      MODEL,
+      undefined
+    )
+  })
+
   it('does not ask for a restore when there was no conversation', async () => {
     await useAgentStore.getState().release(SESSION)
     await useAgentStore.getState().send(SESSION, 'hi', ROOT, PROVIDER, MODEL)

@@ -207,7 +207,7 @@ export function AgentSettingsSection(): React.JSX.Element {
               ))}
             </datalist>
             <p className="text-xs text-muted-foreground mt-1">
-              Applies to conversations started after the change.
+              Your next message uses it, in open conversations too.
             </p>
           </div>
         </div>
