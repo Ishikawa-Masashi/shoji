@@ -3,7 +3,28 @@
 /* Tailwind CSS v4: single import replaces the v3 @tailwind directives, and the
    existing v3-style JS config (theme, plugins, content) is loaded via @config. */
 @import 'tailwindcss';
+
+/* Agent chat primitives from @cline/ui. Only the component styles are taken —
+   not the package's theme — so they read this app's existing semantic tokens
+   (--background, --primary, --border …) and cannot restyle anything else.
+   Must sit with the other @import rules: CSS drops an @import that follows a
+   non-import rule, which is what silently happened when it was below @config. */
+@import '@cline/ui/components/agent-chat.css';
+
 @config '../../tailwind.config.ts';
+
+/* The six tokens those components expect that this app does not define. Scoped
+   to the agent surface rather than :root, so adopting the package stays a local
+   decision. */
+.cline-ui-theme {
+  --text-xs: 0.75rem;
+  --text-sm: 0.875rem;
+  --font-weight-normal: 400;
+  --font-weight-medium: 500;
+  --font-mono: 'JetBrains Mono', ui-monospace, SFMono-Regular, Menlo, monospace;
+  /* Additions in a tool diff; green reads as "added" in every diff view here. */
+  --chart-2: oklch(0.7 0.15 150);
+}
 
 @layer base {
   :root {

@@ -9,6 +9,7 @@
         "@blocknote/core": "^0.52.1",
         "@blocknote/react": "^0.52.1",
         "@cline/sdk": "^0.0.69",
+        "@cline/ui": "0.1.0",
         "@hookform/resolvers": "^5.4.0",
         "@radix-ui/react-accordion": "^1.2.17",
         "@radix-ui/react-alert-dialog": "^1.1.20",
@@ -240,6 +241,8 @@
     "@cline/sdk": ["@cline/sdk@0.0.69", "", { "dependencies": { "@cline/core": "0.0.69" } }, "sha512-EqLT6S6X6TyKnU+xNk/haLu8hsmKpHPCtyeW9hxrZdxSTR4o1wZ2TbDtT1pFCEVh1hYbwccHH6tcleL1nh7KzA=="],
 
     "@cline/shared": ["@cline/shared@0.0.69", "", { "dependencies": { "aws4fetch": "^1.0.20", "jsonrepair": "^3.13.2", "zod": "^4.3.6", "zod-to-json-schema": "^3.25.1" } }, "sha512-kxUzJwdjA8CvPKxJGhXt9KEckJsKfOzi2MGe9kw9fOA8d6QfeGzEM5H+a+QLh57PkA+7XHEZ150cXlALc4wTCw=="],
+
+    "@cline/ui": ["@cline/ui@0.1.0", "", { "peerDependencies": { "react": ">=18.3.0 <20", "tailwindcss": ">=4.0.0 <5" }, "optionalPeers": ["react", "tailwindcss"] }, "sha512-iJnJn0UxuKUzEbi5BkfDmzJM3fe22H+IKDvMK9yIb4DgFbojQnizQ6cLsWCLkBIO4RNIj93U+GR3nuZljz+DNw=="],
 
     "@colors/colors": ["@colors/colors@1.6.0", "", {}, "sha512-Ir+AOibqzrIsL6ajt3Rz3LskB7OiMVHqltZmspbW/TJuTVuyOMirVqAkjfY6JISiLHgyNqicAC8AyHHGzNd/dA=="],
 

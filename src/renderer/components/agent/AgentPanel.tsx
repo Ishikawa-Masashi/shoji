@@ -1,12 +1,21 @@
 import { memo, useCallback, useEffect, useRef, useState } from 'react'
-import { Check, Loader2, Send, Square, Wrench, X } from 'lucide-react'
-import { cn } from '@/lib/utils'
+import { Check, Loader2, Send, Sparkles, Square, Wrench, X } from 'lucide-react'
+import {
+  Conversation,
+  ConversationContent,
+  ConversationEmptyState,
+  ConversationViewport,
+  Message,
+  MessageContent,
+  ToolActivity,
+  ToolActivityTrigger
+} from '@cline/ui/components/agent-chat'
 import { useAgentActions, useAgentSession } from '@/stores/agent-store'
 import { useActiveProject } from '@/stores/project-store'
 import type { AgentApproval, AgentMessage } from '@shared/types/agent.types'
 
 interface AgentPanelProps {
-  /** One transcript per agent tab. */
+  /** One transcript per agent surface — the sidebar's, or a tab's. */
   sessionId: string
   isVisible: boolean
 }
@@ -54,29 +63,37 @@ export function AgentPanel({ sessionId, isVisible }: AgentPanelProps): React.JSX
   }, [draft, isRunning, send, sessionId, workspaceRoot])
 
   return (
-    <div className="flex flex-col h-full w-full bg-background" data-testid="agent-panel">
-      <div
-        ref={transcriptRef}
-        className="flex-1 min-h-0 overflow-y-auto px-4 py-3 space-y-4"
-      >
-        {messages.length === 0 ? (
-          <p className="text-xs text-muted-foreground">
-            {workspaceRoot
-              ? 'Ask about this workspace. The agent works inside the open project.'
-              : 'Open a project with a folder on disk to use the agent.'}
-          </p>
-        ) : (
-          messages.map((message) => <Turn key={message.id} message={message} />)
-        )}
+    <div
+      className="cline-ui-theme flex flex-col h-full w-full bg-background"
+      data-testid="agent-panel"
+    >
+      <Conversation className="flex-1 min-h-0">
+        <ConversationViewport ref={transcriptRef} className="px-3 py-3">
+          <ConversationContent>
+            {messages.length === 0 ? (
+              <ConversationEmptyState
+                icon={<Sparkles size={18} className="text-primary" />}
+                title={workspaceRoot ? 'Ask about this workspace' : 'No project open'}
+                description={
+                  workspaceRoot
+                    ? 'The agent reads and edits files in the open project, and asks before it writes or runs anything.'
+                    : 'Open a project with a folder on disk to use the agent.'
+                }
+              />
+            ) : (
+              messages.map((message) => <Turn key={message.id} message={message} />)
+            )}
 
-        {approvals.map((approval) => (
-          <ApprovalPrompt
-            key={approval.toolCallId}
-            approval={approval}
-            onDecide={(approved) => void approve(sessionId, approval.toolCallId, approved)}
-          />
-        ))}
-      </div>
+            {approvals.map((approval) => (
+              <ApprovalPrompt
+                key={approval.toolCallId}
+                approval={approval}
+                onDecide={(approved) => void approve(sessionId, approval.toolCallId, approved)}
+              />
+            ))}
+          </ConversationContent>
+        </ConversationViewport>
+      </Conversation>
 
       <div className="shrink-0 border-t border-border p-2 flex items-end gap-2">
         <textarea
@@ -126,6 +143,9 @@ export function AgentPanel({ sessionId, isVisible }: AgentPanelProps): React.JSX
  * A tool call the agent parked on the user. Shown inline at the end of the
  * transcript, where the user is already reading, rather than as a modal that
  * would hide the reasoning that led to it.
+ *
+ * Still styled locally: `@cline/ui`'s approval card exists only in its
+ * unreleased 0.2.0, so there is nothing to adopt yet.
  */
 function ApprovalPrompt({
   approval,
@@ -193,49 +213,40 @@ const Turn = memo(function Turn({
 }: {
   message: AgentMessage
 }): React.JSX.Element {
-  const isUser = message.role === 'user'
-
   return (
-    <div className={cn('flex flex-col gap-1', isUser && 'items-end')}>
-      <span className="text-[10px] uppercase tracking-wider text-muted-foreground">
-        {isUser ? 'You' : 'Agent'}
-      </span>
-
-      {message.toolCalls.length > 0 && (
-        <div className="flex flex-col gap-0.5 w-full">
-          {message.toolCalls.map((call, index) => (
-            <span
-              key={`${call.toolName}-${index}`}
-              className="inline-flex items-center gap-1 text-[11px] text-muted-foreground"
-            >
-              {call.status === 'started' ? (
-                <Loader2 size={11} className="animate-spin" />
+    <>
+      {message.toolCalls.map((call, index) => (
+        <ToolActivity key={`${call.toolName}-${index}`}>
+          <ToolActivityTrigger
+            label={call.toolName}
+            status={call.status === 'started' ? 'running' : 'success'}
+            icon={
+              call.status === 'started' ? (
+                <Loader2 size={12} className="animate-spin" />
               ) : (
-                <Wrench size={11} />
-              )}
-              {call.toolName}
-            </span>
-          ))}
-        </div>
-      )}
+                <Wrench size={12} />
+              )
+            }
+          />
+        </ToolActivity>
+      ))}
 
-      <div
-        className={cn(
-          'text-sm whitespace-pre-wrap break-words rounded-md px-3 py-2 max-w-full',
-          isUser ? 'bg-secondary/60 text-foreground' : 'text-foreground'
-        )}
-      >
-        {message.text}
-        {message.pending && !message.text && (
-          <Loader2 size={13} className="animate-spin text-muted-foreground" />
-        )}
-      </div>
+      <Message from={message.role}>
+        <MessageContent>
+          {message.text}
+          {message.pending && !message.text && (
+            <Loader2 size={13} className="animate-spin text-muted-foreground" />
+          )}
+        </MessageContent>
+      </Message>
 
       {message.error && (
-        <p className="text-[11px] text-destructive px-3" role="alert">
-          {message.error}
-        </p>
+        <Message from="error">
+          <MessageContent>
+            <span role="alert">{message.error}</span>
+          </MessageContent>
+        </Message>
       )}
-    </div>
+    </>
   )
 })

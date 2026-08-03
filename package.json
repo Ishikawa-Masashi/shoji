@@ -42,6 +42,7 @@
     "@blocknote/core": "^0.52.1",
     "@blocknote/react": "^0.52.1",
     "@cline/sdk": "^0.0.69",
+    "@cline/ui": "0.1.0",
     "@hookform/resolvers": "^5.4.0",
     "@radix-ui/react-accordion": "^1.2.17",
     "@radix-ui/react-alert-dialog": "^1.1.20",

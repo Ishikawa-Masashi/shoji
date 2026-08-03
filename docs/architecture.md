@@ -256,6 +256,19 @@ Two things are deliberate:
 The renderer reaching a WebSocket rather than Tauri IPC needs no CSP change:
 `connect-src` already allows `ws://localhost:*` for the MCP bridge.
 
+**Presentation.** The transcript uses `@cline/ui/components/agent-chat`
+(conversation, message, tool-activity). Only the component stylesheet is
+imported, not the package's theme: those styles read the semantic tokens this
+app already defines (`--background`, `--primary`, `--border` …), so adopting
+them cannot restyle anything outside the agent. The six tokens the package
+expects and this app does not define are declared on `.cline-ui-theme`, the
+panel's own class. The approval card is still hand-built — it exists only in
+`@cline/ui`'s unreleased 0.2.0.
+
+Note that the `@import` has to sit with the other `@import` rules in
+`index.css`: CSS drops an `@import` that follows any non-import rule, so placing
+it after `@config` silently does nothing.
+
 **Where it lives.** The right sidebar (`components/sidebar/RightSidebar.tsx`),
 with a pane tab as the opt-in alternative. A chat is a companion to the code
 you are reading: a tab's default is "replace the editor", a sidebar's is "sit
