@@ -1,4 +1,5 @@
 // Module declarations
+mod agent_credentials;
 mod agent_sidecar;
 mod browser_tab_manager;
 mod commands;
@@ -718,6 +719,9 @@ pub fn run() {
             commands::terminal_set_visibility,
             // Agent sidecar commands
             commands::agent_sidecar_info,
+            commands::agent_credentials_status,
+            commands::agent_credentials_set,
+            commands::agent_credentials_delete,
             // Browser tab commands
             commands::browser_tab_create,
             commands::browser_tab_navigate,

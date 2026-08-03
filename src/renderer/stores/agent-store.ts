@@ -45,12 +45,18 @@ interface AgentState {
   persistRevision: number
 
   subscribe: () => void
-  send: (sessionId: string, prompt: string, workspaceRoot: string) => Promise<void>
+  send: (
+    sessionId: string,
+    prompt: string,
+    workspaceRoot: string,
+    model: string
+  ) => Promise<void>
   abort: (sessionId: string) => Promise<void>
   approve: (sessionId: string, toolCallId: string, approved: boolean) => Promise<void>
   /** Drop the sidecar's session while keeping the transcript for later. */
   release: (sessionId: string) => Promise<void>
-  clear: (sessionId: string) => void
+  /** Start over: drops the transcript and the sidecar's memory of it. */
+  clear: (sessionId: string) => Promise<void>
   /** Replace all transcripts, e.g. after loading a project's saved chats. */
   hydrate: (sessions: PersistedAgentSession[]) => void
   /** What to persist: transcripts only, never in-flight or approval state. */
@@ -215,7 +221,8 @@ export const useAgentStore = create<AgentState>((set, get) => {
     send: async (
       sessionId: string,
       prompt: string,
-      workspaceRoot: string
+      workspaceRoot: string,
+      model: string
     ): Promise<void> => {
       const trimmed = prompt.trim()
       if (!trimmed || get().sessions.get(sessionId)?.isRunning) return
@@ -243,7 +250,7 @@ export const useAgentStore = create<AgentState>((set, get) => {
         if (history) {
           updateSession(sessionId, (current) => ({ ...current, needsRestore: false }))
         }
-        await sendAgentPrompt(sessionId, trimmed, workspaceRoot, history)
+        await sendAgentPrompt(sessionId, trimmed, workspaceRoot, model, history)
       } catch (cause) {
         updateStreamingMessage(sessionId, (message) => ({
           ...message,
@@ -295,7 +302,12 @@ export const useAgentStore = create<AgentState>((set, get) => {
       })
     },
 
-    clear: (sessionId: string): void => {
+    clear: async (sessionId: string): Promise<void> => {
+      // The sidecar's session has to go too, or the agent keeps answering from
+      // a conversation the user just cleared.
+      await closeAgentSession(sessionId).catch(() => {
+        // Already gone; nothing to release.
+      })
       updateSession(sessionId, () => EMPTY_SESSION)
       markDirty()
     },

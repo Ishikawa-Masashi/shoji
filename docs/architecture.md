@@ -326,10 +326,22 @@ a restored chat the agent did not remember would be a lie. In-flight runs and
 pending approvals are deliberately not saved: restoring one would offer to
 approve a write that nothing is waiting for.
 
-**Credentials.** Read from `ANTHROPIC_API_KEY` in the sidecar's environment;
-nothing is written to disk. A Finder-launched app inherits launchd's
-environment, not a shell profile's, so the key has to reach the app some other
-way there — the same class of problem as Cline's login-shell `PATH` handling.
+**Credentials.** The API key lives in the OS keychain (`agent_credentials.rs`,
+service `termul-agent`) and reaches the sidecar over its **stdin** — the channel
+Rust already holds open as the orphan guard. It therefore never passes through
+the webview: the renderer can store a key, ask whether one exists, and delete
+it, but cannot read one back. `Settings → Agent` is written against exactly that
+surface, which is why the field reports "a key is stored" instead of showing it.
+
+The model is not a secret, so it is an ordinary setting (`agentModel`) and rides
+with each `chat.send` rather than through the credential channel.
+
+Changing or removing a key has to release open sessions: an `Agent` already
+built holds the old key, so the settings screen calls `release` on every session
+after a change. `clear` does the same for one session — otherwise a cleared
+chat still answers from the conversation the sidecar remembers.
+
+`ANTHROPIC_API_KEY` in the environment still works as a development fallback.
 
 ## Data and Persistence Architecture
 

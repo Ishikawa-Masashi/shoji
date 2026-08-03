@@ -1,6 +1,10 @@
 import { invoke } from '@tauri-apps/api/core'
 import type { IpcResult } from '@shared/types/ipc.types'
-import type { AgentApi, AgentSidecarInfo } from '@shared/types/agent.types'
+import type {
+  AgentApi,
+  AgentCredentialStatus,
+  AgentSidecarInfo
+} from '@shared/types/agent.types'
 
 /**
  * Native half of the agent adapter: asks Rust for the sidecar's port and token,
@@ -18,6 +22,39 @@ export function createTauriAgentApi(): AgentApi {
           code: 'SIDECAR_START_FAILED'
         }
       }
+    },
+
+    async getCredentialStatus(
+      provider?: string
+    ): Promise<IpcResult<AgentCredentialStatus>> {
+      return invokeAgent('agent_credentials_status', { provider })
+    },
+
+    async setApiKey(input: {
+      provider?: string
+      apiKey: string
+    }): Promise<IpcResult<void>> {
+      return invokeAgent('agent_credentials_set', input)
+    },
+
+    async deleteApiKey(input: { provider?: string } = {}): Promise<IpcResult<void>> {
+      return invokeAgent('agent_credentials_delete', input)
+    }
+  }
+}
+
+/** Tauri rejects rather than returning an IpcResult when a command throws. */
+async function invokeAgent<T>(
+  command: string,
+  args: Record<string, unknown>
+): Promise<IpcResult<T>> {
+  try {
+    return await invoke<IpcResult<T>>(command, args)
+  } catch (cause) {
+    return {
+      success: false,
+      error: cause instanceof Error ? cause.message : String(cause),
+      code: 'AGENT_COMMAND_FAILED'
     }
   }
 }

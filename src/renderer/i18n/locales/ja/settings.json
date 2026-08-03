@@ -21,7 +21,8 @@
     "projectDefaults": "新規プロジェクトの既定値",
     "shortcuts": "キーボードショートカット",
     "updates": "アップデート",
-    "reset": "設定のリセット"
+    "reset": "設定のリセット",
+    "agent": "エージェント"
   },
   "subtitle": {
     "project": "対象:",

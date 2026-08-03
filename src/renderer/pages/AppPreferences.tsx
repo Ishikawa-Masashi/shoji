@@ -15,6 +15,7 @@ import {
 } from '@/stores/app-settings-store'
 import { useTranslation } from 'react-i18next'
 import type { AppSettingsSection } from './settings/settings-categories'
+import { AgentSettingsSection } from '@/components/agent/AgentSettingsSection'
 import {
   SUPPORTED_LANGUAGES,
   LANGUAGE_LABELS,
@@ -526,6 +527,8 @@ export default function AppPreferences({
           )}
 
           {/* Keyboard Shortcuts Section */}
+          {activeSection === 'agent' && <AgentSettingsSection />}
+
           {activeSection === 'shortcuts' && (
           <section>
             <div className="flex items-start gap-6 border-b border-border pb-8">

@@ -14,3 +14,17 @@ export const READY_PREFIX = 'TERMUL_SIDECAR_READY '
 export interface SidecarReady {
   port: number
 }
+
+/**
+ * Prefix of a stdin line carrying the agent's credentials.
+ *
+ * They arrive over stdin rather than the WebSocket so the API key never passes
+ * through the webview: Rust reads it from the OS keychain and writes it down
+ * the channel it already holds open as the orphan guard.
+ */
+export const CREDENTIALS_PREFIX = 'TERMUL_SIDECAR_CREDENTIALS '
+
+export interface SidecarCredentials {
+  provider: string
+  apiKey: string
+}

@@ -17,6 +17,7 @@ export type AppSettingsSection =
   | 'terminal-behavior'
   | 'project-defaults'
   | 'shortcuts'
+  | 'agent'
   | 'updates'
   | 'reset'
 
@@ -57,6 +58,7 @@ export const SETTINGS_CATEGORIES: SettingsCategory[] = [
     labelKey: 'categories.projectDefaults',
   },
   { id: 'shortcuts', scope: 'app', labelKey: 'categories.shortcuts' },
+  { id: 'agent', scope: 'app', labelKey: 'categories.agent' },
   { id: 'updates', scope: 'app', labelKey: 'categories.updates' },
   { id: 'reset', scope: 'app', labelKey: 'categories.reset' }
 ]

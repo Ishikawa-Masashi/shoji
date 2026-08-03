@@ -10,7 +10,10 @@ import { createAgentSidecarClient } from './agent-sidecar-client'
 import type { AgentEventListener, AgentSidecarClient } from './agent-sidecar-client'
 import type { AgentApi, AgentHealth } from '@shared/types/agent.types'
 
-const nativeApi: AgentApi = createTauriAgentApi()
+/** Credential and sidecar operations. The socket half is the functions below. */
+export const agentApi: AgentApi = createTauriAgentApi()
+
+const nativeApi: AgentApi = agentApi
 const client: AgentSidecarClient = createAgentSidecarClient()
 
 /**
@@ -42,11 +45,13 @@ export async function sendAgentPrompt(
   prompt: string,
   /** Absolute path the agent's tools are confined to — the active project. */
   workspaceRoot: string,
+  /** Chosen in settings; not a secret, so it travels with the prompt. */
+  model: string,
   /** Restored transcript, sent only so the sidecar can rehydrate a new session. */
   history?: unknown[]
 ): Promise<void> {
   await connectAgent()
-  await client.request('chat.send', { sessionId, prompt, workspaceRoot, history })
+  await client.request('chat.send', { sessionId, prompt, workspaceRoot, model, history })
 }
 
 export async function abortAgentRun(sessionId: string): Promise<void> {

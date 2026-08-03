@@ -8,14 +8,9 @@
  */
 import { Agent } from '@cline/sdk'
 import { createApprovalRegistry } from './approvals'
+import { currentCredentials } from './credentials'
 import { createWorkspaceTools } from './tools'
 import type { AgentChatEvent } from '../src/shared/types/agent.types'
-
-/** Where credentials come from. Nothing is written to disk by this app. */
-const API_KEY_ENV = 'ANTHROPIC_API_KEY'
-
-const DEFAULT_PROVIDER = 'anthropic'
-const DEFAULT_MODEL = 'claude-sonnet-4-6'
 
 const SYSTEM_PROMPT = [
   'You are a coding assistant embedded in the Termul workspace shell.',
@@ -25,9 +20,7 @@ const SYSTEM_PROMPT = [
 
 export class MissingApiKeyError extends Error {
   constructor() {
-    super(
-      `${API_KEY_ENV} is not set. Export it in the environment that launches Termul.`
-    )
+    super('No API key is set. Add one in Settings → Agent.')
     this.name = 'MissingApiKeyError'
   }
 }
@@ -44,12 +37,14 @@ export interface ChatSession {
 export function createChatSession(
   sessionId: string,
   workspaceRoot: string,
+  /** Chosen in settings; not a secret, so it rides with the request. */
+  model: string,
   emit: Emit,
   /** Transcript from a previous app run, as emitted by `chat.history`. */
   history?: unknown[]
 ): ChatSession {
-  const apiKey = process.env[API_KEY_ENV]
-  if (!apiKey) throw new MissingApiKeyError()
+  const credentials = currentCredentials()
+  if (!credentials) throw new MissingApiKeyError()
 
   let nextApprovalId = 0
   const approvals = createApprovalRegistry({
@@ -58,9 +53,9 @@ export function createChatSession(
   })
 
   const agent = new Agent({
-    providerId: process.env.TERMUL_AGENT_PROVIDER ?? DEFAULT_PROVIDER,
-    modelId: process.env.TERMUL_AGENT_MODEL ?? DEFAULT_MODEL,
-    apiKey,
+    providerId: credentials.provider,
+    modelId: model,
+    apiKey: credentials.apiKey,
     systemPrompt: SYSTEM_PROMPT,
     // The gate lives in the tools rather than in the SDK's policy table, so a
     // renamed tool or a changed default cannot quietly un-gate a write.

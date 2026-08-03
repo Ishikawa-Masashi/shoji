@@ -21,7 +21,8 @@
     "projectDefaults": "New Project Defaults",
     "shortcuts": "Keyboard Shortcuts",
     "updates": "Updates",
-    "reset": "Reset Settings"
+    "reset": "Reset Settings",
+    "agent": "Agent"
   },
   "subtitle": {
     "project": "Settings for",

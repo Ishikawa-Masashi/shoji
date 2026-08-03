@@ -12,6 +12,7 @@ import {
 } from '@cline/ui/components/agent-chat'
 import { useAgentActions, useAgentSession } from '@/stores/agent-store'
 import { useActiveProject } from '@/stores/project-store'
+import { useAppSettings } from '@/stores/app-settings-store'
 import type { AgentApproval, AgentMessage } from '@shared/types/agent.types'
 
 interface AgentPanelProps {
@@ -24,6 +25,7 @@ export function AgentPanel({ sessionId, isVisible }: AgentPanelProps): React.JSX
   // The agent's tools are confined to the open project, not to wherever the app
   // process happens to be running.
   const workspaceRoot = useActiveProject()?.path ?? ''
+  const model = useAppSettings().agentModel
   const { messages, isRunning, approvals } = useAgentSession(sessionId)
   const { send, abort, approve, release } = useAgentActions()
   const [draft, setDraft] = useState('')
@@ -59,8 +61,8 @@ export function AgentPanel({ sessionId, isVisible }: AgentPanelProps): React.JSX
     const prompt = draft
     if (!prompt.trim() || isRunning || !workspaceRoot) return
     setDraft('')
-    void send(sessionId, prompt, workspaceRoot)
-  }, [draft, isRunning, send, sessionId, workspaceRoot])
+    void send(sessionId, prompt, workspaceRoot, model)
+  }, [draft, isRunning, model, send, sessionId, workspaceRoot])
 
   return (
     <div

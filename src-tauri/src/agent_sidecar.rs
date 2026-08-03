@@ -6,14 +6,17 @@
 //! that child's lifetime and hands the renderer the port and token it needs.
 
 use serde::Serialize;
-use std::io::{BufRead, BufReader};
+use std::io::{BufRead, BufReader, Write};
 use std::path::PathBuf;
-use std::process::{Child, Command, Stdio};
+use std::process::{Child, ChildStdin, Command, Stdio};
 use std::sync::Mutex;
 use std::time::{Duration, Instant};
 
 /// Matches `READY_PREFIX` in `sidecar/protocol.ts`.
 const READY_PREFIX: &str = "TERMUL_SIDECAR_READY ";
+
+/// Matches `CREDENTIALS_PREFIX` in `sidecar/protocol.ts`.
+const CREDENTIALS_PREFIX: &str = "TERMUL_SIDECAR_CREDENTIALS ";
 
 /// The sidecar binds an ephemeral port and prints it; if it has not done so by
 /// now something is wrong and we surface the failure instead of hanging.
@@ -37,6 +40,9 @@ pub struct AgentSidecar {
 struct RunningSidecar {
     info: AgentSidecarInfo,
     child: Child,
+    /// Kept open both as the orphan guard and as the channel credentials take,
+    /// so the API key never passes through the webview.
+    stdin: Option<ChildStdin>,
 }
 
 impl AgentSidecar {
@@ -62,13 +68,35 @@ impl AgentSidecar {
         let token = uuid::Uuid::new_v4().to_string();
         let mut child = spawn(&workspace_root, &token)?;
         let port = read_ready_port(&mut child)?;
+        let stdin = child.stdin.take();
 
         let info = AgentSidecarInfo { port, token };
         *state = Some(RunningSidecar {
             info: info.clone(),
             child,
+            stdin,
         });
         Ok(info)
+    }
+
+    /// Hand the sidecar its credentials. A no-op when it is not running — the
+    /// next start passes them at spawn instead.
+    pub fn send_credentials(&self, payload: &str) -> Result<(), String> {
+        let mut state = self
+            .state
+            .lock()
+            .map_err(|_| "agent sidecar state is poisoned".to_string())?;
+
+        let Some(running) = state.as_mut() else {
+            return Ok(());
+        };
+        let Some(stdin) = running.stdin.as_mut() else {
+            return Err("the agent sidecar has no input channel".into());
+        };
+
+        writeln!(stdin, "{CREDENTIALS_PREFIX}{payload}")
+            .and_then(|()| stdin.flush())
+            .map_err(|cause| format!("could not reach the agent sidecar: {cause}"))
     }
 
     /// Stop the sidecar. Called on app exit; the child also exits on its own if
@@ -78,6 +106,9 @@ impl AgentSidecar {
             return;
         };
         if let Some(mut running) = state.take() {
+            // Dropping stdin closes it, which the sidecar treats as "the app is
+            // gone" even if the kill below does not land.
+            drop(running.stdin.take());
             let _ = running.child.kill();
             let _ = running.child.wait();
         }

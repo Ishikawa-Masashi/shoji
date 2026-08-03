@@ -140,7 +140,17 @@ export interface AgentMessage {
   error?: string
 }
 
+/** Whether a key is stored. The key itself never leaves the keychain. */
+export interface AgentCredentialStatus {
+  provider: string
+  hasApiKey: boolean
+}
+
 export interface AgentApi {
   /** Start the sidecar if needed and return how to reach it. */
   getSidecarInfo: () => Promise<IpcResult<AgentSidecarInfo>>
+  getCredentialStatus: (provider?: string) => Promise<IpcResult<AgentCredentialStatus>>
+  /** Store a key in the OS keychain and hand it to the sidecar. */
+  setApiKey: (input: { provider?: string; apiKey: string }) => Promise<IpcResult<void>>
+  deleteApiKey: (input?: { provider?: string }) => Promise<IpcResult<void>>
 }
