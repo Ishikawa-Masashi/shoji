@@ -13,6 +13,7 @@ import {
   useShowExitCode
 } from '@/stores/context-bar-settings-store'
 import { useUpdateDownloaded, useUpdateVersion } from '@/stores/updater-store'
+import { usePendingChordLabel } from '@/stores/keyboard-shortcuts-store'
 
 interface StatusBarProps {
   project: Project | undefined
@@ -20,6 +21,9 @@ interface StatusBarProps {
 
 export function StatusBar({ project }: StatusBarProps): React.JSX.Element {
   const bgColor = project ? statusBarColors[project.color] : 'bg-status-bar'
+  // A chord in progress swallows keystrokes; without this the app just looks
+  // unresponsive.
+  const pendingChordLabel = usePendingChordLabel()
   const activeTerminal = useActiveTerminal()
   const homeDir = useHomeDirectory()
 
@@ -138,6 +142,16 @@ export function StatusBar({ project }: StatusBarProps): React.JSX.Element {
               Update ready to install (version {updateVersion})
             </TooltipContent>
           </Tooltip>
+        )}
+
+        {pendingChordLabel && (
+          <span
+            className="px-2 py-0.5 rounded bg-primary/20 text-foreground font-medium tabular-nums"
+            role="status"
+            data-testid="pending-chord"
+          >
+            {pendingChordLabel} …
+          </span>
         )}
 
         <StatusItem icon={<Bell size={14} />} />

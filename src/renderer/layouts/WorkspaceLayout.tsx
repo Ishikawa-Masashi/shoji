@@ -71,7 +71,8 @@ import {
 } from "@/lib/api";
 import {
 	useKeyboardShortcutsStore,
-	resolveShortcutId,
+	resolveShortcut,
+	cancelPendingChord,
 	formatKeyForDisplay,
 } from "@/stores/keyboard-shortcuts-store";
 import { isMac } from "@/lib/platform";
@@ -495,8 +496,18 @@ export default function WorkspaceLayout(): React.JSX.Element {
 			);
 
 			// One place decides which shortcut a keystroke is, so this handler only
-			// decides what each one does. Chord support lands in the resolver.
-			const shortcutId = resolveShortcutId(e, shortcuts);
+			// decides what each one does.
+			const resolution = resolveShortcut(e, shortcuts);
+
+			// The first chord of a multi-chord binding: swallow it and wait. The
+			// status bar shows what is pending so the key does not just vanish.
+			if (resolution.type === "pending") {
+				e.preventDefault();
+				e.stopPropagation();
+				return;
+			}
+
+			const shortcutId = resolution.type === "matched" ? resolution.id : null;
 
 			switch (shortcutId) {
 				// Works even in editors: saving is what you want mid-edit
@@ -564,6 +575,36 @@ export default function WorkspaceLayout(): React.JSX.Element {
 						});
 					}
 					return;
+
+				// Split the active pane, putting the active tab in the new one.
+				case "splitPaneRight":
+				case "splitPaneDown": {
+					if (!isWorkspaceRoute) return;
+					e.preventDefault();
+					e.stopPropagation();
+					const store = useWorkspaceStore.getState();
+					const pane = store.getActivePaneLeaf();
+					const tab = pane?.tabs.find((entry) => entry.id === pane.activeTabId);
+					if (!pane || !tab) return;
+
+					const position =
+						shortcutId === "splitPaneRight" ? "right" : "bottom";
+					const direction =
+						shortcutId === "splitPaneRight" ? "horizontal" : "vertical";
+
+					if (pane.tabs.length > 1) {
+						store.moveTabToNewSplit(tab.id, pane.id, pane.id, position);
+						return;
+					}
+
+					// Moving a pane's only tab empties it, so the pane collapses and
+					// nothing splits. A file can sit in two panes, so show it in both;
+					// the other surfaces are one-per-workspace and cannot be copied.
+					if (tab.type === "editor") {
+						store.splitPane(pane.id, direction, { ...tab }, position);
+					}
+					return;
+				}
 
 				// Like the sidebar toggle, this works from terminal focus too (the
 				// terminal passthrough lets it through).

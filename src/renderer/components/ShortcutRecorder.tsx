@@ -7,6 +7,9 @@ import {
 } from '@/stores/keyboard-shortcuts-store'
 import type { KeyboardShortcut, KeyboardShortcutsConfig } from '@/types/settings'
 
+/** VS Code allows two; more is unreadable and nobody asks for it. */
+const MAX_CHORDS = 2
+
 interface ShortcutRecorderProps {
   shortcut: KeyboardShortcut
   allShortcuts: KeyboardShortcutsConfig
@@ -23,23 +26,51 @@ export function ShortcutRecorder({
   variant = 'default'
 }: ShortcutRecorderProps): React.JSX.Element {
   const [isRecording, setIsRecording] = useState(false)
-  const [pendingKey, setPendingKey] = useState<string | null>(null)
+  /** Chords captured so far. More than one makes it a sequence like ⌘K ⌘\. */
+  const [chords, setChords] = useState<string[]>([])
   const [conflict, setConflict] = useState<KeyboardShortcut | null>(null)
   const inputRef = useRef<HTMLDivElement>(null)
 
   const activeKey = shortcut.customKey ?? shortcut.defaultKey
   const isCustomized = shortcut.customKey !== undefined
-  const displayKey = pendingKey ?? activeKey
+  const displayKey = chords.length > 0 ? chords.join(' ') : activeKey
+
+  const commit = useCallback(
+    (recorded: string[]) => {
+      if (recorded.length === 0) return
+      const key = recorded.join(' ')
+
+      const conflicting = findConflictingShortcut(allShortcuts, key, shortcut.id)
+      setConflict(conflicting ?? null)
+      if (conflicting) return
+
+      onUpdate(shortcut.id, key)
+      setIsRecording(false)
+      setChords([])
+    },
+    [allShortcuts, onUpdate, shortcut.id]
+  )
 
   const handleKeyDown = useCallback(
     (e: KeyboardEvent) => {
       e.preventDefault()
       e.stopPropagation()
 
-      // Check for escape to cancel before normalizing so Esc is never recorded.
-      if (e.key === 'Escape') {
+      const bare = !e.ctrlKey && !e.metaKey && !e.altKey && !e.shiftKey
+
+      // Checked before normalizing so these are never recorded as keys.
+      if (bare && e.key === 'Escape') {
         setIsRecording(false)
-        setPendingKey(null)
+        setChords([])
+        setConflict(null)
+        return
+      }
+      if (bare && e.key === 'Enter') {
+        commit(chords)
+        return
+      }
+      if (bare && e.key === 'Backspace') {
+        setChords((current) => current.slice(0, -1))
         setConflict(null)
         return
       }
@@ -51,44 +82,40 @@ export function ShortcutRecorder({
         return
       }
 
-      setPendingKey(normalized)
+      const next = [...chords, normalized].slice(-MAX_CHORDS)
+      setChords(next)
+      setConflict(null)
 
-      // Check for conflicts
-      const conflicting = findConflictingShortcut(allShortcuts, normalized, shortcut.id)
-      setConflict(conflicting ?? null)
-
-      if (!conflicting) {
-        onUpdate(shortcut.id, normalized)
-        setIsRecording(false)
-        setPendingKey(null)
-      }
+      // A single chord commits straight away, as it always has. Building a
+      // sequence needs Enter, since nothing else says "I am done".
+      if (next.length === 1) commit(next)
     },
-    [allShortcuts, onUpdate, shortcut.id]
+    [chords, commit]
   )
 
   const handleBlur = useCallback(() => {
     window.removeEventListener('keydown', handleKeyDown, { capture: true })
     setIsRecording(false)
-    setPendingKey(null)
+    setChords([])
     setConflict(null)
   }, [handleKeyDown])
 
   const handleClick = useCallback(() => {
     if (!isRecording) {
       setIsRecording(true)
-      setPendingKey(null)
+      setChords([])
       setConflict(null)
     }
   }, [isRecording])
 
   const handleConfirmWithConflict = useCallback(() => {
-    if (pendingKey) {
-      onUpdate(shortcut.id, pendingKey)
+    if (chords.length > 0) {
+      onUpdate(shortcut.id, chords.join(' '))
     }
     setIsRecording(false)
-    setPendingKey(null)
+    setChords([])
     setConflict(null)
-  }, [pendingKey, onUpdate, shortcut.id])
+  }, [chords, onUpdate, shortcut.id])
 
   const handleReset = useCallback(
     (e: React.MouseEvent) => {
@@ -162,13 +189,20 @@ export function ShortcutRecorder({
               ${isCustomized ? 'text-primary' : 'text-foreground'}
             `}
           >
-            {isRecording && !pendingKey ? (
+            {isRecording && chords.length === 0 ? (
               <span className="text-muted-foreground">Press keys...</span>
             ) : (
               formatKeyForDisplay(displayKey)
             )}
           </div>
         </div>
+
+        {isRecording && chords.length > 0 && (
+          <p className="mt-1 text-xs text-muted-foreground">
+            Press another combination for a chord, then Enter to save. Backspace
+            removes the last one.
+          </p>
+        )}
 
         {conflict && (
           <div className="mt-1 text-[11px] text-red-500">
@@ -226,7 +260,7 @@ export function ShortcutRecorder({
             ${isCustomized ? 'text-primary' : 'text-foreground'}
           `}
         >
-          {isRecording && !pendingKey ? (
+          {isRecording && chords.length === 0 ? (
             <span className="text-muted-foreground">Press keys...</span>
           ) : (
             formatKeyForDisplay(displayKey)

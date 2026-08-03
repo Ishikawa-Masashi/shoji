@@ -6,6 +6,11 @@ import { isMac } from '@/lib/platform'
 interface KeyboardShortcutsState {
   shortcuts: KeyboardShortcutsConfig
   isLoaded: boolean
+  /**
+   * A chord in progress. Shown in the status bar, because a swallowed keystroke
+   * with no feedback reads as the app ignoring you.
+   */
+  pendingChordLabel: string | null
   setShortcuts: (shortcuts: KeyboardShortcutsConfig) => void
   updateShortcut: (id: string, customKey: string) => void
   resetShortcut: (id: string) => void
@@ -24,6 +29,7 @@ function cloneDefaults(): KeyboardShortcutsConfig {
 export const useKeyboardShortcutsStore = create<KeyboardShortcutsState>((set) => ({
   shortcuts: cloneDefaults(),
   isLoaded: false,
+  pendingChordLabel: null,
 
   setShortcuts: (shortcuts) => set({ shortcuts, isLoaded: true }),
 
@@ -62,16 +68,34 @@ export const useKeyboardShortcutsStore = create<KeyboardShortcutsState>((set) =>
   resetAllShortcuts: () => set({ shortcuts: cloneDefaults() })
 }))
 
-// Helper: Check if a key combination conflicts with any other shortcut
+/**
+ * The binding `key` would clash with, if any.
+ *
+ * A clash is not only an exact duplicate: `ctrl+k` and `ctrl+k ctrl+\\` cannot
+ * both work, because the single-chord one fires before the second chord can be
+ * pressed. Reporting that here is what keeps the settings UI from letting a
+ * user create a binding that silently never fires.
+ */
 export function findConflictingShortcut(
   shortcuts: KeyboardShortcutsConfig,
   key: string,
   excludeId: string
 ): KeyboardShortcut | undefined {
+  const chords = key.split(' ').filter(Boolean)
+
   for (const shortcut of Object.values(shortcuts)) {
     if (shortcut.id === excludeId) continue
     const activeKey = shortcut.customKey ?? shortcut.defaultKey
-    if (activeKey === key) {
+    if (activeKey === key) return shortcut
+
+    // One is a prefix of the other: the shorter always wins, so the longer
+    // would be unreachable.
+    const otherChords = activeKey.split(' ').filter(Boolean)
+    const shared = Math.min(chords.length, otherChords.length)
+    if (
+      chords.length !== otherChords.length &&
+      chords.slice(0, shared).join(' ') === otherChords.slice(0, shared).join(' ')
+    ) {
       return shortcut
     }
   }
@@ -128,6 +152,12 @@ export function normalizeKeyEvent(e: KeyboardEvent): string {
 // Helper: Format a key combination for display
 export function formatKeyForDisplay(key: string): string {
   if (!key) return ''
+
+  // A binding may be a chord sequence; each chord is formatted, then joined by
+  // a space, so 'ctrl+k ctrl+\\' reads as '⌘K ⌘\\'.
+  if (key.includes(' ')) {
+    return key.split(' ').filter(Boolean).map(formatKeyForDisplay).join(' ')
+  }
 
   return key
     .split('+')
@@ -208,6 +238,8 @@ export const SHORTCUT_PRIORITY: readonly string[] = [
   'toggleSourceControl',
   'toggleFiler',
   'sidebarToggle',
+  'splitPaneRight',
+  'splitPaneDown',
   'toggleTerminalPanel',
   'commandPalette',
   'commandPaletteAlt',
@@ -224,25 +256,135 @@ export const SHORTCUT_PRIORITY: readonly string[] = [
 ]
 
 /**
- * Which shortcut, if any, a keystroke triggers.
- *
- * One place resolves a key to an id, so callers switch on the result instead of
- * each testing every shortcut themselves. That also gives the chord support
- * planned next a single seam to hold its pending state in.
+ * A binding is one or more chords separated by spaces: `'ctrl+k ctrl+\\'` fires
+ * only when ⌘K is followed by ⌘\\. A single chord is just a sequence of one, so
+ * every existing binding keeps working unchanged.
  */
-export function resolveShortcutId(
-  e: KeyboardEvent,
-  shortcuts: KeyboardShortcutsConfig
-): string | null {
-  const ranked = [
+export function parseChords(key: string): string[] {
+  return key.split(' ').filter(Boolean)
+}
+
+function activeKeyOf(shortcut: KeyboardShortcut): string {
+  return shortcut.customKey ?? shortcut.defaultKey
+}
+
+/** Shortcut ids in the order a keystroke is offered to them. */
+function rankedIds(shortcuts: KeyboardShortcutsConfig): string[] {
+  return [
     ...SHORTCUT_PRIORITY.filter((id) => id in shortcuts),
     ...Object.keys(shortcuts).filter((id) => !SHORTCUT_PRIORITY.includes(id))
   ]
+}
 
-  for (const id of ranked) {
-    const shortcut = shortcuts[id]
-    const activeKey = shortcut.customKey ?? shortcut.defaultKey
-    if (activeKey && matchesShortcut(e, activeKey)) return id
+/**
+ * What a keystroke did.
+ *
+ * `pending` means the app consumed the key as the start of a chord and is
+ * waiting for the rest. Callers must swallow the event in that case — most of
+ * all the terminal, or the first chord of `ctrl+k …` reaches the shell as
+ * kill-line.
+ */
+export type ShortcutResolution =
+  | { type: 'matched'; id: string }
+  | { type: 'pending'; label: string }
+  | { type: 'none' }
+
+interface PendingChord {
+  /** How many chords of the candidates have been matched so far. */
+  depth: number
+  candidateIds: string[]
+  /** What has been pressed, for the UI to show while waiting. */
+  label: string
+}
+
+/**
+ * Resolve `e` against `shortcuts`, continuing from `pending` when a chord is
+ * part-way through. Pure: the caller decides what to do with the next state,
+ * which is what lets the terminal ask "would this be consumed?" without
+ * advancing anything.
+ */
+export function resolveShortcutFrom(
+  e: KeyboardEvent,
+  shortcuts: KeyboardShortcutsConfig,
+  pending: PendingChord | null
+): { resolution: ShortcutResolution; pending: PendingChord | null } {
+  // Esc abandons a chord in progress, as in VS Code.
+  if (pending && normalizeKeyEvent(e) === 'esc') {
+    return { resolution: { type: 'pending', label: '' }, pending: null }
   }
-  return null
+
+  const depth = pending?.depth ?? 0
+  const searchIds = pending ? pending.candidateIds : rankedIds(shortcuts)
+
+  const candidates = searchIds.filter((id) => {
+    const chords = parseChords(activeKeyOf(shortcuts[id]))
+    return chords.length > depth && matchesShortcut(e, chords[depth])
+  })
+
+  if (candidates.length === 0) {
+    // An unmatched second chord cancels rather than being re-tried as a fresh
+    // first chord: firing an unrelated shortcut mid-chord would surprise.
+    return { resolution: { type: 'none' }, pending: null }
+  }
+
+  // A completed binding wins over a longer one sharing its prefix, so adding a
+  // chord can never take an existing single-key shortcut away. The settings UI
+  // refuses to create that pair in the first place.
+  const completed = candidates.find(
+    (id) => parseChords(activeKeyOf(shortcuts[id])).length === depth + 1
+  )
+  if (completed) {
+    return { resolution: { type: 'matched', id: completed }, pending: null }
+  }
+
+  const label = [pending?.label, formatKeyForDisplay(normalizeKeyEvent(e))]
+    .filter(Boolean)
+    .join(' ')
+  return {
+    resolution: { type: 'pending', label },
+    pending: { depth: depth + 1, candidateIds: candidates, label }
+  }
+}
+
+/**
+ * Chord state lives outside the store's reducer because two callers consult it
+ * per keystroke — the terminal asks whether the app owns the key, then the
+ * workspace handler consumes it — and only the second may advance it.
+ */
+let pendingChord: PendingChord | null = null
+
+/** Advance the chord state and report what the keystroke did. */
+export function resolveShortcut(
+  e: KeyboardEvent,
+  shortcuts: KeyboardShortcutsConfig
+): ShortcutResolution {
+  const { resolution, pending } = resolveShortcutFrom(e, shortcuts, pendingChord)
+  pendingChord = pending
+  useKeyboardShortcutsStore.setState({ pendingChordLabel: pending?.label ?? null })
+  return resolution
+}
+
+/**
+ * Would this keystroke be consumed by the app? Does not advance the chord.
+ * Used by the terminal, which sees the event before the workspace handler.
+ */
+export function peekShortcut(
+  e: KeyboardEvent,
+  shortcuts: KeyboardShortcutsConfig
+): boolean {
+  const { resolution } = resolveShortcutFrom(e, shortcuts, pendingChord)
+  // While a chord is open every key belongs to the app, including the one that
+  // cancels it — otherwise the cancelling key also reaches the shell.
+  return pendingChord !== null || resolution.type !== 'none'
+}
+
+/** Drop a chord in progress, e.g. when focus leaves the window. */
+export function cancelPendingChord(): void {
+  if (!pendingChord) return
+  pendingChord = null
+  useKeyboardShortcutsStore.setState({ pendingChordLabel: null })
+}
+
+export function usePendingChordLabel(): string | null {
+  return useKeyboardShortcutsStore((state) => state.pendingChordLabel)
 }

@@ -225,6 +225,18 @@ describe('workspace-store split/move invariants', () => {
     expect(pane.tabs.map((tab) => tab.id)).toEqual(['filer-project-1', 'filer-project-2'])
   })
 
+  it('moving a pane\'s only tab into a new split leaves nothing behind', () => {
+    const store = useWorkspaceStore.getState()
+    const tab = createEditorTab('edit-/a.ts')
+    store.addTabToPane('pane-root', tab)
+
+    store.moveTabToNewSplit(tab.id, 'pane-root', 'pane-root', 'right')
+
+    // The source empties and collapses, so this is a no-op rather than a split
+    const leaves = getLeavesFromNode(useWorkspaceStore.getState().root)
+    expect(leaves).toHaveLength(1)
+  })
+
   it('pinTab reaches the same file in every pane it is open in', () => {
     const store = useWorkspaceStore.getState()
     store.splitPane('pane-root', 'horizontal', createEditorTab('edit-/other.ts'), 'right')

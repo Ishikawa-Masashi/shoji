@@ -31,7 +31,7 @@ import {
 } from "@/stores/app-settings-store";
 import {
 	useKeyboardShortcutsStore,
-	resolveShortcutId,
+	peekShortcut,
 } from "@/stores/keyboard-shortcuts-store";
 import { isMac, isPlatformModifier } from "@/lib/platform";
 import { useTerminalStore } from "@/stores/terminal-store";
@@ -100,9 +100,10 @@ function isAppOwnedTerminalShortcut(
 	// 1. App shortcuts take priority over readline passthrough.
 	// This ensures commandPalette, commandHistory, etc. work from terminal
 	// focus even though their Ctrl+key also matches a readline binding.
-	// Resolved through the same seam the workspace handler uses, so the two
-	// cannot disagree about what counts as an app shortcut.
-	if (resolveShortcutId(event, shortcuts) !== null) {
+	// Peeked, not resolved: this runs before the workspace handler, which is the
+	// one that may advance a chord. It also reports true while a chord is open,
+	// so the second keystroke cannot reach the shell.
+	if (peekShortcut(event, shortcuts)) {
 		return true;
 	}
 

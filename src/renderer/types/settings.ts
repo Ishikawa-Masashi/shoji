@@ -278,6 +278,18 @@ export const DEFAULT_KEYBOARD_SHORTCUTS: KeyboardShortcutsConfig = {
 		description: "Switch the sidebar to the git source-control view",
 		defaultKey: "ctrl+shift+g",
 	},
+	splitPaneRight: {
+		id: "splitPaneRight",
+		label: "Split Right",
+		description: "Split the active pane, putting the current tab on the right",
+		defaultKey: "ctrl+shift+k ctrl+\\",
+	},
+	splitPaneDown: {
+		id: "splitPaneDown",
+		label: "Split Down",
+		description: "Split the active pane, putting the current tab below",
+		defaultKey: "ctrl+shift+k ctrl+-",
+	},
 	toggleTerminalPanel: {
 		id: "toggleTerminalPanel",
 		label: "Toggle Terminal Panel",
