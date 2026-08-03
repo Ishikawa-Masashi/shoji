@@ -8,6 +8,7 @@ import {
   findPaneById,
   editorTabId,
   filerTabId,
+  agentTabId,
   browserTabId
 } from '@/stores/workspace-store'
 import { useBrowserSessionStore } from '@/stores/browser-session-store'
@@ -48,11 +49,18 @@ interface PersistedFilerTabRef {
   type: 'filer'
 }
 
+/** The transcript is stored separately, under `agent-chats/<projectId>`. */
+interface PersistedAgentTabRef {
+  type: 'agent'
+  sessionId: string
+}
+
 type PersistedTabRef =
   | PersistedEditorTabRef
   | PersistedTerminalTabRef
   | PersistedBrowserTabRef
   | PersistedFilerTabRef
+  | PersistedAgentTabRef
 
 interface PersistedLeafNode {
   type: 'leaf'
@@ -126,6 +134,12 @@ function serializePaneTree(node: PaneNode): PersistedPaneNode {
 
       if (tab.type === 'filer') {
         return [{ type: 'filer' }]
+      }
+
+      if (tab.type === 'agent') {
+        // Without this the conversation would be saved while its tab was not,
+        // leaving a transcript nothing can reopen.
+        return [{ type: 'agent', sessionId: tab.sessionId }]
       }
 
       // Diff tabs are views onto a working-tree state that will not necessarily
@@ -252,6 +266,12 @@ function deserializePaneTree(
           // The filer instance is keyed by project id, restored just below with
           // the cwds saved alongside this tree.
           return [{ type: 'filer', id: filerTabId(projectId), filerId: projectId }]
+        }
+
+        if (tab.type === 'agent') {
+          return [
+            { type: 'agent', id: agentTabId(tab.sessionId), sessionId: tab.sessionId }
+          ]
         }
 
         if (tab.type === 'browser') {

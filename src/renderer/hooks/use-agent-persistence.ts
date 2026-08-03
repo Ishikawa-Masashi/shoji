@@ -31,7 +31,7 @@ export function useAgentPersistence(projectId: string): void {
     let cancelled = false
     void (async () => {
       const result = await persistenceApi.read<PersistedAgentChats>(agentChatsKey(projectId))
-      if (cancelled || restoredProjectRef.current !== projectId) return
+      if (cancelled) return
       useAgentStore.getState().hydrate(
         result.success && result.data?.sessions ? result.data.sessions : []
       )
@@ -42,13 +42,15 @@ export function useAgentPersistence(projectId: string): void {
     }
   }, [projectId])
 
-  // Save on change. Debounced by the persistence layer, which matters because
-  // streaming rewrites the trailing message many times a second.
+  // Save when the store says something worth saving changed. Subscribing to
+  // `sessions` instead would fire on every streamed token: that map is rebuilt
+  // per delta, so the write would be rebuilt and re-queued thousands of times
+  // for one reply.
   useEffect(() => {
     if (!projectId) return
 
     return useAgentStore.subscribe((state, previous) => {
-      if (state.sessions === previous.sessions) return
+      if (state.persistRevision === previous.persistRevision) return
       if (restoredProjectRef.current !== projectId) return
       void persistenceApi.writeDebounced(agentChatsKey(projectId), {
         sessions: useAgentStore.getState().snapshot()

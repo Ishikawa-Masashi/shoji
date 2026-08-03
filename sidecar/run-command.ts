@@ -51,8 +51,13 @@ export function runCommand(command: string, cwd: string): Promise<CommandResult>
       stdio: ['ignore', 'pipe', 'pipe']
     })
 
+    // Trimmed as it arrives, not at the end: a runaway command can emit
+    // gigabytes before the timeout fires, and buffering all of it would hold
+    // that in the sidecar's memory.
     let stdout = ''
     let stderr = ''
+    let stdoutTruncated = false
+    let stderrTruncated = false
     let timedOut = false
 
     const timer = setTimeout(() => {
@@ -61,10 +66,14 @@ export function runCommand(command: string, cwd: string): Promise<CommandResult>
     }, COMMAND_TIMEOUT_MS)
 
     child.stdout.on('data', (chunk: Buffer) => {
-      stdout += chunk.toString('utf8')
+      const next = tail(stdout + chunk.toString('utf8'))
+      stdout = next.text
+      stdoutTruncated ||= next.truncated
     })
     child.stderr.on('data', (chunk: Buffer) => {
-      stderr += chunk.toString('utf8')
+      const next = tail(stderr + chunk.toString('utf8'))
+      stderr = next.text
+      stderrTruncated ||= next.truncated
     })
 
     child.on('error', (cause) => {
@@ -74,14 +83,12 @@ export function runCommand(command: string, cwd: string): Promise<CommandResult>
 
     child.on('close', (code) => {
       clearTimeout(timer)
-      const out = tail(stdout)
-      const err = tail(stderr)
       resolve({
         // A killed process reports no code; the agent still needs a number.
         exitCode: code ?? (timedOut ? 124 : 1),
-        stdout: out.text,
-        stderr: err.text,
-        truncated: out.truncated || err.truncated,
+        stdout,
+        stderr,
+        truncated: stdoutTruncated || stderrTruncated,
         timedOut
       })
     })

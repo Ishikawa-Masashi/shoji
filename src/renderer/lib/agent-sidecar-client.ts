@@ -1,4 +1,8 @@
-import type { AgentSidecarInfo } from '@shared/types/agent.types'
+import type {
+  AgentSidecarInfo,
+  SidecarMessage,
+  SidecarRequest
+} from '@shared/types/agent.types'
 
 /**
  * WebSocket client for the agent sidecar.
@@ -8,21 +12,6 @@ import type { AgentSidecarInfo } from '@shared/types/agent.types'
  * is how the renderer talks to it. The app's CSP already allows
  * `ws://localhost:*`.
  */
-
-interface SidecarResponse {
-  type: 'response'
-  id: string
-  ok: boolean
-  result?: unknown
-  error?: string
-}
-
-interface SidecarEvent {
-  type: 'event'
-  event: { name: string; payload: unknown }
-}
-
-type SidecarMessage = SidecarResponse | SidecarEvent
 
 export type AgentEventListener = (name: string, payload: unknown) => void
 
@@ -127,7 +116,8 @@ export function createAgentSidecarClient(): AgentSidecarClient {
           reject,
           timer
         })
-        active.send(JSON.stringify({ type: 'command', id, command, args }))
+        const request: SidecarRequest = { type: 'command', id, command, args }
+        active.send(JSON.stringify(request))
       })
     },
 

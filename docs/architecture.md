@@ -256,6 +256,12 @@ Two things are deliberate:
 The renderer reaching a WebSocket rather than Tauri IPC needs no CSP change:
 `connect-src` already allows `ws://localhost:*` for the MCP bridge.
 
+**Workspace root.** Supplied by the renderer on `chat.send` from
+`activeProject.path`, never taken from the sidecar's `process.cwd()`. The app is
+multi-project, and a packaged app's cwd can be `/` — which would make the
+confinement below meaningless. The sidecar refuses a session without an
+absolute root.
+
 **Tools.** `sidecar/tools.ts` exposes `read_file`, `list_directory`,
 `write_file` and `run_command`. The file tools are confined to the workspace root by `resolveInsideWorkspace`.
 The agent chooses the paths and everything it reads is sent to a model API, so
@@ -270,9 +276,10 @@ on OSC 133 markers the user's shell may not emit. A child process gives an
 exact exit code and clean stdout/stderr — what a model can reason about. The
 cost is that agent runs do not appear in the terminal dock.
 
-**Approval.** `TOOL_POLICIES` marks the reads `autoApprove` and `write_file` /
-`run_command` not, which makes the SDK call `requestToolApproval` before each
-of those. The
+**Approval.** The gate lives *inside* `write_file` and `run_command`, not in the
+SDK's tool-policy table: a wrapper in `createWorkspaceTools` awaits an approval
+before `execute` runs. Configuration cannot remove it, a renamed tool cannot
+drift out of a policy list, and a new dangerous tool has to opt in explicitly. The
 sidecar parks that call in `sidecar/approvals.ts`, emits `chat.approval`, and
 resumes when the renderer answers with `chat.approve`. Every path that is not
 an explicit approval resolves to **refused**: the five-minute timeout and a

@@ -1,7 +1,9 @@
-import { useCallback, useEffect, useRef, useState } from 'react'
+import { memo, useCallback, useEffect, useRef, useState } from 'react'
 import { Check, Loader2, Send, Square, Wrench, X } from 'lucide-react'
 import { cn } from '@/lib/utils'
 import { useAgentActions, useAgentSession } from '@/stores/agent-store'
+import { useActiveProject } from '@/stores/project-store'
+import { closeAgentSession } from '@/lib/agent-api'
 import type { AgentApproval, AgentMessage } from '@shared/types/agent.types'
 
 interface AgentPanelProps {
@@ -11,6 +13,9 @@ interface AgentPanelProps {
 }
 
 export function AgentPanel({ sessionId, isVisible }: AgentPanelProps): React.JSX.Element {
+  // The agent's tools are confined to the open project, not to wherever the app
+  // process happens to be running.
+  const workspaceRoot = useActiveProject()?.path ?? ''
   const { messages, isRunning, approvals } = useAgentSession(sessionId)
   const { send, abort, approve } = useAgentActions()
   const [draft, setDraft] = useState('')
@@ -33,12 +38,22 @@ export function AgentPanel({ sessionId, isVisible }: AgentPanelProps): React.JSX
     if (isVisible) inputRef.current?.focus()
   }, [isVisible])
 
+  // Closing the tab must drop the sidecar's session too, or its Agent — with
+  // the transcript, any in-flight call and any parked approval — outlives it.
+  useEffect(() => {
+    return () => {
+      void closeAgentSession(sessionId).catch(() => {
+        // The sidecar is already gone; nothing to release.
+      })
+    }
+  }, [sessionId])
+
   const submit = useCallback((): void => {
     const prompt = draft
-    if (!prompt.trim() || isRunning) return
+    if (!prompt.trim() || isRunning || !workspaceRoot) return
     setDraft('')
-    void send(sessionId, prompt)
-  }, [draft, isRunning, send, sessionId])
+    void send(sessionId, prompt, workspaceRoot)
+  }, [draft, isRunning, send, sessionId, workspaceRoot])
 
   return (
     <div className="flex flex-col h-full w-full bg-background" data-testid="agent-panel">
@@ -48,8 +63,9 @@ export function AgentPanel({ sessionId, isVisible }: AgentPanelProps): React.JSX
       >
         {messages.length === 0 ? (
           <p className="text-xs text-muted-foreground">
-            Ask about this workspace. The agent can read files and list directories
-            inside it.
+            {workspaceRoot
+              ? 'Ask about this workspace. The agent works inside the open project.'
+              : 'Open a project with a folder on disk to use the agent.'}
           </p>
         ) : (
           messages.map((message) => <Turn key={message.id} message={message} />)
@@ -95,7 +111,7 @@ export function AgentPanel({ sessionId, isVisible }: AgentPanelProps): React.JSX
           <button
             type="button"
             onClick={submit}
-            disabled={!draft.trim()}
+            disabled={!draft.trim() || !workspaceRoot}
             className="h-8 w-8 inline-flex items-center justify-center rounded-md hover:bg-secondary text-muted-foreground hover:text-foreground transition-colors disabled:opacity-40 disabled:hover:bg-transparent"
             title="Send"
             aria-label="Send"
@@ -170,7 +186,15 @@ function describeApprovalInput(input: unknown): string {
   return JSON.stringify(record, null, 2)
 }
 
-function Turn({ message }: { message: AgentMessage }): React.JSX.Element {
+/**
+ * Memoized because a streamed token replaces only the trailing message; without
+ * this every turn in the transcript re-renders on each delta.
+ */
+const Turn = memo(function Turn({
+  message
+}: {
+  message: AgentMessage
+}): React.JSX.Element {
   const isUser = message.role === 'user'
 
   return (
@@ -216,4 +240,4 @@ function Turn({ message }: { message: AgentMessage }): React.JSX.Element {
       )}
     </div>
   )
-}
+})

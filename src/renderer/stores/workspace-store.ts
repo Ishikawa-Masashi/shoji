@@ -234,7 +234,7 @@ export function filerTabId(filerId: string): string {
   return `filer-${filerId}`
 }
 
-function agentTabId(sessionId: string): string {
+export function agentTabId(sessionId: string): string {
   return `agent-${sessionId}`
 }
 

@@ -9,16 +9,17 @@
  * Started and supervised by Rust; see `src-tauri/src/agent_sidecar.rs`.
  */
 import { CORE_BUILD_VERSION } from '@cline/sdk'
+import { isAbsolute } from 'node:path'
 import { createChatSession } from './chat'
 import { READY_PREFIX } from './protocol'
 import type { ChatSession } from './chat'
 import type {
   AgentChatEvent,
+  AgentHealth,
   SidecarEvent,
-  SidecarHealth,
   SidecarRequest,
   SidecarResponse
-} from './protocol'
+} from '../src/shared/types/agent.types'
 
 /**
  * Shared secret handed to both sides by Rust. A local WebSocket is reachable by
@@ -36,8 +37,6 @@ const TRUSTED_ORIGINS = new Set([
   'http://localhost:5173',
   'http://127.0.0.1:5173'
 ])
-
-const workspaceRoot = process.cwd()
 
 /** Every connected renderer; chat events are broadcast to all of them. */
 const sockets = new Set<{ send: (data: string) => void }>()
@@ -62,10 +61,9 @@ function requireSessionId(args: Record<string, unknown>): string {
 
 const handlers: Record<string, Handler> = {
   /** Round-trips the SDK version so callers can confirm it really loaded. */
-  health: (): SidecarHealth => ({
+  health: (): AgentHealth => ({
     sdkVersion: CORE_BUILD_VERSION,
-    pid: process.pid,
-    workspaceRoot
+    pid: process.pid
   }),
 
   /**
@@ -81,6 +79,13 @@ const handlers: Record<string, Handler> = {
 
     let session = sessions.get(sessionId)
     if (!session) {
+      // The root comes from the caller, never from this process's cwd: the app
+      // is multi-project, and a packaged app's cwd can be `/`, which would make
+      // the tools' workspace confinement meaningless.
+      const workspaceRoot = args.workspaceRoot
+      if (typeof workspaceRoot !== 'string' || !isAbsolute(workspaceRoot)) {
+        throw new Error('workspaceRoot must be an absolute path')
+      }
       // Throws when credentials are missing, which surfaces as a failed
       // response rather than a silent dead chat.
       const history = Array.isArray(args.history) ? args.history : undefined
@@ -96,6 +101,20 @@ const handlers: Record<string, Handler> = {
     const sessionId = requireSessionId(args)
     sessions.get(sessionId)?.abort()
     return { aborted: true }
+  },
+
+  /**
+   * Drop a session. Without this an `Agent` — its transcript, any in-flight
+   * model call and any parked approval — lives until the process exits.
+   */
+  'chat.close': (args) => {
+    const sessionId = requireSessionId(args)
+    const session = sessions.get(sessionId)
+    if (session) {
+      session.abort()
+      sessions.delete(sessionId)
+    }
+    return { closed: true }
   },
 
   /** Answer a pending approval. The parked tool call resumes or is refused. */

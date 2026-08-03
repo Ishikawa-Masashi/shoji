@@ -40,16 +40,24 @@ export async function getAgentHealth(): Promise<AgentHealth> {
 export async function sendAgentPrompt(
   sessionId: string,
   prompt: string,
+  /** Absolute path the agent's tools are confined to — the active project. */
+  workspaceRoot: string,
   /** Restored transcript, sent only so the sidecar can rehydrate a new session. */
   history?: unknown[]
 ): Promise<void> {
   await connectAgent()
-  await client.request('chat.send', { sessionId, prompt, history })
+  await client.request('chat.send', { sessionId, prompt, workspaceRoot, history })
 }
 
 export async function abortAgentRun(sessionId: string): Promise<void> {
   if (!client.isConnected) return
   await client.request('chat.abort', { sessionId })
+}
+
+/** Drop the sidecar's session, e.g. when its tab is closed. */
+export async function closeAgentSession(sessionId: string): Promise<void> {
+  if (!client.isConnected) return
+  await client.request('chat.close', { sessionId })
 }
 
 /** Approve or refuse a tool call the agent parked on the user. */
@@ -65,10 +73,3 @@ export function onAgentEvent(listener: AgentEventListener): () => void {
   return client.onEvent(listener)
 }
 
-export function disconnectAgent(): void {
-  client.close()
-}
-
-export function isAgentConnected(): boolean {
-  return client.isConnected
-}

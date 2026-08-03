@@ -366,6 +366,22 @@ describe('useEditorPersistence', () => {
     expect(payload.paneLayout.tabs).toEqual([{ type: 'filer' }])
   })
 
+  it('round-trips the agent tab, whose transcript is stored separately', async () => {
+    mockWorkspaceState.root = {
+      type: 'leaf',
+      id: 'pane-root',
+      tabs: [{ type: 'agent', id: 'agent-s1', sessionId: 's1' }],
+      activeTabId: 'agent-s1'
+    }
+    mockWorkspaceState.activePaneId = 'pane-root'
+
+    persistState('project-a')
+
+    const payload = mockPersistenceWriteDebounced.mock.calls[0][1]
+    // Otherwise the saved conversation would have no tab that can reopen it
+    expect(payload.paneLayout.tabs).toEqual([{ type: 'agent', sessionId: 's1' }])
+  })
+
   it('restores pane layout, drops persisted terminal tabs, and prunes missing editor tabs', async () => {
     mockPersistenceRead.mockResolvedValue({
       success: true,

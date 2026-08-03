@@ -36,11 +36,15 @@ interface AgentSessionState {
 
 interface AgentState {
   sessions: Map<string, AgentSessionState>
-  /** Set once, when the first agent tab mounts. */
-  isSubscribed: boolean
+  /**
+   * Bumped only when something worth saving changed. Streamed tokens rewrite
+   * the trailing message many times a second; persisting on every one of those
+   * would rebuild and re-queue a write per token for no gain.
+   */
+  persistRevision: number
 
   subscribe: () => void
-  send: (sessionId: string, prompt: string) => Promise<void>
+  send: (sessionId: string, prompt: string, workspaceRoot: string) => Promise<void>
   abort: (sessionId: string) => Promise<void>
   approve: (sessionId: string, toolCallId: string, approved: boolean) => Promise<void>
   clear: (sessionId: string) => void
@@ -61,6 +65,12 @@ const EMPTY_SESSION: AgentSessionState = {
 function nextId(): string {
   return crypto.randomUUID()
 }
+
+/**
+ * Module-scoped rather than store state: nothing renders from it, and putting it
+ * in the store meant every subscriber woke for a flag only this file reads.
+ */
+let subscribed = false
 
 export const useAgentStore = create<AgentState>((set, get) => {
   function updateSession(
@@ -96,13 +106,18 @@ export const useAgentStore = create<AgentState>((set, get) => {
     })
   }
 
+  /** Mark the conversation as worth writing out at the next opportunity. */
+  function markDirty(): void {
+    set((state) => ({ persistRevision: state.persistRevision + 1 }))
+  }
+
   return {
     sessions: new Map(),
-    isSubscribed: false,
+    persistRevision: 0,
 
     subscribe: (): void => {
-      if (get().isSubscribed) return
-      set({ isSubscribed: true })
+      if (subscribed) return
+      subscribed = true
 
       onAgentEvent((name, payload) => {
         const data = payload as { sessionId: string } & Record<string, unknown>
@@ -142,6 +157,7 @@ export const useAgentStore = create<AgentState>((set, get) => {
               pending: false
             }))
             updateSession(data.sessionId, (session) => ({ ...session, isRunning: false }))
+            markDirty()
             break
 
           case 'chat.approval':
@@ -175,6 +191,7 @@ export const useAgentStore = create<AgentState>((set, get) => {
               history: Array.isArray(data.messages) ? data.messages : session.history,
               needsRestore: false
             }))
+            markDirty()
             break
 
           case 'chat.error':
@@ -192,7 +209,11 @@ export const useAgentStore = create<AgentState>((set, get) => {
       })
     },
 
-    send: async (sessionId: string, prompt: string): Promise<void> => {
+    send: async (
+      sessionId: string,
+      prompt: string,
+      workspaceRoot: string
+    ): Promise<void> => {
       const trimmed = prompt.trim()
       if (!trimmed || get().sessions.get(sessionId)?.isRunning) return
 
@@ -208,6 +229,7 @@ export const useAgentStore = create<AgentState>((set, get) => {
           { id: nextId(), role: 'assistant', text: '', toolCalls: [], pending: true }
         ]
       }))
+      markDirty()
 
       try {
         // Only the first send after a restore carries the history; afterwards
@@ -218,7 +240,7 @@ export const useAgentStore = create<AgentState>((set, get) => {
         if (history) {
           updateSession(sessionId, (current) => ({ ...current, needsRestore: false }))
         }
-        await sendAgentPrompt(sessionId, trimmed, history)
+        await sendAgentPrompt(sessionId, trimmed, workspaceRoot, history)
       } catch (cause) {
         updateStreamingMessage(sessionId, (message) => ({
           ...message,
@@ -257,6 +279,7 @@ export const useAgentStore = create<AgentState>((set, get) => {
 
     clear: (sessionId: string): void => {
       updateSession(sessionId, () => EMPTY_SESSION)
+      markDirty()
     },
 
     hydrate: (persisted: PersistedAgentSession[]): void => {

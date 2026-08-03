@@ -6,14 +6,16 @@
  * an exfiltration path (`~/.ssh/id_rsa`, `.env`, credentials outside the
  * project). Confinement is enforced here rather than trusted to the prompt.
  *
- * `write_file` additionally requires the user's approval per call; see
- * `TOOL_POLICIES` and the approval plumbing in `chat.ts`.
+ * `write_file` and `run_command` additionally require the user's approval per
+ * call. That gate lives inside the tool rather than in the SDK's policy table,
+ * so it cannot be turned off by configuration, cannot drift out of sync with a
+ * renamed tool, and a new dangerous tool has to opt in explicitly by asking for
+ * it.
  */
 import { createTool } from '@cline/sdk'
 import { mkdir, readdir, readFile, stat, writeFile } from 'node:fs/promises'
 import { dirname, isAbsolute, relative, resolve } from 'node:path'
 import { runCommand } from './run-command'
-import type { ToolPolicy } from '@cline/shared'
 
 /** Large files blow the context window and the bill; refuse rather than truncate silently. */
 const MAX_FILE_BYTES = 256 * 1024
@@ -43,20 +45,38 @@ export function resolveInsideWorkspace(root: string, candidate: string): string 
   return resolve(absolute)
 }
 
-/**
- * Which tools may run unattended. Reads are confined and reversible; a write
- * changes the user's files, so it asks every time.
- */
-export const TOOL_POLICIES: Record<string, ToolPolicy> = {
-  read_file: { autoApprove: true },
-  list_directory: { autoApprove: true },
-  write_file: { autoApprove: false },
-  // A command can do anything the user can, including things no path check
-  // would catch. It always asks.
-  run_command: { autoApprove: false }
+/** Raised when the user declines, or when nobody answers in time. */
+export class ToolNotApprovedError extends Error {
+  constructor(toolName: string) {
+    super(`the user did not approve ${toolName}`)
+    this.name = 'ToolNotApprovedError'
+  }
 }
 
-export function createWorkspaceTools(workspaceRoot: string) {
+/**
+ * Asks before running. Reads are confined and reversible so they go unattended;
+ * anything that changes the user's machine passes through here.
+ */
+export type RequestApproval = (toolName: string, input: unknown) => Promise<boolean>
+
+/** Approves everything — for tests and for read-only tool sets. */
+const APPROVE_ALL: RequestApproval = async () => true
+
+export function createWorkspaceTools(
+  workspaceRoot: string,
+  requestApproval: RequestApproval = APPROVE_ALL
+) {
+  /** Wrap a tool's `execute` so it cannot run without an approval. */
+  const gated = <TInput,>(
+    toolName: string,
+    execute: (input: TInput) => Promise<unknown>
+  ) => async (input: TInput): Promise<unknown> => {
+    if (!(await requestApproval(toolName, input))) {
+      throw new ToolNotApprovedError(toolName)
+    }
+    return execute(input)
+  }
+
   const readFileTool = createTool({
     name: 'read_file',
     description:
@@ -123,14 +143,14 @@ export function createWorkspaceTools(workspaceRoot: string) {
       },
       required: ['path', 'content']
     },
-    execute: async (input: { path: string; content: string }) => {
+    execute: gated('write_file', async (input: { path: string; content: string }) => {
       const target = resolveInsideWorkspace(workspaceRoot, input.path)
       // Parent directories are created because the agent often writes a new
       // file into a directory it also just decided to add.
       await mkdir(dirname(target), { recursive: true })
       await writeFile(target, input.content, 'utf8')
       return { path: input.path, bytesWritten: Buffer.byteLength(input.content, 'utf8') }
-    }
+    })
   })
 
   const runCommandTool = createTool({
@@ -144,7 +164,7 @@ export function createWorkspaceTools(workspaceRoot: string) {
       },
       required: ['command']
     },
-    execute: async (input: { command: string }) => {
+    execute: gated('run_command', async (input: { command: string }) => {
       const result = await runCommand(input.command, workspaceRoot)
       if (result.timedOut) {
         // Reported as a result, not thrown: the partial output is often the
@@ -152,7 +172,7 @@ export function createWorkspaceTools(workspaceRoot: string) {
         return { ...result, note: 'the command was killed after exceeding its time limit' }
       }
       return result
-    }
+    })
   })
 
   return [readFileTool, listDirectoryTool, writeFileTool, runCommandTool]

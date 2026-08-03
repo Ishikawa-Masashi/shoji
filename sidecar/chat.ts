@@ -8,8 +8,8 @@
  */
 import { Agent } from '@cline/sdk'
 import { createApprovalRegistry } from './approvals'
-import { createWorkspaceTools, TOOL_POLICIES } from './tools'
-import type { AgentChatEvent } from './protocol'
+import { createWorkspaceTools } from './tools'
+import type { AgentChatEvent } from '../src/shared/types/agent.types'
 
 /** Where credentials come from. Nothing is written to disk by this app. */
 const API_KEY_ENV = 'ANTHROPIC_API_KEY'
@@ -51,6 +51,7 @@ export function createChatSession(
   const apiKey = process.env[API_KEY_ENV]
   if (!apiKey) throw new MissingApiKeyError()
 
+  let nextApprovalId = 0
   const approvals = createApprovalRegistry({
     onSettled: (toolCallId, approved) =>
       emit({ name: 'chat.approval.resolved', payload: { sessionId, toolCallId, approved } })
@@ -61,24 +62,16 @@ export function createChatSession(
     modelId: process.env.TERMUL_AGENT_MODEL ?? DEFAULT_MODEL,
     apiKey,
     systemPrompt: SYSTEM_PROMPT,
-    tools: createWorkspaceTools(workspaceRoot),
-    toolPolicies: TOOL_POLICIES,
-    requestToolApproval: async (request) => {
+    // The gate lives in the tools rather than in the SDK's policy table, so a
+    // renamed tool or a changed default cannot quietly un-gate a write.
+    tools: createWorkspaceTools(workspaceRoot, async (toolName, input) => {
+      const toolCallId = `${sessionId}:${nextApprovalId++}`
       emit({
         name: 'chat.approval',
-        payload: {
-          sessionId,
-          toolCallId: request.toolCallId,
-          toolName: request.toolName,
-          input: request.input
-        }
+        payload: { sessionId, toolCallId, toolName, input }
       })
-      const approved = await approvals.request(request.toolCallId)
-      return {
-        approved,
-        reason: approved ? undefined : 'the user declined this tool call'
-      }
-    }
+      return approvals.request(toolCallId)
+    })
   })
 
   agent.subscribe((event) => {
