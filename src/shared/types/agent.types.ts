@@ -171,15 +171,16 @@ export const AGENT_PROVIDERS: AgentProvider[] = [
     id: 'openai-native',
     label: 'OpenAI',
     defaultModel: 'gpt-5.5',
-    models: ['gpt-5.5', 'gpt-5.1', 'o4-mini']
+    models: ['gpt-5.6', 'gpt-5.5', 'gpt-5.4-mini']
   },
   {
     id: 'gemini',
     label: 'Google Gemini',
-    // Flash rather than Pro: Gemini's Pro models have a free-tier quota of zero,
-    // so a key without billing enabled fails on the very first prompt.
-    defaultModel: 'gemini-2.5-flash',
-    models: ['gemini-2.5-flash', 'gemini-3.1-pro-preview']
+    // An alias, and Flash rather than Pro, for two separate reasons: Gemini
+    // retires pinned model ids out from under existing keys, and its Pro models
+    // have a free-tier quota of zero. Either one fails on the very first prompt.
+    defaultModel: 'gemini-flash-latest',
+    models: ['gemini-flash-latest', 'gemini-3.5-flash', 'gemini-3.1-pro-preview']
   },
   {
     id: 'openrouter',
@@ -193,7 +194,12 @@ export const AGENT_PROVIDERS: AgentProvider[] = [
     defaultModel: 'deepseek-chat',
     models: ['deepseek-chat', 'deepseek-reasoner']
   },
-  { id: 'xai', label: 'xAI', defaultModel: 'grok-4', models: ['grok-4'] },
+  {
+    id: 'xai',
+    label: 'xAI',
+    defaultModel: 'grok-4.5',
+    models: ['grok-4.5', 'grok-4.3']
+  },
   {
     id: 'groq',
     label: 'Groq',
