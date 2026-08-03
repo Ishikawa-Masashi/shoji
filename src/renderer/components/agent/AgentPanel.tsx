@@ -161,6 +161,9 @@ function ApprovalPrompt({
 function describeApprovalInput(input: unknown): string {
   if (!input || typeof input !== 'object') return ''
   const record = input as Record<string, unknown>
+  // A command is shown verbatim: it is the thing being approved, and any
+  // reformatting would put a gap between what is shown and what runs.
+  if (typeof record.command === 'string') return record.command
   if (typeof record.path === 'string' && typeof record.content === 'string') {
     return `${record.path}\n\n${record.content}`
   }

@@ -12,6 +12,7 @@
 import { createTool } from '@cline/sdk'
 import { mkdir, readdir, readFile, stat, writeFile } from 'node:fs/promises'
 import { dirname, isAbsolute, relative, resolve } from 'node:path'
+import { runCommand } from './run-command'
 import type { ToolPolicy } from '@cline/shared'
 
 /** Large files blow the context window and the bill; refuse rather than truncate silently. */
@@ -49,7 +50,10 @@ export function resolveInsideWorkspace(root: string, candidate: string): string 
 export const TOOL_POLICIES: Record<string, ToolPolicy> = {
   read_file: { autoApprove: true },
   list_directory: { autoApprove: true },
-  write_file: { autoApprove: false }
+  write_file: { autoApprove: false },
+  // A command can do anything the user can, including things no path check
+  // would catch. It always asks.
+  run_command: { autoApprove: false }
 }
 
 export function createWorkspaceTools(workspaceRoot: string) {
@@ -129,5 +133,27 @@ export function createWorkspaceTools(workspaceRoot: string) {
     }
   })
 
-  return [readFileTool, listDirectoryTool, writeFileTool]
+  const runCommandTool = createTool({
+    name: 'run_command',
+    description:
+      'Run a shell command in the workspace root and return its exit code and output. Requires the user to approve each call.',
+    inputSchema: {
+      type: 'object',
+      properties: {
+        command: { type: 'string', description: 'The shell command to run.' }
+      },
+      required: ['command']
+    },
+    execute: async (input: { command: string }) => {
+      const result = await runCommand(input.command, workspaceRoot)
+      if (result.timedOut) {
+        // Reported as a result, not thrown: the partial output is often the
+        // most useful thing the agent gets.
+        return { ...result, note: 'the command was killed after exceeding its time limit' }
+      }
+      return result
+    }
+  })
+
+  return [readFileTool, listDirectoryTool, writeFileTool, runCommandTool]
 }

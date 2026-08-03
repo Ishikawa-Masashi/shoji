@@ -256,14 +256,23 @@ Two things are deliberate:
 The renderer reaching a WebSocket rather than Tauri IPC needs no CSP change:
 `connect-src` already allows `ws://localhost:*` for the MCP bridge.
 
-**Tools.** `sidecar/tools.ts` exposes `read_file`, `list_directory` and
-`write_file`, all confined to the workspace root by `resolveInsideWorkspace`.
+**Tools.** `sidecar/tools.ts` exposes `read_file`, `list_directory`,
+`write_file` and `run_command`. The file tools are confined to the workspace root by `resolveInsideWorkspace`.
 The agent chooses the paths and everything it reads is sent to a model API, so
 an unscoped read tool is an exfiltration path (`~/.ssh/id_rsa`, `.env` outside
 the project). Confinement is enforced in code, not asked for in the prompt.
 
-**Approval.** `TOOL_POLICIES` marks the reads `autoApprove` and `write_file`
-not, which makes the SDK call `requestToolApproval` before every write. The
+`run_command` runs through the user's shell in the workspace root, as a child
+process rather than the app's PTY. Driving the PTY would mean recovering a
+command's boundary and exit status out of a stream that also carries prompts,
+ANSI colour and the user's own typing, and the app's exit-code tracking depends
+on OSC 133 markers the user's shell may not emit. A child process gives an
+exact exit code and clean stdout/stderr — what a model can reason about. The
+cost is that agent runs do not appear in the terminal dock.
+
+**Approval.** `TOOL_POLICIES` marks the reads `autoApprove` and `write_file` /
+`run_command` not, which makes the SDK call `requestToolApproval` before each
+of those. The
 sidecar parks that call in `sidecar/approvals.ts`, emits `chat.approval`, and
 resumes when the renderer answers with `chat.approve`. Every path that is not
 an explicit approval resolves to **refused**: the five-minute timeout and a
