@@ -84,7 +84,6 @@ vi.mock('@/stores/app-settings-store', () => ({
   useAppSettings: vi.fn(() => ({
     sidebarVisible: true,
     fileExplorerVisible: true,
-    filerVisible: false,
     gitVisible: false
   })),
   useAppSettingsStore: {
@@ -92,7 +91,6 @@ vi.mock('@/stores/app-settings-store', () => ({
       settings: {
         sidebarVisible: true,
         fileExplorerVisible: true,
-        filerVisible: false,
         gitVisible: false
       }
     }))

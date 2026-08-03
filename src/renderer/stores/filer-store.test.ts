@@ -43,7 +43,7 @@ beforeEach(() => {
     .mockReset()
     .mockResolvedValue({ success: true, data: mockEntries })
 
-  useFilerStore.setState({ filers: new Map(), isVisible: false })
+  useFilerStore.setState({ filers: new Map() })
 })
 
 describe('getParentPath', () => {
@@ -702,13 +702,4 @@ describe('filer-store', () => {
     })
   })
 
-  describe('visibility', () => {
-    it('setVisible toggles panel visibility', () => {
-      useFilerStore.getState().setVisible(true)
-      expect(useFilerStore.getState().isVisible).toBe(true)
-
-      useFilerStore.getState().setVisible(false)
-      expect(useFilerStore.getState().isVisible).toBe(false)
-    })
-  })
 })

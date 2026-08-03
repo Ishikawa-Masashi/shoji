@@ -22,6 +22,17 @@ export type WorkspaceTab =
   | { type: 'editor'; id: string; filePath: string; preview: boolean }
   | { type: 'browser'; id: string; browserTabId: string }
   | {
+      /**
+       * The dual-pane filer. It lives here rather than in the sidebar because
+       * it wants the width of a main surface — side-by-side panes in a sidebar
+       * squeezed the editor and the terminal out of usable space.
+       */
+      type: 'filer'
+      id: string
+      /** One filer instance per project; the project id doubles as the filer id. */
+      filerId: string
+    }
+  | {
       /** A git diff opened from the source-control sidebar. */
       type: 'diff'
       id: string
@@ -195,6 +206,8 @@ export interface WorkspaceState {
   /** Clear a tab's preview flag, so nothing replaces it any more. */
   pinTab: (tabId: string) => void
   addBrowserTab: (browserTabId: string, targetPaneId?: string) => void
+  /** Open (or focus) the project's dual-pane filer as a workspace tab. */
+  addFilerTab: (filerId: string, targetPaneId?: string) => void
   removeTab: (tabId: string) => void
   getNextTabId: (direction: 1 | -1) => string | null
 }
@@ -207,6 +220,10 @@ export interface OpenTabOptions {
 
 function makeBrowserTabId(browserTabId: string): string {
   return 'browser-' + browserTabId
+}
+
+export function filerTabId(filerId: string): string {
+  return `filer-${filerId}`
 }
 
 function editorTabId(filePath: string): string {
@@ -342,6 +359,26 @@ export const useWorkspaceStore = create<WorkspaceState>((set, get) => {
       })),
       activePaneId: resolveActivePaneId(fullscreenPaneId, paneId)
     })
+  }
+
+  /**
+   * Open a tab that exists at most once in the whole workspace. Unlike an
+   * editor, these surfaces are not per-file — reopening one focuses the tab
+   * wherever it already sits instead of making a second copy.
+   */
+  function openSingletonTab(tab: WorkspaceTab, targetPaneId?: string): void {
+    const { root, activePaneId, fullscreenPaneId } = get()
+    const existing = findPaneContainingTab(root, tab.id)
+
+    if (existing) {
+      set({
+        root: updateLeaf(root, existing.id, (leaf) => ({ ...leaf, activeTabId: tab.id })),
+        activePaneId: resolveActivePaneId(fullscreenPaneId, existing.id)
+      })
+      return
+    }
+
+    get().addTabToPane(targetPaneId ?? activePaneId, tab)
   }
 
   return {
@@ -712,22 +749,12 @@ export const useWorkspaceStore = create<WorkspaceState>((set, get) => {
 
     addBrowserTab: (browserTabId: string, targetPaneId?: string): void => {
       const id = makeBrowserTabId(browserTabId)
-      const { root, activePaneId } = get()
-      const paneId = targetPaneId ?? activePaneId
+      openSingletonTab({ type: 'browser', id, browserTabId }, targetPaneId)
+    },
 
-      // Check if already exists in any pane — activate it
-      const existing = findPaneContainingTab(root, id)
-      if (existing) {
-        const { fullscreenPaneId } = get()
-        set({
-          root: updateLeaf(root, existing.id, (l) => ({ ...l, activeTabId: id })),
-          activePaneId: resolveActivePaneId(fullscreenPaneId, existing.id)
-        })
-        return
-      }
-
-      const tab: WorkspaceTab = { type: 'browser', id, browserTabId }
-      get().addTabToPane(paneId, tab)
+    addFilerTab: (filerId: string, targetPaneId?: string): void => {
+      const id = filerTabId(filerId)
+      openSingletonTab({ type: 'filer', id, filerId }, targetPaneId)
     },
 
     removeTab: (tabId: string): void => {

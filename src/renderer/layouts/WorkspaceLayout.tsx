@@ -455,6 +455,13 @@ export default function WorkspaceLayout(): React.JSX.Element {
 		[isWorkspaceRoute],
 	);
 
+	const handleOpenFiler = useCallback(() => {
+		setIsCommandPaletteOpen(false);
+		if (activeProjectId) {
+			useWorkspaceStore.getState().addFilerTab(activeProjectId);
+		}
+	}, [activeProjectId]);
+
 	const handleNewBrowserTab = useCallback((paneId?: string) => {
 		const resolvedPaneId = paneId ?? useWorkspaceStore.getState().activePaneId;
 		if (resolvedPaneId) {
@@ -534,6 +541,18 @@ export default function WorkspaceLayout(): React.JSX.Element {
 								: "Failed to switch the sidebar view",
 						);
 					});
+				}
+				return;
+			}
+
+			// Open the filer (Ctrl+Shift+D / ⌘+Shift+D). It is a workspace tab, not
+			// a sidebar view, so it does not go through the switcher above.
+			if (matchesShortcut(e, getActiveKey("toggleFiler"))) {
+				if (!isInEditor && !isInInput && !isInTerminal) {
+					e.preventDefault();
+					if (activeProjectId) {
+						useWorkspaceStore.getState().addFilerTab(activeProjectId);
+					}
 				}
 				return;
 			}
@@ -1022,6 +1041,7 @@ export default function WorkspaceLayout(): React.JSX.Element {
 				onSwitchProject={selectProject}
 				onAddTerminal={() => void createPanelTerminal()}
 				onNewBrowserTab={handleNewBrowserTab}
+				onOpenFiler={activeProjectId ? handleOpenFiler : undefined}
 				onSaveSnapshot={handleOpenSnapshotModal}
 				onOpenProjectSettings={handleOpenProjectSettings}
 				onOpenAppPreferences={handleOpenAppPreferences}

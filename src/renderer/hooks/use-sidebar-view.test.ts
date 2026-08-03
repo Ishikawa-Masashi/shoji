@@ -7,7 +7,6 @@ const { mockUpdatePanelVisibility, settings } = vi.hoisted(() => ({
   settings: {
     sidebarVisible: true,
     fileExplorerVisible: true,
-    filerVisible: false,
     gitVisible: false
   }
 }))
@@ -31,7 +30,6 @@ describe('useSidebarView', () => {
     setSettings({
       sidebarVisible: true,
       fileExplorerVisible: true,
-      filerVisible: false,
       gitVisible: false
     })
   })

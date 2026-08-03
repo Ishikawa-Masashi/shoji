@@ -1,6 +1,7 @@
 import { useState, useEffect, useRef, useCallback, useMemo } from 'react'
 import {
   Clock,
+  Columns2,
   Globe,
   History,
   Keyboard,
@@ -25,7 +26,7 @@ import { getColorClasses } from '@/lib/colors'
 import { cn } from '@/lib/utils'
 import { useRecentCommandIds, useSaveRecentCommand } from '@/hooks/use-recent-commands'
 
-type CommandShortcutId = 'newTerminal' | 'newBrowserTab' | 'commandHistory'
+type CommandShortcutId = 'newTerminal' | 'newBrowserTab' | 'toggleFiler' | 'commandHistory'
 
 interface CommandPaletteProps {
   isOpen: boolean
@@ -35,6 +36,7 @@ interface CommandPaletteProps {
   onAddTerminal?: () => void
   onSaveSnapshot?: () => void
   onNewBrowserTab?: () => void
+  onOpenFiler?: () => void
   onOpenProjectSettings?: () => void
   onOpenAppPreferences?: () => void
   onOpenCommandHistory?: () => void
@@ -91,6 +93,7 @@ export function CommandPalette({
   onAddTerminal,
   onSaveSnapshot,
   onNewBrowserTab,
+  onOpenFiler,
   onOpenProjectSettings,
   onOpenAppPreferences,
   onOpenCommandHistory,
@@ -129,6 +132,20 @@ export function CommandPalette({
               keywords: ['web', 'url', 'workspace'],
               shortcut: getShortcutLabel?.('newBrowserTab'),
               execute: onNewBrowserTab
+            }
+          ]
+        : []),
+      ...(onOpenFiler
+        ? [
+            {
+              id: 'open-filer',
+              category: 'workspace' as const,
+              icon: <Columns2 aria-hidden="true" size={16} />,
+              label: 'Open Filer',
+              description: 'Open the dual-pane filer in the active pane',
+              keywords: ['filer', 'files', 'dual', 'pane', 'browse'],
+              shortcut: getShortcutLabel?.('toggleFiler'),
+              execute: onOpenFiler
             }
           ]
         : []),
@@ -233,6 +250,7 @@ export function CommandPalette({
       onAddTerminal,
       onSaveSnapshot,
       onNewBrowserTab,
+      onOpenFiler,
       onOpenProjectSettings,
       onOpenAppPreferences,
       onOpenCommandHistory,

@@ -1,6 +1,6 @@
 import { useState, useRef, useEffect, useCallback } from "react";
 import { useShallow } from "zustand/shallow";
-import { X as XIcon, GitCompare, Globe, Maximize2, Minimize2 } from "lucide-react";
+import { X as XIcon, Columns2, GitCompare, Globe, Maximize2, Minimize2 } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { EditorTab } from "./EditorTab";
 import { fileName } from "@/components/git/git-format";
@@ -215,8 +215,13 @@ function BrowserTabInline({
 	);
 }
 
-interface DiffTabInlineProps {
-	tab: { type: "diff"; id: string; filePath: string; staged: boolean; preview: boolean };
+interface SimpleTabProps {
+	icon: React.ReactNode;
+	label: string;
+	/** Tooltip text — usually the full path the label truncates. */
+	title: string;
+	/** Italic, marking a provisionally opened tab. */
+	isPreview?: boolean;
 	isActive: boolean;
 	isDragging: boolean;
 	isDropTarget: boolean;
@@ -229,8 +234,16 @@ interface DiffTabInlineProps {
 	onDrop: (e: React.DragEvent) => void;
 }
 
-function DiffTabInline({
-	tab,
+/**
+ * A tab that is just an icon, a label and a close button. Editor and browser
+ * tabs carry extra chrome (dirty markers, context menus, live favicons) and
+ * keep their own components; everything else shares this one.
+ */
+function SimpleTab({
+	icon,
+	label,
+	title,
+	isPreview = false,
 	isActive,
 	isDragging,
 	isDropTarget,
@@ -241,8 +254,7 @@ function DiffTabInline({
 	onDragOver,
 	onDragLeave,
 	onDrop,
-}: DiffTabInlineProps): React.JSX.Element {
-
+}: SimpleTabProps): React.JSX.Element {
 	return (
 		<div
 			draggable
@@ -258,7 +270,7 @@ function DiffTabInline({
 					: "hover:bg-secondary/50 text-muted-foreground",
 				isDragging && "opacity-50 scale-[0.98]",
 			)}
-			title={`${tab.filePath} (${tab.staged ? "staged" : "working tree"})`}
+			title={title}
 		>
 			{isDropTarget && dropPosition === "before" && (
 				<div className="absolute left-0 top-1 bottom-1 w-0.5 bg-primary rounded-full" />
@@ -267,16 +279,16 @@ function DiffTabInline({
 				<div className="absolute right-0 top-1 bottom-1 w-0.5 bg-primary rounded-full" />
 			)}
 
-			<GitCompare size={12} className={cn("mr-2", isActive ? "text-primary" : "")} />
+			{icon}
 			<span
 				className={cn(
 					"text-[11px] font-medium truncate",
 					isActive && "text-foreground",
 					// Italic marks a preview tab, as in VS Code
-					tab.preview && "italic",
+					isPreview && "italic",
 				)}
 			>
-				{fileName(tab.filePath)}
+				{label}
 			</span>
 			<button
 				onClick={(e) => {
@@ -533,8 +545,42 @@ export function WorkspaceTabBar({
 											onDrop={(e) => handleTabDrop(tab.id, e)}
 										/>
 									) : tab.type === "diff" ? (
-										<DiffTabInline
-											tab={tab}
+										<SimpleTab
+											icon={
+												<GitCompare
+													size={12}
+													className={cn("mr-2", tab.id === activeTabId && "text-primary")}
+												/>
+											}
+											label={fileName(tab.filePath)}
+											title={`${tab.filePath} (${tab.staged ? "staged" : "working tree"})`}
+											isPreview={tab.preview}
+											isActive={tab.id === activeTabId}
+											isDragging={dragging}
+											isDropTarget={isTarget}
+											dropPosition={position}
+											onSelect={() => {
+												setActiveTab(paneId, tab.id);
+												setActivePane(paneId);
+											}}
+											onClose={() =>
+												useWorkspaceStore.getState().closeTab(paneId, tab.id)
+											}
+											onDragStart={(e) => handleTabDragStart(tab.id, e)}
+											onDragOver={(e) => handleTabDragOver(tab.id, e)}
+											onDragLeave={handleTabDragLeave}
+											onDrop={(e) => handleTabDrop(tab.id, e)}
+										/>
+									) : tab.type === "filer" ? (
+										<SimpleTab
+											icon={
+												<Columns2
+													size={12}
+													className={cn("mr-2", tab.id === activeTabId && "text-primary")}
+												/>
+											}
+											label="Filer"
+											title="Dual-pane filer"
 											isActive={tab.id === activeTabId}
 											isDragging={dragging}
 											isDropTarget={isTarget}
@@ -553,9 +599,7 @@ export function WorkspaceTabBar({
 										/>
 									) : (
 										<BrowserTabInline
-											tab={
-												tab as { type: "browser"; id: string; browserTabId: string }
-											}
+											tab={tab}
 											isActive={tab.id === activeTabId}
 											isDragging={dragging}
 											isDropTarget={isTarget}

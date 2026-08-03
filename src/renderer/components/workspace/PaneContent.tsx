@@ -20,9 +20,61 @@ const EditorPanel = lazy(() =>
 const GitDiffPanel = lazy(() =>
 	import("@/components/git/GitDiffPanel").then((m) => ({ default: m.GitDiffPanel })),
 );
+const FilerWorkspacePanel = lazy(() =>
+	import("@/components/filer/FilerWorkspacePanel").then((m) => ({
+		default: m.FilerWorkspacePanel,
+	})),
+);
 
 function EditorFallback(): React.JSX.Element {
 	return <div className="w-full h-full bg-background" />;
+}
+
+/**
+ * The surface a tab renders. Every kind is kept mounted while its pane is open —
+ * only the active one is visible — so switching tabs preserves scroll position,
+ * editor state and the filer's cursor.
+ */
+function TabSurface({
+	tab,
+	isVisible,
+}: {
+	tab: WorkspaceTab;
+	isVisible: boolean;
+}): React.JSX.Element {
+	switch (tab.type) {
+		case "editor":
+			return (
+				<Suspense fallback={<EditorFallback />}>
+					<EditorPanel
+						filePath={tab.filePath}
+						isVisible={isVisible}
+						// A preview leaves focus in the explorer or filer;
+						// pinning it (double click) moves focus here
+						autoFocus={!tab.preview}
+					/>
+				</Suspense>
+			);
+		case "diff":
+			return (
+				<Suspense fallback={<EditorFallback />}>
+					<GitDiffPanel
+						repoPath={tab.repoPath}
+						filePath={tab.filePath}
+						staged={tab.staged}
+						isVisible={isVisible}
+					/>
+				</Suspense>
+			);
+		case "filer":
+			return (
+				<Suspense fallback={<EditorFallback />}>
+					<FilerWorkspacePanel filerId={tab.filerId} isVisible={isVisible} />
+				</Suspense>
+			);
+		case "browser":
+			return <BrowserPanel browserTabId={tab.browserTabId} isVisible={isVisible} />;
+	}
 }
 
 interface PaneContentProps {
@@ -139,85 +191,21 @@ export function PaneContent({
 							previewTranslateClass,
 						)}
 					>
-						{pane.tabs
-							.filter(
-								(t): t is WorkspaceTab & { type: "editor" } =>
-									t.type === "editor",
-							)
-							.map((tab) => {
-								const isVisible = activeTab?.id === tab.id;
-								return (
-									<div
-										key={tab.id}
-										className={
-											isVisible
-												? "w-full h-full"
-												: "w-full h-full absolute inset-0 invisible"
-										}
-									>
-										<Suspense fallback={<EditorFallback />}>
-											<EditorPanel
-												filePath={tab.filePath}
-												isVisible={isVisible}
-												// A preview leaves focus in the explorer or filer;
-												// pinning it (double click) moves focus here
-												autoFocus={!tab.preview}
-											/>
-										</Suspense>
-									</div>
-								);
-							})}
-
-						{pane.tabs
-							.filter(
-								(t): t is WorkspaceTab & { type: "diff" } => t.type === "diff",
-							)
-							.map((tab) => {
-								const isVisible = activeTab?.id === tab.id;
-								return (
-									<div
-										key={tab.id}
-										className={
-											isVisible
-												? "w-full h-full"
-												: "w-full h-full absolute inset-0 invisible"
-										}
-									>
-										<Suspense fallback={<EditorFallback />}>
-											<GitDiffPanel
-												repoPath={tab.repoPath}
-												filePath={tab.filePath}
-												staged={tab.staged}
-												isVisible={isVisible}
-											/>
-										</Suspense>
-									</div>
-								);
-							})}
-
-						{pane.tabs
-							.filter(
-								(t): t is WorkspaceTab & { type: "browser" } =>
-									t.type === "browser",
-							)
-							.map((tab) => {
-								const isVisible = activeTab?.id === tab.id;
-								return (
-									<div
-										key={tab.id}
-										className={
-											isVisible
-												? "w-full h-full"
-												: "w-full h-full absolute inset-0 invisible"
-										}
-									>
-										<BrowserPanel
-											browserTabId={tab.browserTabId}
-											isVisible={isVisible}
-										/>
-									</div>
-								);
-							})}
+						{pane.tabs.map((tab) => {
+							const isVisible = activeTab?.id === tab.id;
+							return (
+								<div
+									key={tab.id}
+									className={
+										isVisible
+											? "w-full h-full"
+											: "w-full h-full absolute inset-0 invisible"
+									}
+								>
+									<TabSurface tab={tab} isVisible={isVisible} />
+								</div>
+							);
+						})}
 
 						{pane.tabs.length === 0 && (
 							<div className="absolute inset-0 flex items-center justify-center">

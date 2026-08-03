@@ -194,6 +194,37 @@ describe('workspace-store split/move invariants', () => {
     expect(pane.tabs[0]).toMatchObject({ preview: false })
   })
 
+  it('opens the filer once and focuses it wherever it already sits', () => {
+    const store = useWorkspaceStore.getState()
+    store.splitPane('pane-root', 'horizontal', createEditorTab('edit-/a.ts'), 'right')
+    const [left, right] = getLeavesFromNode(useWorkspaceStore.getState().root)
+
+    store.addFilerTab('project-1', left.id)
+    // Asking again from the other pane must not make a second filer
+    store.addFilerTab('project-1', right.id)
+
+    const leaves = getLeavesFromNode(useWorkspaceStore.getState().root)
+    const filerTabs = leaves.flatMap((leaf) =>
+      leaf.tabs.filter((tab) => tab.type === 'filer')
+    )
+    expect(filerTabs).toHaveLength(1)
+
+    const host = leaves.find((leaf) => leaf.tabs.some((tab) => tab.type === 'filer'))
+    expect(host?.id).toBe(left.id)
+    expect(host?.activeTabId).toBe('filer-project-1')
+    expect(useWorkspaceStore.getState().activePaneId).toBe(left.id)
+  })
+
+  it('gives each project its own filer tab', () => {
+    const store = useWorkspaceStore.getState()
+
+    store.addFilerTab('project-1')
+    store.addFilerTab('project-2')
+
+    const pane = useWorkspaceStore.getState().root as LeafNode
+    expect(pane.tabs.map((tab) => tab.id)).toEqual(['filer-project-1', 'filer-project-2'])
+  })
+
   it('pinTab reaches the same file in every pane it is open in', () => {
     const store = useWorkspaceStore.getState()
     store.splitPane('pane-root', 'horizontal', createEditorTab('edit-/other.ts'), 'right')

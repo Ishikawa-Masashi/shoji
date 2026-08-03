@@ -55,7 +55,6 @@ export interface AppSettings {
 	terminalUrlOpenMode: TerminalUrlOpenMode; // Controls how Ctrl/Cmd+Click terminal URLs are opened
 	sidebarVisible: boolean;
 	fileExplorerVisible: boolean;
-	filerVisible: boolean;
 	gitVisible: boolean;
 	terminalPanelVisible: boolean;
 	/**
@@ -136,7 +135,6 @@ export const DEFAULT_APP_SETTINGS: AppSettings = {
 	terminalUrlOpenMode: "system",
 	sidebarVisible: true,
 	fileExplorerVisible: true,
-	filerVisible: false,
 	gitVisible: false,
 	// The dock is the only host for terminals, so it starts open
 	terminalPanelVisible: true,
@@ -260,8 +258,8 @@ export const DEFAULT_KEYBOARD_SHORTCUTS: KeyboardShortcutsConfig = {
 	},
 	toggleFiler: {
 		id: "toggleFiler",
-		label: "Show Filer",
-		description: "Switch the sidebar to the dual-pane filer",
+		label: "Open Filer",
+		description: "Open the dual-pane filer as a workspace tab",
 		defaultKey: "ctrl+shift+d",
 	},
 	toggleSourceControl: {

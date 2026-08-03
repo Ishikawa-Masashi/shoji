@@ -157,9 +157,9 @@ vi.mock('@/stores/app-settings-store', () => ({
   useDefaultShell: () => 'bash',
   useMaxTerminalsPerProject: () => 10,
   useConfirmTerminalClose: () => true,
-  useAppSettings: () => ({ fileExplorerVisible: false, filerVisible: false }),
+  useAppSettings: () => ({ fileExplorerVisible: false }),
   useAppSettingsStore: {
-    getState: () => ({ settings: { fileExplorerVisible: false, filerVisible: false } })
+    getState: () => ({ settings: { fileExplorerVisible: false } })
   }
 }))
 

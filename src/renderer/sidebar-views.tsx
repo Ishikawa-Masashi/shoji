@@ -1,11 +1,10 @@
-import { Columns2, FolderTree, GitBranch } from 'lucide-react'
+import { FolderTree, GitBranch } from 'lucide-react'
 import { FileExplorer } from '@/components/file-explorer/FileExplorer'
-import { FilerSidebar } from '@/components/filer/FilerSidebar'
 import { GitSidebar } from '@/components/git/GitSidebar'
 import type { Project } from '@/types/project'
 
 /** AppSettings visibility flags that back a switchable sidebar view. */
-export type SidebarViewSettingKey = 'fileExplorerVisible' | 'filerVisible' | 'gitVisible'
+export type SidebarViewSettingKey = 'fileExplorerVisible' | 'gitVisible'
 
 /**
  * A project a sidebar view can render for. Every view is scoped to a directory
@@ -60,15 +59,6 @@ export const SIDEBAR_VIEWS: SidebarView[] = [
     icon: FolderTree,
     width: { min: 220, max: 560, default: 280, storageKey: 'termul:file-explorer-width' },
     render: () => <FileExplorer />
-  },
-  {
-    id: 'filer',
-    settingKey: 'filerVisible',
-    shortcutId: 'toggleFiler',
-    title: 'Filer',
-    icon: Columns2,
-    width: { min: 280, max: 960, default: 320, storageKey: 'termul:filer-width' },
-    render: (project) => <FilerSidebar filerId={project.id} />
   },
   {
     id: 'git',

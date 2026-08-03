@@ -45,6 +45,7 @@ function renderPalette(overrides: Partial<React.ComponentProps<typeof CommandPal
       ({
         newTerminal: 'Ctrl+T',
         newBrowserTab: 'Ctrl+Shift+N',
+        toggleFiler: 'Ctrl+Shift+D',
         commandHistory: 'Ctrl+R'
       })[id],
     getProjectShortcutLabel: (index) => `Ctrl+${index + 1}`,
@@ -85,6 +86,7 @@ describe('CommandPalette', () => {
         ({
           newTerminal: 'Alt+T',
           newBrowserTab: 'Alt+B',
+          toggleFiler: 'Alt+D',
           commandHistory: 'Alt+H'
         })[id],
       getProjectShortcutLabel: (index) => `Alt+${index + 1}`

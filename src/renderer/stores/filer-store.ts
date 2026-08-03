@@ -213,9 +213,7 @@ function createPaneState(cwd: string): FilerPaneState {
 
 export interface FilerState {
   filers: Map<string, FilerInstance>
-  isVisible: boolean
 
-  setVisible: (visible: boolean) => void
   createFiler: (filerId: string, leftCwd: string, rightCwd?: string) => Promise<void>
   setActiveSide: (filerId: string, side: FilerSide) => void
   toggleActiveSide: (filerId: string) => void
@@ -363,11 +361,7 @@ export const useFilerStore = create<FilerState>((set, get) => {
 
   return {
     filers: new Map<string, FilerInstance>(),
-    isVisible: false,
 
-    setVisible: (visible: boolean): void => {
-      set({ isVisible: visible })
-    },
 
     createFiler: async (filerId: string, leftCwd: string, rightCwd?: string): Promise<void> => {
       if (get().filers.has(filerId)) return
@@ -709,9 +703,6 @@ export function useFilerInstance(filerId: string): FilerInstance | undefined {
   return useFilerStore((state) => state.filers.get(filerId))
 }
 
-export function useFilerVisible(): boolean {
-  return useFilerStore((state) => state.isVisible)
-}
 
 export function useFilerActions(): Pick<
   FilerState,

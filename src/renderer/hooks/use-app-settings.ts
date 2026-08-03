@@ -1,7 +1,6 @@
 import { useEffect, useCallback } from 'react'
 import { useAppSettingsStore } from '@/stores/app-settings-store'
 import { useFileExplorerStore } from '@/stores/file-explorer-store'
-import { useFilerStore } from '@/stores/filer-store'
 import { useGitStore } from '@/stores/git-store'
 import { useTerminalPanelStore } from '@/stores/terminal-panel-store'
 import { persistenceApi, terminalApi } from '@/lib/api'
@@ -14,7 +13,6 @@ import { DEFAULT_APP_SETTINGS, APP_SETTINGS_KEY } from '@/types/settings'
 const PANEL_SETTING_KEYS = [
   'sidebarVisible',
   'fileExplorerVisible',
-  'filerVisible',
   'gitVisible',
   'terminalPanelVisible'
 ] as const
@@ -28,7 +26,6 @@ const PANEL_VISIBILITY_APPLIERS: Partial<
   Record<PanelSettingKey, (visible: boolean) => void>
 > = {
   fileExplorerVisible: (visible) => useFileExplorerStore.getState().setVisible(visible),
-  filerVisible: (visible) => useFilerStore.getState().setVisible(visible),
   gitVisible: (visible) => useGitStore.getState().setVisible(visible),
   terminalPanelVisible: (visible) => useTerminalPanelStore.getState().setVisible(visible)
 }
