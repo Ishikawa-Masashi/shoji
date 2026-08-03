@@ -25,6 +25,9 @@ const FilerWorkspacePanel = lazy(() =>
 		default: m.FilerWorkspacePanel,
 	})),
 );
+const AgentPanel = lazy(() =>
+	import("@/components/agent/AgentPanel").then((m) => ({ default: m.AgentPanel })),
+);
 
 function EditorFallback(): React.JSX.Element {
 	return <div className="w-full h-full bg-background" />;
@@ -70,6 +73,12 @@ function TabSurface({
 			return (
 				<Suspense fallback={<EditorFallback />}>
 					<FilerWorkspacePanel filerId={tab.filerId} isVisible={isVisible} />
+				</Suspense>
+			);
+		case "agent":
+			return (
+				<Suspense fallback={<EditorFallback />}>
+					<AgentPanel sessionId={tab.sessionId} isVisible={isVisible} />
 				</Suspense>
 			);
 		case "browser":

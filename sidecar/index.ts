@@ -9,8 +9,16 @@
  * Started and supervised by Rust; see `src-tauri/src/agent_sidecar.rs`.
  */
 import { CORE_BUILD_VERSION } from '@cline/sdk'
+import { createChatSession } from './chat'
 import { READY_PREFIX } from './protocol'
-import type { SidecarHealth, SidecarRequest, SidecarResponse } from './protocol'
+import type { ChatSession } from './chat'
+import type {
+  AgentChatEvent,
+  SidecarEvent,
+  SidecarHealth,
+  SidecarRequest,
+  SidecarResponse
+} from './protocol'
 
 /**
  * Shared secret handed to both sides by Rust. A local WebSocket is reachable by
@@ -31,7 +39,26 @@ const TRUSTED_ORIGINS = new Set([
 
 const workspaceRoot = process.cwd()
 
+/** Every connected renderer; chat events are broadcast to all of them. */
+const sockets = new Set<{ send: (data: string) => void }>()
+
+const sessions = new Map<string, ChatSession>()
+
+function broadcast(event: AgentChatEvent): void {
+  const message: SidecarEvent = { type: 'event', event }
+  const payload = JSON.stringify(message)
+  for (const socket of sockets) socket.send(payload)
+}
+
 type Handler = (args: Record<string, unknown>) => Promise<unknown> | unknown
+
+function requireSessionId(args: Record<string, unknown>): string {
+  const sessionId = args.sessionId
+  if (typeof sessionId !== 'string' || !sessionId) {
+    throw new Error('sessionId is required')
+  }
+  return sessionId
+}
 
 const handlers: Record<string, Handler> = {
   /** Round-trips the SDK version so callers can confirm it really loaded. */
@@ -39,7 +66,36 @@ const handlers: Record<string, Handler> = {
     sdkVersion: CORE_BUILD_VERSION,
     pid: process.pid,
     workspaceRoot
-  })
+  }),
+
+  /**
+   * Queue a prompt. Returns as soon as the run starts — the answer arrives as
+   * `chat.delta` events, so the UI can stream instead of waiting.
+   */
+  'chat.send': (args) => {
+    const sessionId = requireSessionId(args)
+    const prompt = args.prompt
+    if (typeof prompt !== 'string' || !prompt.trim()) {
+      throw new Error('prompt is required')
+    }
+
+    let session = sessions.get(sessionId)
+    if (!session) {
+      // Throws when credentials are missing, which surfaces as a failed
+      // response rather than a silent dead chat.
+      session = createChatSession(sessionId, workspaceRoot, broadcast)
+      sessions.set(sessionId, session)
+    }
+
+    void session.send(prompt)
+    return { accepted: true }
+  },
+
+  'chat.abort': (args) => {
+    const sessionId = requireSessionId(args)
+    sessions.get(sessionId)?.abort()
+    return { aborted: true }
+  }
 }
 
 function isTrustedOrigin(request: Request): boolean {
@@ -102,6 +158,12 @@ const server = Bun.serve({
     return new Response('expected a websocket upgrade', { status: 426 })
   },
   websocket: {
+    open(ws) {
+      sockets.add(ws)
+    },
+    close(ws) {
+      sockets.delete(ws)
+    },
     async message(ws, message) {
       const reply = await handleRequest(
         typeof message === 'string' ? message : new TextDecoder().decode(message)

@@ -1,7 +1,7 @@
 import { useState, useRef, useEffect, useCallback } from "react";
 import { useTranslation } from "react-i18next";
 import { useShallow } from "zustand/shallow";
-import { X as XIcon, Columns2, GitCompare, Globe, Maximize2, Minimize2 } from "lucide-react";
+import { X as XIcon, Columns2, GitCompare, Globe, Maximize2, Minimize2, Sparkles } from "lucide-react";
 import type { LucideIcon } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { EditorTab } from "./EditorTab";
@@ -549,7 +549,7 @@ export function WorkspaceTabBar({
 											onDragLeave={handleTabDragLeave}
 											onDrop={(e) => handleTabDrop(tab.id, e)}
 										/>
-									) : tab.type === "diff" || tab.type === "filer" ? (
+									) : tab.type === "diff" || tab.type === "filer" || tab.type === "agent" ? (
 										<SimpleTab
 											{...(tab.type === "diff"
 												? {
@@ -558,7 +558,9 @@ export function WorkspaceTabBar({
 														title: `${tab.filePath} (${tab.staged ? "staged" : "working tree"})`,
 														isPreview: tab.preview,
 													}
-												: { icon: Columns2, label: filerLabel, title: filerLabel })}
+												: tab.type === "agent"
+													? { icon: Sparkles, label: "Agent", title: "Agent chat" }
+													: { icon: Columns2, label: filerLabel, title: filerLabel })}
 											isActive={tab.id === activeTabId}
 											isDragging={dragging}
 											isDropTarget={isTarget}

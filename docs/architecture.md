@@ -256,6 +256,22 @@ Two things are deliberate:
 The renderer reaching a WebSocket rather than Tauri IPC needs no CSP change:
 `connect-src` already allows `ws://localhost:*` for the MCP bridge.
 
+**Tools.** `sidecar/tools.ts` exposes `read_file` and `list_directory`, both
+read-only and confined to the workspace root by `resolveInsideWorkspace`. The
+agent chooses what it reads and everything it reads is sent to a model API, so
+an unscoped read tool is an exfiltration path (`~/.ssh/id_rsa`, `.env` outside
+the project). Confinement is enforced in code, not asked for in the prompt.
+
+**Events.** The SDK attaches a full conversation snapshot to every runtime
+event, including one per streamed token. `sidecar/chat.ts` projects those down
+to `chat.delta` / `chat.tool` / `chat.done` / `chat.error` so a reply does not
+push the whole transcript over the socket on each token.
+
+**Credentials.** Read from `ANTHROPIC_API_KEY` in the sidecar's environment;
+nothing is written to disk. A Finder-launched app inherits launchd's
+environment, not a shell profile's, so the key has to reach the app some other
+way there — the same class of problem as Cline's login-shell `PATH` handling.
+
 ## Data and Persistence Architecture
 
 ### Renderer-Side Persistence

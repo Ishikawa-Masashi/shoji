@@ -26,6 +26,32 @@ export interface SidecarEvent {
   event: { name: string; payload: unknown }
 }
 
+/**
+ * Chat events, projected from the SDK's runtime events. The SDK attaches a full
+ * conversation snapshot to each one; these carry only what the UI renders.
+ */
+export type AgentChatEvent =
+  | { name: 'chat.delta'; payload: { sessionId: string; text: string } }
+  | {
+      name: 'chat.tool'
+      payload: {
+        sessionId: string
+        status: 'started' | 'finished'
+        toolName: string
+        input?: unknown
+      }
+    }
+  | {
+      name: 'chat.done'
+      payload: {
+        sessionId: string
+        text: string
+        inputTokens: number
+        outputTokens: number
+      }
+    }
+  | { name: 'chat.error'; payload: { sessionId: string; message: string } }
+
 export type SidecarMessage = SidecarResponse | SidecarEvent
 
 /** Payload of the `health` command — proves the SDK loaded in the sidecar. */

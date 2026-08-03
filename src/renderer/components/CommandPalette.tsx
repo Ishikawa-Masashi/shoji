@@ -9,6 +9,7 @@ import {
   Save,
   Settings,
   SlidersHorizontal,
+  Sparkles,
   Terminal
 } from 'lucide-react'
 import { motion, AnimatePresence } from 'framer-motion'
@@ -37,6 +38,7 @@ interface CommandPaletteProps {
   onSaveSnapshot?: () => void
   onNewBrowserTab?: () => void
   onOpenFiler?: () => void
+  onOpenAgent?: () => void
   onOpenProjectSettings?: () => void
   onOpenAppPreferences?: () => void
   onOpenCommandHistory?: () => void
@@ -94,6 +96,7 @@ export function CommandPalette({
   onSaveSnapshot,
   onNewBrowserTab,
   onOpenFiler,
+  onOpenAgent,
   onOpenProjectSettings,
   onOpenAppPreferences,
   onOpenCommandHistory,
@@ -132,6 +135,19 @@ export function CommandPalette({
               keywords: ['web', 'url', 'workspace'],
               shortcut: getShortcutLabel?.('newBrowserTab'),
               execute: onNewBrowserTab
+            }
+          ]
+        : []),
+      ...(onOpenAgent
+        ? [
+            {
+              id: 'open-agent',
+              category: 'workspace' as const,
+              icon: <Sparkles aria-hidden="true" size={16} />,
+              label: 'New Agent Chat',
+              description: 'Ask an AI agent about this workspace',
+              keywords: ['ai', 'agent', 'chat', 'assistant', 'cline'],
+              execute: onOpenAgent
             }
           ]
         : []),
@@ -251,6 +267,7 @@ export function CommandPalette({
       onSaveSnapshot,
       onNewBrowserTab,
       onOpenFiler,
+      onOpenAgent,
       onOpenProjectSettings,
       onOpenAppPreferences,
       onOpenCommandHistory,

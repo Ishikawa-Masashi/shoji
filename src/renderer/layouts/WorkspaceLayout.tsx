@@ -460,6 +460,11 @@ export default function WorkspaceLayout(): React.JSX.Element {
 		[isWorkspaceRoute],
 	);
 
+	const handleOpenAgent = useCallback(() => {
+		setIsCommandPaletteOpen(false);
+		useWorkspaceStore.getState().addAgentTab();
+	}, []);
+
 	const handleOpenFiler = useCallback(() => {
 		setIsCommandPaletteOpen(false);
 		if (activeProjectId) {
@@ -1033,6 +1038,7 @@ export default function WorkspaceLayout(): React.JSX.Element {
 				onAddTerminal={() => void createPanelTerminal()}
 				onNewBrowserTab={handleNewBrowserTab}
 				onOpenFiler={activeProjectId ? handleOpenFiler : undefined}
+				onOpenAgent={handleOpenAgent}
 				onSaveSnapshot={handleOpenSnapshotModal}
 				onOpenProjectSettings={handleOpenProjectSettings}
 				onOpenAppPreferences={handleOpenAppPreferences}

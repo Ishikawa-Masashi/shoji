@@ -33,6 +33,12 @@ export type WorkspaceTab =
       filerId: string
     }
   | {
+      /** An agent chat. One transcript per tab, keyed by the tab's own id. */
+      type: 'agent'
+      id: string
+      sessionId: string
+    }
+  | {
       /** A git diff opened from the source-control sidebar. */
       type: 'diff'
       id: string
@@ -208,6 +214,8 @@ export interface WorkspaceState {
   addBrowserTab: (browserTabId: string, targetPaneId?: string) => void
   /** Open (or focus) the project's dual-pane filer as a workspace tab. */
   addFilerTab: (filerId: string, targetPaneId?: string) => void
+  /** Open a new agent chat. Unlike the filer, several can coexist. */
+  addAgentTab: (targetPaneId?: string) => void
   removeTab: (tabId: string) => void
   getNextTabId: (direction: 1 | -1) => string | null
 }
@@ -224,6 +232,10 @@ function makeBrowserTabId(browserTabId: string): string {
 
 export function filerTabId(filerId: string): string {
   return `filer-${filerId}`
+}
+
+function agentTabId(sessionId: string): string {
+  return `agent-${sessionId}`
 }
 
 function editorTabId(filePath: string): string {
@@ -755,6 +767,16 @@ export const useWorkspaceStore = create<WorkspaceState>((set, get) => {
     addFilerTab: (filerId: string, targetPaneId?: string): void => {
       const id = filerTabId(filerId)
       openSingletonTab({ type: 'filer', id, filerId }, targetPaneId)
+    },
+
+    addAgentTab: (targetPaneId?: string): void => {
+      // Each chat is its own conversation, so unlike the filer these stack.
+      const sessionId = generateId()
+      get().addTabToPane(targetPaneId ?? get().activePaneId, {
+        type: 'agent',
+        id: agentTabId(sessionId),
+        sessionId
+      })
     },
 
     removeTab: (tabId: string): void => {
