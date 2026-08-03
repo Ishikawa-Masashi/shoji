@@ -2,7 +2,8 @@ import { useState, useCallback, useRef, useEffect, useMemo } from "react";
 import { Outlet, useLocation, useNavigate } from "react-router-dom";
 import { motion } from "framer-motion";
 import { FolderKanban, Terminal } from "lucide-react";
-import { ProjectSidebar } from "@/components/ProjectSidebar";
+import { ActivityBar } from "@/components/sidebar/ActivityBar";
+import { SidebarShell } from "@/components/sidebar/SidebarShell";
 import { PaneRenderer } from "@/components/workspace/PaneRenderer";
 import { PaneDndProvider } from "@/hooks/use-pane-dnd";
 import { StatusBar } from "@/components/StatusBar";
@@ -13,6 +14,7 @@ import { CommandHistoryModal } from "@/components/CommandHistoryModal";
 import { ConfirmDialog } from "@/components/ConfirmDialog";
 import { useSidebarView } from "@/hooks/use-sidebar-view";
 import { hasProjectPath } from "@/sidebar-views";
+import type { SidebarViewSettingKey } from "@/sidebar-views";
 import {
 	ResizablePanelGroup,
 	ResizablePanel,
@@ -30,7 +32,6 @@ import {
 	useActiveTerminalId,
 } from "@/stores/terminal-store";
 import { useFileExplorerStore } from "@/stores/file-explorer-store";
-import { useSidebarVisible } from "@/stores/sidebar-store";
 import { useEditorStore } from "@/stores/editor-store";
 import { useCommandHistoryStore } from "@/stores/command-history-store";
 import {
@@ -140,10 +141,15 @@ export default function WorkspaceLayout(): React.JSX.Element {
 	const activeTerminalId = useActiveTerminalId();
 	const createPanelTerminal = useCreatePanelTerminal();
 
-	// File explorer & editor state
-	const { activeView: activeSidebarView, toggle: toggleSidebarView } =
-		useSidebarView();
-	const isSidebarVisible = useSidebarVisible();
+	// Sidebar: one activity-bar-selected tool view, shown when the sidebar is open
+	const {
+		views: sidebarViews,
+		activeView: activeSidebarView,
+		isOpen: isSidebarVisible,
+		switchTo: switchSidebarView,
+		selectView: selectSidebarView,
+		toggleSidebar,
+	} = useSidebarView();
 	const isTerminalPanelVisible = useTerminalPanelVisible();
 	const terminalPanelHeight = useTerminalPanelStore((state) => state.height);
 	const terminalDockRef = useRef<HTMLDivElement>(null);
@@ -512,49 +518,36 @@ export default function WorkspaceLayout(): React.JSX.Element {
 				return;
 			}
 
-			// Switch to the File Explorer sidebar view (Ctrl+B / ⌘+B) —
-			// skip when in editor/input/terminal
-			if (matchesShortcut(e, getActiveKey("toggleFileExplorer"))) {
+			// Switch the sidebar to a tool view — skip when in editor/input/terminal
+			const requestedView = sidebarViews.find((view) =>
+				matchesShortcut(e, getActiveKey(view.shortcutId)),
+			);
+			if (requestedView) {
 				if (!isInEditor && !isInInput && !isInTerminal) {
 					e.preventDefault();
-					toggleSidebarView("fileExplorerVisible");
+					void switchSidebarView(requestedView.settingKey).catch((error) => {
+						toast.error(
+							error instanceof Error
+								? error.message
+								: "Failed to switch the sidebar view",
+						);
+					});
 				}
 				return;
 			}
 
-			// Switch to the Filer sidebar view (Ctrl+Shift+E / ⌘+Shift+E) —
-			// skip when in editor/input/terminal
-			if (matchesShortcut(e, getActiveKey("toggleFiler"))) {
-				if (!isInEditor && !isInInput && !isInTerminal) {
-					e.preventDefault();
-					toggleSidebarView("filerVisible");
-				}
-				return;
-			}
-
-			// Switch to the Source Control sidebar view (Ctrl+Shift+G / ⌘+Shift+G) —
-			// skip when in editor/input/terminal
-			if (matchesShortcut(e, getActiveKey("toggleSourceControl"))) {
-				if (!isInEditor && !isInInput && !isInTerminal) {
-					e.preventDefault();
-					toggleSidebarView("gitVisible");
-				}
-				return;
-			}
-
+			// Open or close the sidebar (Ctrl+B / ⌘+B), keeping its current view
 			if (matchesShortcut(e, getActiveKey("sidebarToggle"))) {
 				if (!isInEditor && !isInInput) {
 					e.preventDefault();
 					e.stopPropagation();
-					void updatePanelVisibility("sidebarVisible", !isSidebarVisible).catch(
-						(error) => {
-							toast.error(
-								error instanceof Error
-									? error.message
-									: "Failed to update sidebar visibility",
-							);
-						},
-					);
+					void toggleSidebar().catch((error) => {
+						toast.error(
+							error instanceof Error
+								? error.message
+								: "Failed to update sidebar visibility",
+						);
+					});
 				}
 				return;
 			}
@@ -719,8 +712,9 @@ export default function WorkspaceLayout(): React.JSX.Element {
 		createPanelTerminal,
 		handleNewBrowserTab,
 		updatePanelVisibility,
-		toggleSidebarView,
-		isSidebarVisible,
+		sidebarViews,
+		switchSidebarView,
+		toggleSidebar,
 		isTerminalPanelVisible,
 	]);
 
@@ -757,15 +751,13 @@ export default function WorkspaceLayout(): React.JSX.Element {
 					}
 					break;
 				case "sidebarToggle":
-					void updatePanelVisibility("sidebarVisible", !isSidebarVisible).catch(
-						(error) => {
-							toast.error(
-								error instanceof Error
-									? error.message
-									: "Failed to update sidebar visibility",
-							);
-						},
-					);
+					void toggleSidebar().catch((error) => {
+						toast.error(
+							error instanceof Error
+								? error.message
+								: "Failed to update sidebar visibility",
+						);
+					});
 					break;
 			}
 		});
@@ -774,7 +766,7 @@ export default function WorkspaceLayout(): React.JSX.Element {
 		fontSize,
 		updateAppSetting,
 		updatePanelVisibility,
-		isSidebarVisible,
+		toggleSidebar,
 	]);
 
 	// Dirty file close handlers
@@ -894,32 +886,45 @@ export default function WorkspaceLayout(): React.JSX.Element {
 			/>
 
 			<div className="flex-1 flex overflow-hidden min-h-0 h-full p-2 gap-0">
-				{/* Sidebar */}
-				{isSidebarVisible && (
-					<div className="mr-2">
-						<ProjectSidebar
-							projects={projects}
-							activeProjectId={activeProjectId}
-							onSelectProject={selectProject}
-							onNewProject={() => setIsNewProjectModalOpen(true)}
-							onUpdateProject={updateProject}
-							onDeleteProject={deleteProject}
-							onArchiveProject={archiveProject}
-							onRestoreProject={restoreProject}
-							onReorderProjects={reorderProjects}
-						/>
-					</div>
-				)}
+				{/* Activity bar — always present, so the sidebar can be reopened
+				    without reaching for the title bar or a shortcut */}
+				<ActivityBar
+					views={sidebarViews}
+					activeViewKey={
+						isSidebarVisible ? activeSidebarView.settingKey : null
+					}
+					onSelectView={(key: SidebarViewSettingKey) => {
+						void selectSidebarView(key).catch((error) => {
+							toast.error(
+								error instanceof Error
+									? error.message
+									: "Failed to switch the sidebar view",
+							);
+						});
+					}}
+					getShortcutLabel={getShortcutLabel}
+				/>
 
-				{/* Main Content and File Explorer Container */}
 				<PaneDndProvider>
 					<div className="flex-1 flex min-h-0 h-full gap-0 overflow-hidden min-w-0">
-						{/* Sidebar tool view — one switchable view at a time (Explorer/Filer/…) */}
-						{activeSidebarView && activeProject && hasProjectPath(activeProject) && (
-							<div className="flex-shrink-0 mr-2">
-								{activeSidebarView.render(activeProject)}
-							</div>
-						)}
+						{/* The one sidebar: projects on top, the active tool view below */}
+						{isSidebarVisible &&
+							activeProject &&
+							hasProjectPath(activeProject) && (
+								<SidebarShell
+									view={activeSidebarView}
+									project={activeProject}
+									projects={projects}
+									activeProjectId={activeProjectId}
+									onSelectProject={selectProject}
+									onNewProject={() => setIsNewProjectModalOpen(true)}
+									onUpdateProject={updateProject}
+									onDeleteProject={deleteProject}
+									onArchiveProject={archiveProject}
+									onRestoreProject={restoreProject}
+									onReorderProjects={reorderProjects}
+								/>
+							)}
 
 						{/* Main Content Area */}
 						<main className="flex-1 flex flex-col min-w-0 rounded-xl bg-card overflow-hidden">

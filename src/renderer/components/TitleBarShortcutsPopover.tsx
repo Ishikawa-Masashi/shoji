@@ -15,9 +15,10 @@ const QUICK_SHORTCUT_IDS = [
   'commandHistory',
   'newTerminal',
   'newBrowserTab',
+  'sidebarToggle',
   'toggleFileExplorer',
   'toggleFiler',
-  'sidebarToggle',
+  'toggleSourceControl',
   'zoomIn',
   'zoomOut',
   'zoomReset'

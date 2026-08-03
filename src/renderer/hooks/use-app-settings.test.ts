@@ -11,7 +11,6 @@ import {
 } from './use-app-settings'
 import { useAppSettingsStore } from '@/stores/app-settings-store'
 import { useFileExplorerStore } from '@/stores/file-explorer-store'
-import { useSidebarStore } from '@/stores/sidebar-store'
 import { APP_SETTINGS_KEY, DEFAULT_APP_SETTINGS } from '@/types/settings'
 
 const { mockPersistenceRead, mockPersistenceWrite, mockPersistenceWriteDebounced, mockUpdateOrphanDetection } = vi.hoisted(() => ({
@@ -41,7 +40,6 @@ describe('use-app-settings', () => {
       settings: { ...DEFAULT_APP_SETTINGS },
       isLoaded: false
     })
-    useSidebarStore.setState({ isVisible: true })
     useFileExplorerStore.setState({ isVisible: true })
 
     mockPersistenceRead.mockResolvedValue({ success: true, data: null })
@@ -64,7 +62,7 @@ describe('use-app-settings', () => {
 
     await waitFor(() => {
       expect(useAppSettingsStore.getState().isLoaded).toBe(true)
-      expect(useSidebarStore.getState().isVisible).toBe(false)
+      expect(useAppSettingsStore.getState().settings.sidebarVisible).toBe(false)
       expect(useFileExplorerStore.getState().isVisible).toBe(true)
     })
   })
@@ -128,7 +126,6 @@ describe('use-app-settings', () => {
     await result.current('sidebarVisible', false)
 
     expect(useAppSettingsStore.getState().settings.sidebarVisible).toBe(false)
-    expect(useSidebarStore.getState().isVisible).toBe(false)
     expect(mockPersistenceWrite).toHaveBeenCalledWith(
       APP_SETTINGS_KEY,
       expect.objectContaining({ sidebarVisible: false })
@@ -177,7 +174,6 @@ describe('use-app-settings', () => {
     await second
 
     expect(useAppSettingsStore.getState().settings.sidebarVisible).toBe(true)
-    expect(useSidebarStore.getState().isVisible).toBe(true)
   })
 
   it('reverts panel visibility in stores when immediate persistence fails', async () => {
@@ -199,7 +195,6 @@ describe('use-app-settings', () => {
     expect(thrown).toBeInstanceOf(Error)
     expect((thrown as Error).message).toBe('write failed')
     expect(useAppSettingsStore.getState().settings.sidebarVisible).toBe(true)
-    expect(useSidebarStore.getState().isVisible).toBe(true)
   })
 
   it('keeps newer panel value when older queued write fails', async () => {
@@ -248,14 +243,15 @@ describe('use-app-settings', () => {
   })
 
   it('resets panel stores when app settings are reset', async () => {
-    useSidebarStore.setState({ isVisible: false })
     useFileExplorerStore.setState({ isVisible: false })
 
     const { result } = renderHook(() => useResetAppSettings())
 
     await result.current()
 
-    expect(useSidebarStore.getState().isVisible).toBe(DEFAULT_APP_SETTINGS.sidebarVisible)
+    expect(useAppSettingsStore.getState().settings.sidebarVisible).toBe(
+      DEFAULT_APP_SETTINGS.sidebarVisible
+    )
     expect(useFileExplorerStore.getState().isVisible).toBe(
       DEFAULT_APP_SETTINGS.fileExplorerVisible
     )
@@ -320,6 +316,5 @@ describe('use-app-settings', () => {
     await second
 
     expect(useAppSettingsStore.getState().settings.sidebarVisible).toBe(true)
-    expect(useSidebarStore.getState().isVisible).toBe(true)
   })
 })

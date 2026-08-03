@@ -8,25 +8,14 @@ import { GitHistoryView } from './GitHistoryView'
 import { formatHead } from './git-format'
 import { useGitActions, useGitStore } from '@/stores/git-store'
 import { useUpdatePanelVisibility } from '@/hooks/use-app-settings'
-import { usePanelResize } from '@/hooks/use-panel-resize'
 import type { GitTab } from '@/stores/git-store'
-
-const GIT_MIN_WIDTH = 260
-const GIT_MAX_WIDTH = 720
-const GIT_DEFAULT_WIDTH = 320
-const GIT_WIDTH_STORAGE_KEY = 'termul:git-width'
 
 interface GitSidebarProps {
   /** Active project path — any directory inside the working tree */
   projectPath: string
-  /** Which side of the main content the panel sits on — controls the resize handle */
-  side?: 'left' | 'right'
 }
 
-export function GitSidebar({
-  projectPath,
-  side = 'left'
-}: GitSidebarProps): React.JSX.Element {
+export function GitSidebar({ projectPath }: GitSidebarProps): React.JSX.Element {
   const { t } = useTranslation('git')
   const updatePanelVisibility = useUpdatePanelVisibility()
 
@@ -37,18 +26,6 @@ export function GitSidebar({
   const activeTab = useGitStore((state) => state.activeTab)
   const { refresh, setActiveTab, reset } = useGitActions()
 
-  const {
-    width,
-    handleResizeMouseDown,
-    handleResizeKeyDown
-  } = usePanelResize({
-    side,
-    storageKey: GIT_WIDTH_STORAGE_KEY,
-    minWidth: GIT_MIN_WIDTH,
-    maxWidth: GIT_MAX_WIDTH,
-    defaultWidth: GIT_DEFAULT_WIDTH
-  })
-
   // Load on mount and whenever the project changes; the previous project's
   // status must not linger while the new one loads.
   useEffect(() => {
@@ -57,8 +34,8 @@ export function GitSidebar({
   }, [projectPath, refresh, reset])
 
   const handleClose = useCallback(() => {
-    void updatePanelVisibility('gitVisible', false).catch((cause) => {
-      toast.error(cause instanceof Error ? cause.message : 'Failed to update git visibility')
+    void updatePanelVisibility('sidebarVisible', false).catch((cause) => {
+      toast.error(cause instanceof Error ? cause.message : 'Failed to hide the sidebar')
     })
   }, [updatePanelVisibility])
 
@@ -70,8 +47,7 @@ export function GitSidebar({
   return (
     <div
       id="git-panel"
-      className="relative flex flex-col bg-background text-foreground rounded-xl flex-shrink-0 h-full overflow-hidden"
-      style={{ width }}
+      className="flex flex-col bg-background text-foreground rounded-xl h-full overflow-hidden"
     >
       {/* Header */}
       <div className="flex items-center gap-1 px-3 h-10 border-b border-border flex-shrink-0">
@@ -154,19 +130,6 @@ export function GitSidebar({
         </>
       )}
 
-      <button
-        type="button"
-        onMouseDown={handleResizeMouseDown}
-        onKeyDown={handleResizeKeyDown}
-        className={`absolute ${side === 'right' ? 'left-0' : 'right-0'} top-0 h-full w-1 cursor-col-resize bg-transparent hover:bg-primary/20`}
-        title="Drag to resize git panel"
-        aria-label="Resize git panel"
-        role="separator"
-        aria-controls="git-panel"
-        aria-valuenow={width}
-        aria-valuemin={GIT_MIN_WIDTH}
-        aria-valuemax={GIT_MAX_WIDTH}
-      />
     </div>
   )
 }

@@ -44,7 +44,6 @@ const defaultProps = {
   projects: mockProjects,
   activeProjectId: '1',
   onSelectProject: vi.fn(),
-  onNewProject: vi.fn(),
   onUpdateProject: vi.fn(),
   onDeleteProject: vi.fn(),
   onArchiveProject: vi.fn(),
@@ -238,23 +237,6 @@ describe('ProjectSidebar', () => {
     fireEvent.click(screen.getByText('Project Two'))
 
     expect(onSelectProject).toHaveBeenCalledWith('2')
-  })
-
-  it('should call onNewProject when header + button is clicked', () => {
-    const onNewProject = vi.fn()
-    renderWithRouter({ onNewProject })
-
-    // Use data-testid for robust button selection
-    const headerButton = screen.getByTestId('header-new-project')
-    fireEvent.click(headerButton)
-
-    expect(onNewProject).toHaveBeenCalled()
-  })
-
-  it('should show version label at the bottom', () => {
-    renderWithRouter({})
-
-    expect(screen.getByText(/Termul v/)).toBeInTheDocument()
   })
 
   it('should show empty state when no projects', () => {

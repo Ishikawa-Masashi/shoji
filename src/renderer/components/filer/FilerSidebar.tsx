@@ -5,15 +5,8 @@ import { toast } from 'sonner'
 import { FilerPanel } from './FilerPanel'
 import { useFilerVisible } from '@/stores/filer-store'
 import { useUpdatePanelVisibility } from '@/hooks/use-app-settings'
-import { usePanelResize } from '@/hooks/use-panel-resize'
 import { usePersistedChoice } from '@/hooks/use-persisted-choice'
 
-const FILER_MIN_WIDTH = 280
-const FILER_MAX_WIDTH = 960
-const FILER_DEFAULT_WIDTH = 320
-// Minimum comfortable width when panes sit side by side
-const HORIZONTAL_COMFORT_WIDTH = 560
-const FILER_WIDTH_STORAGE_KEY = 'termul:filer-width'
 const FILER_ORIENTATION_STORAGE_KEY = 'termul:filer-orientation'
 const FILER_PANE_MODE_STORAGE_KEY = 'termul:filer-pane-mode'
 
@@ -23,27 +16,13 @@ type FilerPaneMode = 'single' | 'dual'
 interface FilerSidebarProps {
   /** One filer instance per project — the project id doubles as the filer id */
   filerId: string
-  /** Which side of the main content the panel sits on — controls the resize handle */
-  side?: 'left' | 'right'
 }
 
-export function FilerSidebar({ filerId, side = 'right' }: FilerSidebarProps): React.JSX.Element {
+export function FilerSidebar({ filerId }: FilerSidebarProps): React.JSX.Element {
   const { t } = useTranslation('filer')
   const isVisible = useFilerVisible()
   const updatePanelVisibility = useUpdatePanelVisibility()
 
-  const {
-    width: filerWidth,
-    setWidth: setFilerWidth,
-    handleResizeMouseDown,
-    handleResizeKeyDown
-  } = usePanelResize({
-    side,
-    storageKey: FILER_WIDTH_STORAGE_KEY,
-    minWidth: FILER_MIN_WIDTH,
-    maxWidth: FILER_MAX_WIDTH,
-    defaultWidth: FILER_DEFAULT_WIDTH
-  })
   const [orientation, setOrientation] = usePersistedChoice<FilerOrientation>(
     FILER_ORIENTATION_STORAGE_KEY,
     ['horizontal', 'vertical'],
@@ -56,31 +35,17 @@ export function FilerSidebar({ filerId, side = 'right' }: FilerSidebarProps): Re
   )
 
   const toggleOrientation = useCallback(() => {
-    setOrientation((current) => {
-      const next = current === 'vertical' ? 'horizontal' : 'vertical'
-      if (next === 'horizontal') {
-        // Side-by-side panes need room to breathe — widen the panel if cramped
-        setFilerWidth((width) => Math.max(width, HORIZONTAL_COMFORT_WIDTH))
-      }
-      return next
-    })
-  }, [setOrientation, setFilerWidth])
+    setOrientation((current) => (current === 'vertical' ? 'horizontal' : 'vertical'))
+  }, [setOrientation])
 
   const togglePaneMode = useCallback(() => {
-    setPaneMode((current) => {
-      const next: FilerPaneMode = current === 'dual' ? 'single' : 'dual'
-      if (next === 'dual' && orientation === 'horizontal') {
-        // Returning to side-by-side panes — widen the panel if cramped
-        setFilerWidth((width) => Math.max(width, HORIZONTAL_COMFORT_WIDTH))
-      }
-      return next
-    })
-  }, [orientation, setPaneMode, setFilerWidth])
+    setPaneMode((current) => (current === 'dual' ? 'single' : 'dual'))
+  }, [setPaneMode])
 
   const handleClose = useCallback(() => {
-    void updatePanelVisibility('filerVisible', false).catch((error) => {
+    void updatePanelVisibility('sidebarVisible', false).catch((error) => {
       toast.error(
-        error instanceof Error ? error.message : 'Failed to update filer visibility'
+        error instanceof Error ? error.message : 'Failed to hide the sidebar'
       )
     })
   }, [updatePanelVisibility])
@@ -90,8 +55,7 @@ export function FilerSidebar({ filerId, side = 'right' }: FilerSidebarProps): Re
   return (
     <div
       id="filer-panel"
-      className="relative flex flex-col bg-background text-foreground rounded-xl flex-shrink-0 h-full"
-      style={{ width: filerWidth }}
+      className="flex flex-col bg-background text-foreground rounded-xl h-full"
     >
       {/* Header */}
       <div className="flex items-center justify-between px-3 h-10 border-b border-border flex-shrink-0 rounded-t-xl">
@@ -155,19 +119,6 @@ export function FilerSidebar({ filerId, side = 'right' }: FilerSidebarProps): Re
         />
       </div>
 
-      <button
-        type="button"
-        onMouseDown={handleResizeMouseDown}
-        onKeyDown={handleResizeKeyDown}
-        className={`absolute ${side === 'right' ? 'left-0' : 'right-0'} top-0 h-full w-1 cursor-col-resize bg-transparent hover:bg-primary/20`}
-        title="Drag to resize filer"
-        aria-label="Resize filer panel"
-        role="separator"
-        aria-controls="filer-panel"
-        aria-valuenow={filerWidth}
-        aria-valuemin={FILER_MIN_WIDTH}
-        aria-valuemax={FILER_MAX_WIDTH}
-      />
     </div>
   )
 }

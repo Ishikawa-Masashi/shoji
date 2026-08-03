@@ -237,8 +237,8 @@ export const DEFAULT_KEYBOARD_SHORTCUTS: KeyboardShortcutsConfig = {
 	sidebarToggle: {
 		id: "sidebarToggle",
 		label: "Toggle Sidebar",
-		description: "Show or hide the project sidebar",
-		defaultKey: "ctrl+shift+b",
+		description: "Show or hide the sidebar, keeping its current view",
+		defaultKey: "ctrl+b",
 	},
 	closeTab: {
 		id: "closeTab",
@@ -254,20 +254,20 @@ export const DEFAULT_KEYBOARD_SHORTCUTS: KeyboardShortcutsConfig = {
 	},
 	toggleFileExplorer: {
 		id: "toggleFileExplorer",
-		label: "Toggle File Explorer",
-		description: "Show or hide the file explorer panel",
-		defaultKey: "ctrl+b",
+		label: "Show File Explorer",
+		description: "Switch the sidebar to the file explorer",
+		defaultKey: "ctrl+shift+e",
 	},
 	toggleFiler: {
 		id: "toggleFiler",
-		label: "Toggle Filer",
-		description: "Show or hide the dual-pane filer panel",
-		defaultKey: "ctrl+shift+e",
+		label: "Show Filer",
+		description: "Switch the sidebar to the dual-pane filer",
+		defaultKey: "ctrl+shift+d",
 	},
 	toggleSourceControl: {
 		id: "toggleSourceControl",
-		label: "Toggle Source Control",
-		description: "Show or hide the git source-control panel",
+		label: "Show Source Control",
+		description: "Switch the sidebar to the git source-control view",
 		defaultKey: "ctrl+shift+g",
 	},
 	toggleTerminalPanel: {

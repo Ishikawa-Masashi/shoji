@@ -1,12 +1,8 @@
 import { useState, useEffect } from 'react'
-import { Minus, Square, Copy, X, PanelLeft, Settings, SlidersHorizontal } from 'lucide-react'
+import { Minus, Square, Copy, X, Settings, SlidersHorizontal } from 'lucide-react'
 import { TitleBarShortcutsPopover } from '@/components/TitleBarShortcutsPopover'
 import { useNavigate, useLocation } from 'react-router-dom'
-import { useSidebarVisible } from '@/stores/sidebar-store'
-import { useUpdatePanelVisibility } from '@/hooks/use-app-settings'
-import { useSidebarView } from '@/hooks/use-sidebar-view'
 import { windowApi } from '@/lib/api'
-import { toast } from 'sonner'
 import { isMac } from '@/lib/platform'
 
 const focusableButtonClass = 'h-full px-3 hover:bg-secondary/80 inline-flex items-center focus:outline-none focus-visible:ring-2 focus-visible:ring-primary focus-visible:ring-inset'
@@ -21,21 +17,9 @@ export function TitleBar({
   onShortcutsOpenChange
 }: TitleBarProps = {}): React.JSX.Element {
   const [isMaximized, setIsMaximized] = useState(false)
-  const isSidebarVisible = useSidebarVisible()
-  const updatePanelVisibility = useUpdatePanelVisibility()
-  const { views: sidebarViews, activeView: activeSidebarView, toggle: toggleSidebarView } =
-    useSidebarView()
   const navigate = useNavigate()
   const location = useLocation()
 
-  const handleToggleSidebar = async (e: React.MouseEvent<HTMLButtonElement>): Promise<void> => {
-    e.stopPropagation()
-    try {
-      await updatePanelVisibility('sidebarVisible', !isSidebarVisible)
-    } catch (error) {
-      toast.error(error instanceof Error ? error.message : 'Failed to update sidebar visibility')
-    }
-  }
 
   useEffect(() => {
     return windowApi.onMaximizeChange((maximized) => {
@@ -73,49 +57,6 @@ export function TitleBar({
         className="flex items-center h-full relative z-[100]"
         style={{ WebkitAppRegion: 'no-drag' } as React.CSSProperties}
       >
-        <button
-          onClick={(e) => {
-            void handleToggleSidebar(e)
-          }}
-          className={focusableButtonClass}
-          title="Toggle sidebar"
-          aria-label={isSidebarVisible ? 'Hide sidebar' : 'Show sidebar'}
-          aria-pressed={isSidebarVisible}
-        >
-          <PanelLeft
-            size={16}
-            className={isSidebarVisible ? 'text-foreground' : 'text-muted-foreground'}
-          />
-        </button>
-
-        {/* Sidebar view switcher — one button per tool view, mutually exclusive */}
-        {sidebarViews.map((view) => {
-          const Icon = view.icon
-          const isActive = activeSidebarView?.id === view.id
-          return (
-            <button
-              key={view.id}
-              onClick={(e) => {
-                e.stopPropagation()
-                void toggleSidebarView(view.settingKey).catch((error) => {
-                  toast.error(
-                    error instanceof Error ? error.message : 'Failed to update sidebar view'
-                  )
-                })
-              }}
-              className={focusableButtonClass}
-              title={view.title}
-              aria-label={`${isActive ? 'Hide' : 'Show'} ${view.title}`}
-              aria-pressed={isActive}
-            >
-              <Icon
-                size={16}
-                className={isActive ? 'text-foreground' : 'text-muted-foreground'}
-              />
-            </button>
-          )
-        })}
-
         <TitleBarShortcutsPopover
           buttonClassName={focusableButtonClass}
           open={isShortcutsOpen}

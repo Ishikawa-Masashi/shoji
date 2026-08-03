@@ -9,7 +9,6 @@ import {
 	useFileExplorerStore,
 } from "@/stores/file-explorer-store";
 import { useEditorStore } from "@/stores/editor-store";
-import { usePanelResize } from "@/hooks/use-panel-resize";
 import { useWorkspaceStore, editorTabId } from "@/stores/workspace-store";
 import { useTerminalStore } from "@/stores/terminal-store";
 import { useProjectStore } from "@/stores/project-store";
@@ -30,11 +29,7 @@ interface InlineInputState {
 	existingEntry?: DirectoryEntry;
 }
 
-interface FileExplorerProps {
-	side?: "left" | "right";
-}
-
-export function FileExplorer({ side = "right" }: FileExplorerProps): React.JSX.Element {
+export function FileExplorer(): React.JSX.Element {
 	const {
 		rootPath,
 		directoryContents,
@@ -79,17 +74,6 @@ export function FileExplorer({ side = "right" }: FileExplorerProps): React.JSX.E
 	);
 	const [searchResultTab, setSearchResultTab] = useState<"content" | "files">("content");
 	const [expandedSearchResultPaths, setExpandedSearchResultPaths] = useState<Set<string>>(new Set());
-	const {
-		width: explorerWidth,
-		handleResizeMouseDown,
-		handleResizeKeyDown,
-	} = usePanelResize({
-		side,
-		storageKey: "termul:file-explorer-width",
-		minWidth: 220,
-		maxWidth: 560,
-		defaultWidth: 256,
-	});
 	const inputRef = useRef<HTMLInputElement>(null);
 	const containerRef = useRef<HTMLDivElement>(null);
 	const searchDebounceRef = useRef<number | null>(null);
@@ -759,8 +743,7 @@ export function FileExplorer({ side = "right" }: FileExplorerProps): React.JSX.E
 		<div
 			id="file-explorer-panel"
 			ref={containerRef}
-			className="relative flex flex-col bg-background text-foreground rounded-xl flex-shrink-0 h-full"
-			style={{ width: explorerWidth }}
+			className="relative flex flex-col bg-background text-foreground rounded-xl h-full"
 			tabIndex={0}
 		>
 			{/* Header */}
@@ -1065,19 +1048,6 @@ export function FileExplorer({ side = "right" }: FileExplorerProps): React.JSX.E
 				)}
 			</div>
 
-			<button
-				type="button"
-				onMouseDown={handleResizeMouseDown}
-				onKeyDown={handleResizeKeyDown}
-				className={`absolute ${side === "right" ? "left-0" : "right-0"} top-0 h-full w-1 cursor-col-resize bg-transparent hover:bg-primary/20`}
-				title="Drag to resize explorer"
-				aria-label="Resize file explorer"
-				role="separator"
-				aria-controls="file-explorer-panel"
-				aria-valuenow={explorerWidth}
-				aria-valuemin={220}
-				aria-valuemax={560}
-			/>
 
 			{/* Context Menu */}
 			{contextMenu && (

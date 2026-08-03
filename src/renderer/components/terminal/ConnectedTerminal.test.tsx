@@ -1160,10 +1160,10 @@ describe('ConnectedTerminal', () => {
 
       const handler = mockTerminalInstance.attachCustomKeyEventHandler.mock.calls[0][0]
 
+      // Ctrl+B is the sidebar toggle — the workspace handles it, not the shell
       const event = new KeyboardEvent('keydown', {
-        key: 'B',
+        key: 'b',
         ctrlKey: true,
-        shiftKey: true,
         bubbles: true
       })
 

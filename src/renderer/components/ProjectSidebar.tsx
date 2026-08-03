@@ -1,7 +1,6 @@
 import { useState, useCallback, useRef, useEffect, KeyboardEvent } from "react";
 import { Reorder } from "framer-motion";
 import {
-	Plus,
 	Archive,
 	Terminal,
 	Edit2,
@@ -53,7 +52,6 @@ interface ProjectSidebarProps {
 	projects: Project[];
 	activeProjectId: string;
 	onSelectProject: (id: string) => void;
-	onNewProject: () => void;
 	onUpdateProject: (id: string, updates: Partial<Project>) => void;
 	onDeleteProject: (id: string) => void;
 	onArchiveProject: (id: string) => void;
@@ -65,7 +63,6 @@ export function ProjectSidebar({
 	projects,
 	activeProjectId,
 	onSelectProject,
-	onNewProject,
 	onUpdateProject,
 	onDeleteProject,
 	onArchiveProject,
@@ -332,28 +329,9 @@ export function ProjectSidebar({
 	);
 
 	return (
-		<aside className="w-64 bg-sidebar flex flex-col flex-shrink-0 rounded-xl h-full">
-			{/* Header with inline + button */}
-			<div className="h-9 flex items-center justify-between px-3 border-b border-sidebar-border rounded-t-xl">
-				<span className="text-xs tracking-wider text-sidebar-foreground uppercase">
-					Projects
-				</span>
-				<button
-					onClick={onNewProject}
-					className="group h-6 w-6 inline-flex items-center justify-center rounded-md hover:bg-sidebar-accent transition-colors focus:outline-none focus-visible:ring-2 focus-visible:ring-primary"
-					title="New Project"
-					aria-label="Create new project from header"
-					data-testid="header-new-project"
-				>
-					<Plus
-						size={14}
-						className="text-muted-foreground group-hover:text-foreground"
-					/>
-				</button>
-			</div>
-
+		<div className="flex flex-col min-h-0">
 			{/* Project List */}
-			<div className="flex-1 overflow-y-auto py-1">
+			<div className="min-h-0 overflow-y-auto py-1">
 				{activeProjects.length === 0 && archivedProjects.length === 0 ? (
 					<div className="flex flex-col items-center justify-center p-6 text-center opacity-60">
 						<p className="text-sm text-muted-foreground">No projects yet</p>
@@ -435,13 +413,6 @@ export function ProjectSidebar({
 				)}
 			</div>
 
-			{/* Bottom toolbar - Version */}
-			<div className="p-2 rounded-b-xl">
-				<div className="w-full h-6 inline-flex items-center justify-center">
-					<span className="text-xs text-muted-foreground">Termul v0.3.6</span>
-				</div>
-			</div>
-
 			{/* Context Menu */}
 			{contextMenu.isOpen && (
 				<ContextMenu
@@ -474,7 +445,7 @@ export function ProjectSidebar({
 				onConfirm={handleDelete}
 				onCancel={handleCancelDelete}
 			/>
-		</aside>
+		</div>
 	);
 }
 

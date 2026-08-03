@@ -4,7 +4,6 @@ import { MemoryRouter } from 'react-router-dom'
 import { TooltipProvider } from '@/components/ui/tooltip'
 import WorkspaceLayout from './WorkspaceLayout'
 import { useFileExplorerStore } from '@/stores/file-explorer-store'
-import { useSidebarStore } from '@/stores/sidebar-store'
 import { useWorkspaceStore } from '@/stores/workspace-store'
 import type { SplitNode } from '@/types/workspace.types'
 import type { Project, Terminal, ProjectColor } from '@/types/project'
@@ -82,10 +81,20 @@ vi.mock('@/stores/app-settings-store', () => ({
   useConfirmTerminalClose: vi.fn(() => true),
   useUpdateAppSetting: vi.fn(() => vi.fn()),
   useDefaultProjectColor: vi.fn(() => 'blue'),
-  useAppSettings: vi.fn(() => ({ fileExplorerVisible: false, filerVisible: false })),
+  useAppSettings: vi.fn(() => ({
+    sidebarVisible: true,
+    fileExplorerVisible: true,
+    filerVisible: false,
+    gitVisible: false
+  })),
   useAppSettingsStore: {
     getState: vi.fn(() => ({
-      settings: { fileExplorerVisible: false, filerVisible: false }
+      settings: {
+        sidebarVisible: true,
+        fileExplorerVisible: true,
+        filerVisible: false,
+        gitVisible: false
+      }
     }))
   }
 }))
@@ -107,10 +116,12 @@ vi.mock('@/stores/keyboard-shortcuts-store', async () => {
     zoomIn: { customKey: 'ctrl+=', defaultKey: 'ctrl+=' },
     zoomOut: { customKey: 'ctrl+-', defaultKey: 'ctrl+-' },
     zoomReset: { customKey: 'ctrl+0', defaultKey: 'ctrl+0' },
-    sidebarToggle: { customKey: 'ctrl+shift+b', defaultKey: 'ctrl+shift+b' },
+    sidebarToggle: { customKey: 'ctrl+b', defaultKey: 'ctrl+b' },
     closeTab: { customKey: 'ctrl+w', defaultKey: 'ctrl+w' },
     saveFile: { customKey: 'ctrl+s', defaultKey: 'ctrl+s' },
-    toggleFileExplorer: { customKey: 'ctrl+b', defaultKey: 'ctrl+b' },
+    toggleFileExplorer: { customKey: 'ctrl+shift+e', defaultKey: 'ctrl+shift+e' },
+    toggleFiler: { customKey: 'ctrl+shift+d', defaultKey: 'ctrl+shift+d' },
+    toggleSourceControl: { customKey: 'ctrl+shift+g', defaultKey: 'ctrl+shift+g' },
     newBrowserTab: { customKey: 'ctrl+shift+n', defaultKey: 'ctrl+shift+n' }
   }
 
@@ -286,7 +297,6 @@ beforeEach(() => {
   mockUpdatePanelVisibility.mockReset()
   mockWaitForPendingAppSettingsPersistence.mockReset()
   useFileExplorerStore.setState({ isVisible: true })
-  useSidebarStore.setState({ isVisible: true })
   mockApi.filesystem.watchDirectory.mockReset()
   mockApi.filesystem.unwatchDirectory.mockReset()
   mockApi.filesystem.watchDirectory.mockResolvedValue({ success: true })
@@ -657,21 +667,22 @@ describe('WorkspaceLayout - Empty States', () => {
       mockUseActiveTerminalId.mockReturnValue('')
     })
 
-    it('keeps Ctrl+B toggling file explorer and persists globally', () => {
+    it('collapses the open sidebar with Ctrl+B and persists globally', () => {
       renderWithRouter()
 
       fireEvent.keyDown(window, { key: 'b', ctrlKey: true })
 
-      // With the single-view switcher, Ctrl+B shows the (currently hidden) explorer view.
-      expect(mockUpdatePanelVisibility).toHaveBeenCalledWith('fileExplorerVisible', true)
+      // Ctrl+B owns open/close; it never changes which view the sidebar shows.
+      expect(mockUpdatePanelVisibility).toHaveBeenCalledWith('sidebarVisible', false)
     })
 
-    it('toggles sidebar with configured sidebar shortcut and persists globally', () => {
+    it('switches the sidebar view with Ctrl+Shift+G and persists globally', () => {
       renderWithRouter()
 
-      fireEvent.keyDown(window, { key: 'B', ctrlKey: true, shiftKey: true })
+      fireEvent.keyDown(window, { key: 'G', ctrlKey: true, shiftKey: true })
 
-      expect(mockUpdatePanelVisibility).toHaveBeenCalledWith('sidebarVisible', false)
+      expect(mockUpdatePanelVisibility).toHaveBeenCalledWith('gitVisible', true)
+      expect(mockUpdatePanelVisibility).toHaveBeenCalledWith('fileExplorerVisible', false)
     })
 
     it('does not toggle panel shortcuts when focus is in input', () => {
@@ -685,7 +696,6 @@ describe('WorkspaceLayout - Empty States', () => {
       fireEvent.keyDown(input, { key: 'B', ctrlKey: true, shiftKey: true })
 
       expect(useFileExplorerStore.getState().isVisible).toBe(true)
-      expect(useSidebarStore.getState().isVisible).toBe(true)
       expect(mockUpdatePanelVisibility).not.toHaveBeenCalled()
 
       document.body.removeChild(input)
@@ -701,7 +711,7 @@ describe('WorkspaceLayout - Empty States', () => {
       document.body.appendChild(terminalRoot)
       textarea.focus()
 
-      fireEvent.keyDown(textarea, { key: 'B', ctrlKey: true, shiftKey: true })
+      fireEvent.keyDown(textarea, { key: 'b', ctrlKey: true })
 
       expect(mockUpdatePanelVisibility).toHaveBeenCalledTimes(1)
       expect(mockUpdatePanelVisibility).toHaveBeenCalledWith('sidebarVisible', false)
@@ -709,10 +719,7 @@ describe('WorkspaceLayout - Empty States', () => {
       document.body.removeChild(terminalRoot)
     })
 
-    it('does not suppress global non-sidebar shortcuts when focus is in xterm', () => {
-      // Verify that a global shortcut whose active element is xterm's textarea
-      // fires the appropriate handler rather than being suppressed.
-      // Ctrl+N opens the new project modal — it is global and must work from terminal focus.
+    it('blocks view-switch shortcuts in the terminal but keeps the sidebar toggle global', () => {
       renderWithRouter()
 
       const terminalRoot = document.createElement('div')
@@ -722,14 +729,13 @@ describe('WorkspaceLayout - Empty States', () => {
       document.body.appendChild(terminalRoot)
       textarea.focus()
 
-      // File explorer toggle (Ctrl+B) is intentionally blocked in terminal — use
-      // sidebar toggle (Ctrl+Shift+B) which IS global from terminal focus.
-      // The sidebar was already tested above; here we confirm the panel
-      // visibility mock is called exactly once (not zero, as a plain
-      // textarea would produce).
+      // Switching views would steal a key the shell may want
       mockUpdatePanelVisibility.mockClear()
-      fireEvent.keyDown(textarea, { key: 'B', ctrlKey: true, shiftKey: true })
+      fireEvent.keyDown(textarea, { key: 'G', ctrlKey: true, shiftKey: true })
+      expect(mockUpdatePanelVisibility).not.toHaveBeenCalled()
 
+      // Collapsing the sidebar is layout-level, so it works from terminal focus
+      fireEvent.keyDown(textarea, { key: 'b', ctrlKey: true })
       expect(mockUpdatePanelVisibility).toHaveBeenCalledTimes(1)
       expect(mockUpdatePanelVisibility).toHaveBeenCalledWith('sidebarVisible', false)
 

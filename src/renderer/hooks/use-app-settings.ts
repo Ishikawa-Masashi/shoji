@@ -1,6 +1,5 @@
 import { useEffect, useCallback } from 'react'
 import { useAppSettingsStore } from '@/stores/app-settings-store'
-import { useSidebarStore } from '@/stores/sidebar-store'
 import { useFileExplorerStore } from '@/stores/file-explorer-store'
 import { useFilerStore } from '@/stores/filer-store'
 import { useGitStore } from '@/stores/git-store'
@@ -9,25 +8,30 @@ import { persistenceApi, terminalApi } from '@/lib/api'
 import type { AppSettings } from '@/types/settings'
 import { DEFAULT_APP_SETTINGS, APP_SETTINGS_KEY } from '@/types/settings'
 
-type PanelSettingKey =
-  | 'sidebarVisible'
-  | 'fileExplorerVisible'
-  | 'filerVisible'
-  | 'gitVisible'
-  | 'terminalPanelVisible'
+// Registry of persisted panel-visibility settings. Adding a toggleable panel
+// means adding a single entry here — the write queue, snapshot, loader, and
+// reset logic all derive from this list.
+const PANEL_SETTING_KEYS = [
+  'sidebarVisible',
+  'fileExplorerVisible',
+  'filerVisible',
+  'gitVisible',
+  'terminalPanelVisible'
+] as const
 
-// Registry of persisted panel-visibility settings and how each applies to the
-// UI store. Adding a toggleable panel means adding a single entry here — the
-// write queue, snapshot, loader, and reset logic all derive from this map.
-const PANEL_VISIBILITY_APPLIERS: Record<PanelSettingKey, (visible: boolean) => void> = {
-  sidebarVisible: (visible) => useSidebarStore.getState().setVisible(visible),
+type PanelSettingKey = (typeof PANEL_SETTING_KEYS)[number]
+
+// How a setting applies to the UI store that mirrors it. `sidebarVisible` has
+// no entry on purpose: the sidebar reads the setting directly, so there is no
+// second copy of the flag to keep in sync.
+const PANEL_VISIBILITY_APPLIERS: Partial<
+  Record<PanelSettingKey, (visible: boolean) => void>
+> = {
   fileExplorerVisible: (visible) => useFileExplorerStore.getState().setVisible(visible),
   filerVisible: (visible) => useFilerStore.getState().setVisible(visible),
   gitVisible: (visible) => useGitStore.getState().setVisible(visible),
   terminalPanelVisible: (visible) => useTerminalPanelStore.getState().setVisible(visible)
 }
-
-const PANEL_SETTING_KEYS = Object.keys(PANEL_VISIBILITY_APPLIERS) as PanelSettingKey[]
 
 type PanelWriteRequest = {
   panel: PanelSettingKey
@@ -127,7 +131,7 @@ export function resetAppSettingsPersistenceQueueForTests(): void {
 }
 
 function applyPanelVisibilityToUi(panel: PanelSettingKey, visible: boolean): void {
-  PANEL_VISIBILITY_APPLIERS[panel](visible)
+  PANEL_VISIBILITY_APPLIERS[panel]?.(visible)
 }
 
 export function useAppSettingsLoader(): void {
