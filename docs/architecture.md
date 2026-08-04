@@ -335,10 +335,12 @@ surface, which is why the field reports "a key is stored" instead of showing it.
 
 Provider and model are not secrets, so they are ordinary settings
 (`agentProvider`, `agentModel`) and ride with each `chat.send`. Keys are stored
-per provider — the keychain account is the provider id — and Rust pushes *all*
-of them at once, so switching provider in settings needs no keychain round trip
-and nothing to re-push. The provider list lives only in the renderer
-(`AGENT_PROVIDERS`); Rust receives it as an argument rather than repeating it.
+per provider — the keychain account is the provider id — and the sidecar holds
+every one it has been given, so switching provider needs nothing re-pushed. It
+is handed the full set once on connect (the only place the provider list is
+needed, and it comes from the renderer's `AGENT_PROVIDERS` rather than being
+repeated in Rust); after that each store or delete sends just that one entry,
+with `null` meaning "forget this one".
 
 The model field is free text with suggestions rather than a fixed list: model
 catalogues change faster than this app ships, and a dropdown that cannot express
@@ -349,7 +351,15 @@ built holds the old key, so the settings screen calls `release` on every session
 after a change. `clear` does the same for one session — otherwise a cleared
 chat still answers from the conversation the sidecar remembers.
 
-`ANTHROPIC_API_KEY` in the environment still works as a development fallback.
+Changing provider or model needs none of that. A session also fixes those when
+it is built, but the sidecar owns that rule: `sidecar/sessions.ts` compares each
+prompt against the live session and rebuilds it with the runtime's own
+transcript when they differ, so the conversation survives the switch and the
+renderer just reports what is currently chosen.
+
+Provider API keys in the environment (`ANTHROPIC_API_KEY`, `GEMINI_API_KEY`, …)
+still work as a development fallback; the names come from the SDK's own catalog
+rather than a list maintained here.
 
 ## Data and Persistence Architecture
 

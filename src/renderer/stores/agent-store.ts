@@ -33,12 +33,6 @@ interface AgentSessionState {
   history: unknown[]
   /** True until the restored history has been handed to the sidecar once. */
   needsRestore: boolean
-  /**
-   * What the sidecar's live session was started with, or undefined when it has
-   * none. The sidecar fixes provider and model when it creates a session, so
-   * this is what tells us a later prompt no longer matches it.
-   */
-  startedWith?: { provider: string; model: string }
 }
 
 interface AgentState {
@@ -237,15 +231,6 @@ export const useAgentStore = create<AgentState>((set, get) => {
 
       get().subscribe()
 
-      // Settings can change between prompts, but the sidecar fixed provider and
-      // model when it built the session. Dropping it makes the next prompt
-      // rebuild with the new ones, carrying the history so the conversation
-      // survives the switch.
-      const started = get().sessions.get(sessionId)?.startedWith
-      if (started && (started.provider !== provider || started.model !== model)) {
-        await get().release(sessionId)
-      }
-
       // The assistant turn is appended up front so deltas have somewhere to land.
       updateSession(sessionId, (session) => ({
         ...session,
@@ -267,12 +252,6 @@ export const useAgentStore = create<AgentState>((set, get) => {
         if (history) {
           updateSession(sessionId, (current) => ({ ...current, needsRestore: false }))
         }
-        // Recorded before the await: this is the call that makes the sidecar
-        // create the session, so it is already live once the reply lands.
-        updateSession(sessionId, (current) => ({
-          ...current,
-          startedWith: { provider, model }
-        }))
         await sendAgentPrompt(sessionId, trimmed, workspaceRoot, provider, model, history)
       } catch (cause) {
         updateStreamingMessage(sessionId, (message) => ({
@@ -318,8 +297,7 @@ export const useAgentStore = create<AgentState>((set, get) => {
         ...session,
         isRunning: false,
         approvals: [],
-        needsRestore: session.history.length > 0,
-        startedWith: undefined
+        needsRestore: session.history.length > 0
       }))
       await closeAgentSession(sessionId).catch(() => {
         // Already gone; nothing to release.

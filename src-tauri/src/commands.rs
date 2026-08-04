@@ -1477,12 +1477,25 @@ pub async fn agent_sidecar_info(
     })
 }
 
+/// Hand the sidecar one provider's key, or `null` to make it forget one.
+///
+/// A single entry rather than the whole set: storing or deleting one key should
+/// not need to know which other providers exist, and the sidecar merges.
+fn send_agent_credential(
+    sidecar: &crate::agent_sidecar::AgentSidecar,
+    provider: &str,
+    api_key: Option<&str>,
+) -> Result<(), String> {
+    let payload = serde_json::json!({ "keys": { provider: api_key } });
+    sidecar.send_credentials(&payload.to_string())
+}
+
 /// Push every stored key to a running sidecar, keyed by provider.
 ///
 /// The provider list comes from the renderer (`AGENT_PROVIDERS`) rather than
-/// being repeated here, so adding a provider is a one-file change. Sending them
-/// all means switching provider in settings is purely a renderer concern — no
-/// keychain round trip, nothing to re-push.
+/// being repeated here, so adding a provider is a one-file change. Needed only
+/// on connect: a sidecar started later has no keys at all, and every change
+/// after that arrives as a single entry.
 fn push_agent_credentials(
     sidecar: &crate::agent_sidecar::AgentSidecar,
     providers: &[String],
@@ -1495,8 +1508,6 @@ fn push_agent_credentials(
         })
         .collect();
 
-    // An absent provider is meaningful: it tells a running sidecar to stop
-    // using a key that was just deleted.
     let payload = serde_json::json!({ "keys": keys });
     sidecar.send_credentials(&payload.to_string())
 }
@@ -1526,17 +1537,18 @@ pub fn agent_credentials_push(
 pub fn agent_credentials_set(
     state: State<'_, Arc<crate::agent_sidecar::AgentSidecar>>,
     provider: String,
-    providers: Vec<String>,
     api_key: String,
 ) -> IpcResult<()> {
-    if api_key.trim().is_empty() {
+    let api_key = api_key.trim();
+    if api_key.is_empty() {
         return IpcResult::error("the API key is empty", "EMPTY_API_KEY");
     }
 
-    if let Err(cause) = crate::agent_credentials::set_api_key(&provider, api_key.trim()) {
+    if let Err(cause) = crate::agent_credentials::set_api_key(&provider, api_key) {
         return IpcResult::error(cause, "KEYCHAIN_WRITE_FAILED");
     }
-    if let Err(cause) = push_agent_credentials(state.inner(), &providers) {
+    // The key we just wrote, rather than a re-read of the keychain.
+    if let Err(cause) = send_agent_credential(state.inner(), &provider, Some(api_key)) {
         return IpcResult::error(cause, "SIDECAR_PUSH_FAILED");
     }
     IpcResult::success(())
@@ -1546,13 +1558,12 @@ pub fn agent_credentials_set(
 pub fn agent_credentials_delete(
     state: State<'_, Arc<crate::agent_sidecar::AgentSidecar>>,
     provider: String,
-    providers: Vec<String>,
 ) -> IpcResult<()> {
     if let Err(cause) = crate::agent_credentials::delete_api_key(&provider) {
         return IpcResult::error(cause, "KEYCHAIN_DELETE_FAILED");
     }
-    // Re-push without it, so a running sidecar stops using the deleted key.
-    if let Err(cause) = push_agent_credentials(state.inner(), &providers) {
+    // Null it out, so a running sidecar stops using the deleted key.
+    if let Err(cause) = send_agent_credential(state.inner(), &provider, None) {
         return IpcResult::error(cause, "SIDECAR_PUSH_FAILED");
     }
     IpcResult::success(())

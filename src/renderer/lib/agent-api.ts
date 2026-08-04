@@ -8,7 +8,7 @@
 import { createTauriAgentApi } from './tauri-agent-api'
 import { createAgentSidecarClient } from './agent-sidecar-client'
 import type { AgentEventListener, AgentSidecarClient } from './agent-sidecar-client'
-import { AGENT_PROVIDERS } from '@shared/types/agent.types'
+import { AGENT_PROVIDER_IDS } from '@shared/types/agent.types'
 import type { AgentApi, AgentHealth } from '@shared/types/agent.types'
 
 /** Credential and sidecar operations. The socket half is the functions below. */
@@ -18,21 +18,41 @@ const nativeApi: AgentApi = agentApi
 const client: AgentSidecarClient = createAgentSidecarClient()
 
 /**
+ * In flight, so two panels sending their first prompt at once share one
+ * connection instead of racing to open a second socket and re-push the keys.
+ */
+let connecting: Promise<void> | null = null
+
+/**
  * Bring up the sidecar and connect to it. Safe to call repeatedly — starting is
  * idempotent in Rust and connecting is a no-op once the socket is open.
  */
 export async function connectAgent(): Promise<void> {
   if (client.isConnected) return
+  connecting ??= openConnection().finally(() => {
+    connecting = null
+  })
+  return connecting
+}
 
+async function openConnection(): Promise<void> {
   const info = await nativeApi.getSidecarInfo()
   if (!info.success) {
     throw new Error(info.error ?? 'could not start the agent sidecar')
   }
-  await client.connect(info.data)
 
-  // Hand over the stored keys before anyone can send. Doing it here rather than
-  // at spawn keeps the provider list in one place — the renderer's registry.
-  await nativeApi.pushCredentials(AGENT_PROVIDERS.map((provider) => provider.id))
+  // Both are needed before anyone can send, and neither waits on the other: the
+  // keys travel Rust → sidecar stdin, not over this socket. Pushing here rather
+  // than at spawn keeps the provider list in one place — the renderer's registry.
+  const [, pushed] = await Promise.all([
+    client.connect(info.data),
+    nativeApi.pushCredentials(AGENT_PROVIDER_IDS)
+  ])
+  if (!pushed.success) {
+    // Not fatal — the sidecar may still have keys from the environment — but a
+    // silent failure here looks like "the agent forgot my key".
+    console.warn('[agent] could not hand the stored keys over:', pushed.error)
+  }
 }
 
 /** Round-trips the sidecar, confirming the Cline SDK loaded in that process. */

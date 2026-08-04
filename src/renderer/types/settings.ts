@@ -1,3 +1,4 @@
+import { AGENT_PROVIDERS } from "@shared/types/agent.types";
 import type { LanguagePreference } from "@/i18n/config";
 
 // Context bar visibility settings
@@ -159,8 +160,10 @@ export const DEFAULT_APP_SETTINGS: AppSettings = {
 	sidebarVisible: true,
 	sidebarView: "explorer",
 	rightSidebarVisible: false,
-	agentProvider: "anthropic",
-	agentModel: "claude-sonnet-4-6",
+	// Derived, so the pair cannot drift from the registry that defines it — the
+	// settings UI keeps them consistent the same way when the user switches.
+	agentProvider: AGENT_PROVIDERS[0].id,
+	agentModel: AGENT_PROVIDERS[0].defaultModel,
 	// The dock is the only host for terminals, so it starts open
 	terminalPanelVisible: true,
 	terminalPanelMigrated: true,

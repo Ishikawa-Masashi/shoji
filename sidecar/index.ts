@@ -13,7 +13,8 @@ import { isAbsolute } from 'node:path'
 import { createChatSession } from './chat'
 import { setCredentials } from './credentials'
 import { CREDENTIALS_PREFIX, READY_PREFIX } from './protocol'
-import type { ChatSession } from './chat'
+import { createSessionRegistry } from './sessions'
+import type { SidecarCredentials } from './protocol'
 import type {
   AgentChatEvent,
   AgentHealth,
@@ -42,7 +43,9 @@ const TRUSTED_ORIGINS = new Set([
 /** Every connected renderer; chat events are broadcast to all of them. */
 const sockets = new Set<{ send: (data: string) => void }>()
 
-const sessions = new Map<string, ChatSession>()
+const sessions = createSessionRegistry((sessionId, workspaceRoot, provider, model, history) =>
+  createChatSession(sessionId, workspaceRoot, provider, model, broadcast, history)
+)
 
 function broadcast(event: AgentChatEvent): void {
   const message: SidecarEvent = { type: 'event', event }
@@ -78,31 +81,27 @@ const handlers: Record<string, Handler> = {
       throw new Error('prompt is required')
     }
 
-    let session = sessions.get(sessionId)
-    if (!session) {
-      // The root comes from the caller, never from this process's cwd: the app
-      // is multi-project, and a packaged app's cwd can be `/`, which would make
-      // the tools' workspace confinement meaningless.
-      const workspaceRoot = args.workspaceRoot
-      if (typeof workspaceRoot !== 'string' || !isAbsolute(workspaceRoot)) {
-        throw new Error('workspaceRoot must be an absolute path')
-      }
-      // Throws when credentials are missing, which surfaces as a failed
-      // response rather than a silent dead chat.
-      const provider = typeof args.provider === 'string' ? args.provider : ''
-      const model = typeof args.model === 'string' ? args.model : ''
-      if (!provider || !model) throw new Error('provider and model are required')
-      const history = Array.isArray(args.history) ? args.history : undefined
-      session = createChatSession(
-        sessionId,
-        workspaceRoot,
-        provider,
-        model,
-        broadcast,
-        history
-      )
-      sessions.set(sessionId, session)
+    const provider = typeof args.provider === 'string' ? args.provider : ''
+    const model = typeof args.model === 'string' ? args.model : ''
+    if (!provider || !model) throw new Error('provider and model are required')
+
+    // The root comes from the caller, never from this process's cwd: the app is
+    // multi-project, and a packaged app's cwd can be `/`, which would make the
+    // tools' workspace confinement meaningless.
+    const workspaceRoot = args.workspaceRoot
+    if (typeof workspaceRoot !== 'string' || !isAbsolute(workspaceRoot)) {
+      throw new Error('workspaceRoot must be an absolute path')
     }
+
+    // Throws when credentials are missing, which surfaces as a failed response
+    // rather than a silent dead chat.
+    const session = sessions.resolve({
+      sessionId,
+      provider,
+      model,
+      workspaceRoot,
+      history: Array.isArray(args.history) ? args.history : undefined
+    })
 
     void session.send(prompt)
     return { accepted: true }
@@ -119,12 +118,7 @@ const handlers: Record<string, Handler> = {
    * model call and any parked approval — lives until the process exits.
    */
   'chat.close': (args) => {
-    const sessionId = requireSessionId(args)
-    const session = sessions.get(sessionId)
-    if (session) {
-      session.abort()
-      sessions.delete(sessionId)
-    }
+    sessions.close(requireSessionId(args))
     return { closed: true }
   },
 
@@ -239,10 +233,7 @@ process.stdin.on('data', (chunk: Buffer | string) => {
 
     if (!line.startsWith(CREDENTIALS_PREFIX)) continue
     try {
-      const parsed = JSON.parse(line.slice(CREDENTIALS_PREFIX.length)) as {
-        keys?: Record<string, string>
-      }
-      setCredentials(parsed.keys ?? {})
+      setCredentials(JSON.parse(line.slice(CREDENTIALS_PREFIX.length)) as SidecarCredentials)
     } catch {
       // A malformed line is not worth killing the sidecar over.
     }

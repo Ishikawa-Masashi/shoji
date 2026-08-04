@@ -28,10 +28,17 @@ export class MissingApiKeyError extends Error {
 type Emit = (event: AgentChatEvent) => void
 
 export interface ChatSession {
+  /** What this session was built with; the runtime cannot change them in place. */
+  readonly provider: string
+  readonly model: string
+  /** The directory its tools are confined to, kept for the replacement session. */
+  readonly workspaceRoot: string
   send: (prompt: string) => Promise<void>
   abort: () => void
   /** Answer a pending `chat.approval`. Unknown ids are ignored. */
   resolveApproval: (toolCallId: string, approved: boolean) => void
+  /** The runtime's transcript, for seeding a session that replaces this one. */
+  snapshotHistory: () => unknown[]
 }
 
 export function createChatSession(
@@ -122,14 +129,18 @@ export function createChatSession(
     hasRun = true
   }
 
+  const snapshotHistory = (): unknown[] => [...agent.snapshot().messages]
+
   function publishHistory(): void {
-    emit({
-      name: 'chat.history',
-      payload: { sessionId, messages: [...agent.snapshot().messages] }
-    })
+    emit({ name: 'chat.history', payload: { sessionId, messages: snapshotHistory() } })
   }
 
   return {
+    provider,
+    model,
+    workspaceRoot,
+    snapshotHistory,
+
     async send(prompt: string): Promise<void> {
       try {
         // `continue` keeps the conversation; `run` starts one.

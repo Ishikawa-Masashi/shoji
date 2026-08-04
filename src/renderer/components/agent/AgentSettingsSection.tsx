@@ -23,6 +23,26 @@ export function AgentSettingsSection(): React.JSX.Element {
   const [hasApiKey, setHasApiKey] = useState<boolean | null>(null)
   const [draftKey, setDraftKey] = useState('')
   const [isSaving, setIsSaving] = useState(false)
+  /**
+   * Typed locally and committed when the field is left. Writing per keystroke
+   * would commit every prefix of the model id as a real setting — and each one
+   * makes the sidecar rebuild the session on the next prompt.
+   */
+  const [draftModel, setDraftModel] = useState(model)
+
+  // Switching provider replaces the model, so follow it.
+  useEffect(() => {
+    setDraftModel(model)
+  }, [model])
+
+  const commitModel = useCallback(() => {
+    const next = draftModel.trim()
+    if (!next) {
+      setDraftModel(model)
+      return
+    }
+    if (next !== model) void updateAppSetting('agentModel', next)
+  }, [draftModel, model, updateAppSetting])
 
   const refreshStatus = useCallback(async () => {
     const result = await agentApi.getCredentialStatus(providerId)
@@ -56,13 +76,15 @@ export function AgentSettingsSection(): React.JSX.Element {
         return
       }
       setDraftKey('')
+      // A success means a key is stored; asking the keychain again would only
+      // confirm what we just did.
+      setHasApiKey(true)
       await releaseOpenSessions()
-      await refreshStatus()
       toast.success('API key saved to your keychain')
     } finally {
       setIsSaving(false)
     }
-  }, [draftKey, providerId, refreshStatus, releaseOpenSessions])
+  }, [draftKey, providerId, releaseOpenSessions])
 
   const remove = useCallback(async () => {
     const result = await agentApi.deleteApiKey({ provider: providerId })
@@ -70,10 +92,10 @@ export function AgentSettingsSection(): React.JSX.Element {
       toast.error(result.error ?? 'Could not delete the API key')
       return
     }
+    setHasApiKey(false)
     await releaseOpenSessions()
-    await refreshStatus()
     toast.success('API key removed')
-  }, [providerId, refreshStatus, releaseOpenSessions])
+  }, [providerId, releaseOpenSessions])
 
   return (
     <section>
@@ -194,8 +216,12 @@ export function AgentSettingsSection(): React.JSX.Element {
               id="agent-model"
               type="text"
               list="agent-model-suggestions"
-              value={model}
-              onChange={(event) => void updateAppSetting('agentModel', event.target.value)}
+              value={draftModel}
+              onChange={(event) => setDraftModel(event.target.value)}
+              onBlur={commitModel}
+              onKeyDown={(event) => {
+                if (event.key === 'Enter') commitModel()
+              }}
               spellCheck={false}
               className="w-full bg-secondary/50 border border-border rounded-lg px-3 py-2 text-sm text-foreground focus:ring-2 focus:ring-primary focus:border-transparent outline-none transition-shadow"
             />

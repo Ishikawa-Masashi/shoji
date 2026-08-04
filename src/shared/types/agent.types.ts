@@ -220,6 +220,9 @@ export const AGENT_PROVIDERS: AgentProvider[] = [
   }
 ]
 
+/** Every provider id, for the one call that hands the sidecar all the keys. */
+export const AGENT_PROVIDER_IDS: string[] = AGENT_PROVIDERS.map((provider) => provider.id)
+
 export function findAgentProvider(id: string): AgentProvider {
   return AGENT_PROVIDERS.find((provider) => provider.id === id) ?? AGENT_PROVIDERS[0]
 }
@@ -238,8 +241,8 @@ export interface AgentApi {
   setApiKey: (input: { provider: string; apiKey: string }) => Promise<IpcResult<void>>
   deleteApiKey: (input: { provider: string }) => Promise<IpcResult<void>>
   /**
-   * Hand the sidecar every stored key, so switching provider in settings needs
-   * no round trip through the keychain.
+   * Hand a freshly started sidecar every stored key it will need. Later changes
+   * travel one at a time, as part of storing or deleting them.
    */
   pushCredentials: (providers: string[]) => Promise<IpcResult<void>>
 }
