@@ -1,6 +1,6 @@
 import { useEffect, useCallback, useRef } from 'react'
 import { useProjectStore } from '@/stores/project-store'
-import { persistenceApi } from '@/lib/api'
+import { persistenceApi, systemApi } from '@/lib/api'
 import { PersistenceKeys } from '../../shared/types/persistence.types'
 import type { PersistedProjectData, PersistedProject } from '../../shared/types/persistence.types'
 import type { Project, ProjectColor } from '@/types/project'
@@ -42,6 +42,28 @@ function fromPersistedProject(persisted: PersistedProject): Project {
   }
 }
 
+/**
+ * The project a first run starts with.
+ *
+ * An empty app cannot do anything until a project exists — every terminal,
+ * editor and agent run is scoped to one — so the home directory stands in as a
+ * workspace that is always there. Seeded only when nothing has ever been saved:
+ * a user who deletes it has said they do not want it.
+ */
+async function createHomeProject(): Promise<Project[]> {
+  const home = await systemApi.getHomeDirectory()
+  if (!home.success || !home.data) return []
+
+  return [
+    {
+      id: Date.now().toString(),
+      name: 'Home',
+      color: 'blue',
+      path: home.data
+    }
+  ]
+}
+
 export function useProjectsLoader(): void {
   const setProjects = useProjectStore((state) => state.setProjects)
 
@@ -59,10 +81,22 @@ export function useProjectsLoader(): void {
             ? projects[0].id
             : ''
         setProjects(projects, validActiveId)
-      } else {
-        // No saved projects - start with empty state
-        setProjects([])
+        return
       }
+
+      const seeded = await createHomeProject()
+      setProjects(seeded)
+      if (seeded.length === 0) return
+
+      // Written here rather than left to the auto-save, which ignores the first
+      // change so that loading does not immediately write back. Without this the
+      // project would be re-seeded with a new id every launch, orphaning the
+      // terminal layouts and snapshots stored under the old one.
+      await persistenceApi.write(PersistenceKeys.projects, {
+        projects: seeded.map(toPersistedProject),
+        activeProjectId: seeded[0].id,
+        updatedAt: new Date().toISOString()
+      })
     }
     load()
   }, [setProjects])
