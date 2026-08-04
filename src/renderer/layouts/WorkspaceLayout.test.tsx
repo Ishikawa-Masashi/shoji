@@ -6,9 +6,9 @@ import WorkspaceLayout from './WorkspaceLayout'
 import { useFileExplorerStore } from '@/stores/file-explorer-store'
 import { useWorkspaceStore } from '@/stores/workspace-store'
 import type { SplitNode } from '@/types/workspace.types'
-import type { Project, Terminal, ProjectColor } from '@/types/project'
+import type { Folder, Terminal, FolderColor } from '@/types/folder'
 
-function createProject(id: string, path: string, color: ProjectColor): Project {
+function createFolder(id: string, path: string, color: FolderColor): Folder {
   return {
     id,
     name: id.toUpperCase(),
@@ -20,18 +20,18 @@ function createProject(id: string, path: string, color: ProjectColor): Project {
 }
 
 // Mock the store hooks
-const mockUseProjectsLoaded = vi.fn(() => true)
-const mockUseProjects = vi.fn((): Project[] => [])
-const mockUseActiveProject = vi.fn((): Project | null => null)
-const mockUseActiveProjectId = vi.fn((): string => '')
-const mockUseProjectActions = vi.fn(() => ({
-  selectProject: vi.fn(),
-  addProject: vi.fn(),
-  updateProject: vi.fn(),
-  deleteProject: vi.fn(),
-  archiveProject: vi.fn(),
-  restoreProject: vi.fn(),
-  reorderProjects: vi.fn()
+const mockUseFoldersLoaded = vi.fn(() => true)
+const mockUseFolders = vi.fn((): Folder[] => [])
+const mockUseActiveFolder = vi.fn((): Folder | null => null)
+const mockUseActiveFolderId = vi.fn((): string => '')
+const mockUseFolderActions = vi.fn(() => ({
+  selectFolder: vi.fn(),
+  addFolder: vi.fn(),
+  updateFolder: vi.fn(),
+  deleteFolder: vi.fn(),
+  archiveFolder: vi.fn(),
+  restoreFolder: vi.fn(),
+  reorderFolders: vi.fn()
 }))
 
 const mockUseTerminals = vi.fn((): Terminal[] => [])
@@ -48,12 +48,12 @@ const mockUseTerminalActions = vi.fn(() => ({
   clearTerminalPtyId: vi.fn()
 }))
 
-vi.mock('@/stores/project-store', () => ({
-  useProjectsLoaded: () => mockUseProjectsLoaded(),
-  useProjects: () => mockUseProjects(),
-  useActiveProject: () => mockUseActiveProject(),
-  useActiveProjectId: () => mockUseActiveProjectId(),
-  useProjectActions: () => mockUseProjectActions()
+vi.mock('@/stores/folder-store', () => ({
+  useFoldersLoaded: () => mockUseFoldersLoaded(),
+  useFolders: () => mockUseFolders(),
+  useActiveFolder: () => mockUseActiveFolder(),
+  useActiveFolderId: () => mockUseActiveFolderId(),
+  useFolderActions: () => mockUseFolderActions()
 }))
 
 vi.mock('@/stores/terminal-store', () => {
@@ -77,10 +77,10 @@ vi.mock('@/stores/app-settings-store', () => ({
   useTerminalFontFamily: vi.fn(() => 'monospace'),
   useTerminalBufferSize: vi.fn(() => 10000),
   useDefaultShell: vi.fn(() => 'bash'),
-  useMaxTerminalsPerProject: vi.fn(() => 10),
+  useMaxTerminalsPerFolder: vi.fn(() => 10),
   useConfirmTerminalClose: vi.fn(() => true),
   useUpdateAppSetting: vi.fn(() => vi.fn()),
-  useDefaultProjectColor: vi.fn(() => 'blue'),
+  useDefaultFolderColor: vi.fn(() => 'blue'),
   useAppSettings: vi.fn(() => ({
     sidebarVisible: true,
     rightSidebarVisible: false,
@@ -107,7 +107,7 @@ vi.mock('@/stores/keyboard-shortcuts-store', async () => {
     commandPaletteAlt: { customKey: 'ctrl+shift+p', defaultKey: 'ctrl+shift+p' },
     terminalSearch: { customKey: 'ctrl+f', defaultKey: 'ctrl+f' },
     commandHistory: { customKey: 'ctrl+r', defaultKey: 'ctrl+r' },
-    newProject: { customKey: 'ctrl+n', defaultKey: 'ctrl+n' },
+    newFolder: { customKey: 'ctrl+n', defaultKey: 'ctrl+n' },
     newTerminal: { customKey: 'ctrl+t', defaultKey: 'ctrl+t' },
     nextTerminal: { customKey: 'ctrl+pagedown', defaultKey: 'ctrl+pagedown' },
     prevTerminal: { customKey: 'ctrl+pageup', defaultKey: 'ctrl+pageup' },
@@ -289,10 +289,10 @@ beforeEach(() => {
     HTMLElement.prototype.scrollIntoView = vi.fn()
   }
   // Reset mocks
-  mockUseProjectsLoaded.mockReturnValue(true)
-  mockUseProjects.mockReturnValue([])
-  mockUseActiveProject.mockReturnValue(null)
-  mockUseActiveProjectId.mockReturnValue('')
+  mockUseFoldersLoaded.mockReturnValue(true)
+  mockUseFolders.mockReturnValue([])
+  mockUseActiveFolder.mockReturnValue(null)
+  mockUseActiveFolderId.mockReturnValue('')
   mockUseTerminals.mockReturnValue([])
   mockUseAllTerminals.mockReturnValue([])
   mockUseActiveTerminal.mockReturnValue(null)
@@ -329,42 +329,42 @@ describe('WorkspaceLayout - Empty States', () => {
 	beforeEach(() => {
 		useWorkspaceStore.getState().resetLayout()
 	})
-  describe('No Projects Empty State', () => {
+  describe('No Folders Empty State', () => {
     beforeEach(() => {
-      // Ensure no projects
-      mockUseProjects.mockReturnValue([])
-      mockUseActiveProject.mockReturnValue(null)
-      mockUseActiveProjectId.mockReturnValue('')
+      // Ensure no folders
+      mockUseFolders.mockReturnValue([])
+      mockUseActiveFolder.mockReturnValue(null)
+      mockUseActiveFolderId.mockReturnValue('')
     })
 
-    it('should render no projects empty state when projects array is empty', () => {
+    it('should render no folders empty state when folders array is empty', () => {
       renderWithRouter()
 
-      expect(screen.getByText('No Projects Yet')).toBeInTheDocument()
+      expect(screen.getByText('No Folders Yet')).toBeInTheDocument()
       expect(
-        screen.getByText('Create your first project to organize your terminals, snapshots, and commands')
+        screen.getByText('Create your first folder to organize your terminals, snapshots, and commands')
       ).toBeInTheDocument()
     })
 
-    it('should show descriptive message about creating first project', () => {
+    it('should show descriptive message about creating first folder', () => {
       renderWithRouter()
 
       const description = screen.getByText(
-        'Create your first project to organize your terminals, snapshots, and commands'
+        'Create your first folder to organize your terminals, snapshots, and commands'
       )
       expect(description).toBeInTheDocument()
       expect(description.tagName).toBe('P')
     })
 
-    it('should have a button to create first project', () => {
+    it('should have a button to create first folder', () => {
       renderWithRouter()
 
-      const button = screen.getByText('Create Your First Project')
+      const button = screen.getByText('Create Your First Folder')
       expect(button).toBeInTheDocument()
       expect(button.tagName).toBe('BUTTON')
     })
 
-    it('should not show terminal-related elements when no projects', () => {
+    it('should not show terminal-related elements when no folders', () => {
       renderWithRouter()
 
       expect(screen.queryByText('No Terminals Yet')).not.toBeInTheDocument()
@@ -374,33 +374,33 @@ describe('WorkspaceLayout - Empty States', () => {
 
   describe('Empty Workspace Pane State', () => {
     beforeEach(() => {
-      // Set up a project but no terminals/tabs
-      mockUseProjects.mockReturnValue([
+      // Set up a folder but no terminals/tabs
+      mockUseFolders.mockReturnValue([
         {
           id: '1',
-          name: 'Test Project',
+          name: 'Test Folder',
           color: 'blue',
-          path: '/test/project',
+          path: '/test/folder',
           gitBranch: 'main',
           isActive: true
         }
       ])
-      mockUseActiveProject.mockReturnValue({
+      mockUseActiveFolder.mockReturnValue({
         id: '1',
-        name: 'Test Project',
+        name: 'Test Folder',
         color: 'blue',
-        path: '/test/project',
+        path: '/test/folder',
         gitBranch: 'main',
         isActive: true
       })
-      mockUseActiveProjectId.mockReturnValue('1')
+      mockUseActiveFolderId.mockReturnValue('1')
       mockUseTerminals.mockReturnValue([])
       mockUseAllTerminals.mockReturnValue([])
       mockUseActiveTerminal.mockReturnValue(null)
       mockUseActiveTerminalId.mockReturnValue('')
     })
 
-    it('should render empty pane hint when project exists but has no tabs', () => {
+    it('should render empty pane hint when folder exists but has no tabs', () => {
       renderWithRouter()
 
       expect(screen.getByText('Drag a tab or file here')).toBeInTheDocument()
@@ -420,46 +420,46 @@ describe('WorkspaceLayout - Empty States', () => {
       expect(screen.queryByText('Create Your First Terminal')).not.toBeInTheDocument()
     })
 
-    it('should not show no projects empty state when project exists', () => {
+    it('should not show no folders empty state when folder exists', () => {
       renderWithRouter()
 
-      expect(screen.queryByText('No Projects Yet')).not.toBeInTheDocument()
+      expect(screen.queryByText('No Folders Yet')).not.toBeInTheDocument()
     })
   })
 
   describe('Empty State Styling', () => {
-    it('should center no projects empty state', () => {
-      mockUseProjects.mockReturnValue([])
-      mockUseActiveProject.mockReturnValue(null)
-      mockUseActiveProjectId.mockReturnValue('')
+    it('should center no folders empty state', () => {
+      mockUseFolders.mockReturnValue([])
+      mockUseActiveFolder.mockReturnValue(null)
+      mockUseActiveFolderId.mockReturnValue('')
 
       renderWithRouter()
 
-      const emptyStateContainer = screen.getByText('No Projects Yet').closest('div')?.parentElement
+      const emptyStateContainer = screen.getByText('No Folders Yet').closest('div')?.parentElement
       expect(emptyStateContainer?.className).toContain('items-center')
       expect(emptyStateContainer?.className).toContain('justify-center')
     })
 
     it('should center empty pane hint in workspace area', () => {
-      mockUseProjects.mockReturnValue([
+      mockUseFolders.mockReturnValue([
         {
           id: '1',
-          name: 'Test Project',
+          name: 'Test Folder',
           color: 'blue',
-          path: '/test/project',
+          path: '/test/folder',
           gitBranch: 'main',
           isActive: true
         }
       ])
-      mockUseActiveProject.mockReturnValue({
+      mockUseActiveFolder.mockReturnValue({
         id: '1',
-        name: 'Test Project',
+        name: 'Test Folder',
         color: 'blue',
-        path: '/test/project',
+        path: '/test/folder',
         gitBranch: 'main',
         isActive: true
       })
-      mockUseActiveProjectId.mockReturnValue('1')
+      mockUseActiveFolderId.mockReturnValue('1')
       mockUseTerminals.mockReturnValue([])
       mockUseAllTerminals.mockReturnValue([])
       mockUseActiveTerminal.mockReturnValue(null)
@@ -474,26 +474,26 @@ describe('WorkspaceLayout - Empty States', () => {
     })
 
     it('should apply correct text styling to titles', () => {
-      mockUseProjects.mockReturnValue([])
-      mockUseActiveProject.mockReturnValue(null)
-      mockUseActiveProjectId.mockReturnValue('')
+      mockUseFolders.mockReturnValue([])
+      mockUseActiveFolder.mockReturnValue(null)
+      mockUseActiveFolderId.mockReturnValue('')
 
       renderWithRouter()
 
-      const title = screen.getByText('No Projects Yet')
+      const title = screen.getByText('No Folders Yet')
       expect(title.className).toContain('text-xl')
       expect(title.className).toContain('font-semibold')
     })
 
     it('should apply muted styling to descriptions', () => {
-      mockUseProjects.mockReturnValue([])
-      mockUseActiveProject.mockReturnValue(null)
-      mockUseActiveProjectId.mockReturnValue('')
+      mockUseFolders.mockReturnValue([])
+      mockUseActiveFolder.mockReturnValue(null)
+      mockUseActiveFolderId.mockReturnValue('')
 
       renderWithRouter()
 
       const description = screen.getByText(
-        /Create your first project to organize your terminals/
+        /Create your first folder to organize your terminals/
       )
       expect(description.className).toContain('text-muted-foreground')
     })
@@ -501,10 +501,10 @@ describe('WorkspaceLayout - Empty States', () => {
 
   describe('Pane fullscreen mode', () => {
     beforeEach(() => {
-      const project = createProject('a', '/workspace/a', 'blue')
-      mockUseProjects.mockReturnValue([project])
-      mockUseActiveProject.mockReturnValue(project)
-      mockUseActiveProjectId.mockReturnValue('a')
+      const folder = createFolder('a', '/workspace/a', 'blue')
+      mockUseFolders.mockReturnValue([folder])
+      mockUseActiveFolder.mockReturnValue(folder)
+      mockUseActiveFolderId.mockReturnValue('a')
       mockUseTerminals.mockReturnValue([])
       mockUseAllTerminals.mockReturnValue([])
       mockUseActiveTerminal.mockReturnValue(null)
@@ -562,37 +562,37 @@ describe('WorkspaceLayout - Empty States', () => {
   })
 
   describe('Transitions Between States', () => {
-    it('should show no projects state when no projects exist', () => {
-      mockUseProjects.mockReturnValue([])
-      mockUseActiveProject.mockReturnValue(null)
-      mockUseActiveProjectId.mockReturnValue('')
+    it('should show no folders state when no folders exist', () => {
+      mockUseFolders.mockReturnValue([])
+      mockUseActiveFolder.mockReturnValue(null)
+      mockUseActiveFolderId.mockReturnValue('')
 
       renderWithRouter()
 
-      expect(screen.getByText('No Projects Yet')).toBeInTheDocument()
+      expect(screen.getByText('No Folders Yet')).toBeInTheDocument()
       expect(screen.queryByText('No Terminals Yet')).not.toBeInTheDocument()
     })
 
-    it('should show empty pane hint when project exists but has no tabs', () => {
-      mockUseProjects.mockReturnValue([
+    it('should show empty pane hint when folder exists but has no tabs', () => {
+      mockUseFolders.mockReturnValue([
         {
           id: '1',
-          name: 'Test Project',
+          name: 'Test Folder',
           color: 'blue',
-          path: '/test/project',
+          path: '/test/folder',
           gitBranch: 'main',
           isActive: true
         }
       ])
-      mockUseActiveProject.mockReturnValue({
+      mockUseActiveFolder.mockReturnValue({
         id: '1',
-        name: 'Test Project',
+        name: 'Test Folder',
         color: 'blue',
-        path: '/test/project',
+        path: '/test/folder',
         gitBranch: 'main',
         isActive: true
       })
-      mockUseActiveProjectId.mockReturnValue('1')
+      mockUseActiveFolderId.mockReturnValue('1')
       mockUseTerminals.mockReturnValue([])
       mockUseAllTerminals.mockReturnValue([])
       mockUseActiveTerminal.mockReturnValue(null)
@@ -600,70 +600,70 @@ describe('WorkspaceLayout - Empty States', () => {
 
       renderWithRouter()
 
-      expect(screen.queryByText('No Projects Yet')).not.toBeInTheDocument()
+      expect(screen.queryByText('No Folders Yet')).not.toBeInTheDocument()
       expect(screen.getByText('Drag a tab or file here')).toBeInTheDocument()
     })
 
     it('should not show empty states when terminals exist', () => {
-      mockUseProjects.mockReturnValue([
+      mockUseFolders.mockReturnValue([
         {
           id: '1',
-          name: 'Test Project',
+          name: 'Test Folder',
           color: 'blue',
-          path: '/test/project',
+          path: '/test/folder',
           gitBranch: 'main',
           isActive: true
         }
       ])
-      mockUseActiveProject.mockReturnValue({
+      mockUseActiveFolder.mockReturnValue({
         id: '1',
-        name: 'Test Project',
+        name: 'Test Folder',
         color: 'blue',
-        path: '/test/project',
+        path: '/test/folder',
         gitBranch: 'main',
         isActive: true
       })
-      mockUseActiveProjectId.mockReturnValue('1')
+      mockUseActiveFolderId.mockReturnValue('1')
       mockUseTerminals.mockReturnValue([
         {
           id: 'terminal-1',
-          projectId: '1',
+          folderId: '1',
           name: 'Terminal 1',
           shell: 'bash',
-          cwd: '/test/project'
+          cwd: '/test/folder'
         }
       ])
       mockUseAllTerminals.mockReturnValue([
         {
           id: 'terminal-1',
-          projectId: '1',
+          folderId: '1',
           name: 'Terminal 1',
           shell: 'bash',
-          cwd: '/test/project'
+          cwd: '/test/folder'
         }
       ])
       mockUseActiveTerminal.mockReturnValue({
         id: 'terminal-1',
-        projectId: '1',
+        folderId: '1',
         name: 'Terminal 1',
         shell: 'bash',
-        cwd: '/test/project'
+        cwd: '/test/folder'
       })
       mockUseActiveTerminalId.mockReturnValue('terminal-1')
 
       renderWithRouter()
 
-      expect(screen.queryByText('No Projects Yet')).not.toBeInTheDocument()
+      expect(screen.queryByText('No Folders Yet')).not.toBeInTheDocument()
       expect(screen.queryByText('No Terminals Yet')).not.toBeInTheDocument()
     })
   })
 
   describe('Keyboard panel visibility shortcuts', () => {
     beforeEach(() => {
-      const project = createProject('a', '/workspace/a', 'blue')
-      mockUseProjects.mockReturnValue([project])
-      mockUseActiveProject.mockReturnValue(project)
-      mockUseActiveProjectId.mockReturnValue('a')
+      const folder = createFolder('a', '/workspace/a', 'blue')
+      mockUseFolders.mockReturnValue([folder])
+      mockUseActiveFolder.mockReturnValue(folder)
+      mockUseActiveFolderId.mockReturnValue('a')
       mockUseTerminals.mockReturnValue([])
       mockUseAllTerminals.mockReturnValue([])
       mockUseActiveTerminal.mockReturnValue(null)
@@ -756,7 +756,7 @@ describe('WorkspaceLayout - Empty States', () => {
 
       fireEvent.keyDown(textarea, { key: 'k', ctrlKey: true })
 
-      expect(screen.getByPlaceholderText('Search commands, projects, settings...')).toBeInTheDocument()
+      expect(screen.getByPlaceholderText('Search commands, folders, settings...')).toBeInTheDocument()
 
       document.body.removeChild(terminalRoot)
     })
@@ -787,10 +787,10 @@ describe('WorkspaceLayout - Empty States', () => {
         return vi.fn()
       })
 
-      const project = createProject('a', '/workspace/a', 'blue')
-      mockUseProjects.mockReturnValue([project])
-      mockUseActiveProject.mockReturnValue(project)
-      mockUseActiveProjectId.mockReturnValue('a')
+      const folder = createFolder('a', '/workspace/a', 'blue')
+      mockUseFolders.mockReturnValue([folder])
+      mockUseActiveFolder.mockReturnValue(folder)
+      mockUseActiveFolderId.mockReturnValue('a')
 
       const deferred = new Promise<void>((resolve) => {
         mockWaitForPendingAppSettingsPersistence.mockImplementationOnce(async () => {
@@ -819,10 +819,10 @@ describe('WorkspaceLayout - Empty States', () => {
         return vi.fn()
       })
 
-      const project = createProject('a', '/workspace/a', 'blue')
-      mockUseProjects.mockReturnValue([project])
-      mockUseActiveProject.mockReturnValue(project)
-      mockUseActiveProjectId.mockReturnValue('a')
+      const folder = createFolder('a', '/workspace/a', 'blue')
+      mockUseFolders.mockReturnValue([folder])
+      mockUseActiveFolder.mockReturnValue(folder)
+      mockUseActiveFolderId.mockReturnValue('a')
 
       const dirtyEditorState = {
         activeFilePath: '/workspace/a/src/file.ts',
@@ -883,10 +883,10 @@ describe('WorkspaceLayout - Empty States', () => {
       })
 
       const consoleErrorSpy = vi.spyOn(console, 'error').mockImplementation(() => undefined)
-      const project = createProject('a', '/workspace/a', 'blue')
-      mockUseProjects.mockReturnValue([project])
-      mockUseActiveProject.mockReturnValue(project)
-      mockUseActiveProjectId.mockReturnValue('a')
+      const folder = createFolder('a', '/workspace/a', 'blue')
+      mockUseFolders.mockReturnValue([folder])
+      mockUseActiveFolder.mockReturnValue(folder)
+      mockUseActiveFolderId.mockReturnValue('a')
 
       mockWaitForPendingAppSettingsPersistence.mockRejectedValueOnce(new Error('settings flush failed'))
 
@@ -908,21 +908,21 @@ describe('WorkspaceLayout - Empty States', () => {
     })
   })
 
-  describe('Project switch watcher orchestration', () => {
-    it('watches unrelated roots across project switches and unwatches old root', async () => {
-      const projects = [
-        createProject('a', '/workspace/a', 'blue'),
-        createProject('b', '/outside/b', 'green')
+  describe('Folder switch watcher orchestration', () => {
+    it('watches unrelated roots across folder switches and unwatches old root', async () => {
+      const folders = [
+        createFolder('a', '/workspace/a', 'blue'),
+        createFolder('b', '/outside/b', 'green')
       ]
 
-      mockUseProjects.mockReturnValue(projects)
+      mockUseFolders.mockReturnValue(folders)
       mockUseTerminals.mockReturnValue([])
       mockUseAllTerminals.mockReturnValue([])
       mockUseActiveTerminal.mockReturnValue(null)
       mockUseActiveTerminalId.mockReturnValue('')
 
-      mockUseActiveProject.mockReturnValue(projects[0])
-      mockUseActiveProjectId.mockReturnValue('a')
+      mockUseActiveFolder.mockReturnValue(folders[0])
+      mockUseActiveFolderId.mockReturnValue('a')
 
       const view = renderWithRouter()
 
@@ -930,8 +930,8 @@ describe('WorkspaceLayout - Empty States', () => {
         expect(mockApi.filesystem.watchDirectory).toHaveBeenCalledWith('/workspace/a')
       })
 
-      mockUseActiveProject.mockReturnValue(projects[1])
-      mockUseActiveProjectId.mockReturnValue('b')
+      mockUseActiveFolder.mockReturnValue(folders[1])
+      mockUseActiveFolderId.mockReturnValue('b')
       view.rerender(
         <TooltipProvider>
           <MemoryRouter initialEntries={['/']}>
@@ -947,7 +947,7 @@ describe('WorkspaceLayout - Empty States', () => {
       expect(mockApi.filesystem.unwatchDirectory).toHaveBeenCalledWith('/workspace/a')
     })
 
-    it('ignores stale async watch completion from older project switch', async () => {
+    it('ignores stale async watch completion from older folder switch', async () => {
       let resolveFirstWatch: (value: { success: boolean }) => void = () => undefined
       mockApi.filesystem.watchDirectory
         .mockImplementationOnce(
@@ -958,23 +958,23 @@ describe('WorkspaceLayout - Empty States', () => {
         )
         .mockResolvedValueOnce({ success: true })
 
-      const projects = [
-        createProject('a', '/workspace/a', 'blue'),
-        createProject('c', '/workspace/c', 'purple')
+      const folders = [
+        createFolder('a', '/workspace/a', 'blue'),
+        createFolder('c', '/workspace/c', 'purple')
       ]
 
-      mockUseProjects.mockReturnValue(projects)
+      mockUseFolders.mockReturnValue(folders)
       mockUseTerminals.mockReturnValue([])
       mockUseAllTerminals.mockReturnValue([])
       mockUseActiveTerminal.mockReturnValue(null)
       mockUseActiveTerminalId.mockReturnValue('')
 
-      mockUseActiveProject.mockReturnValue(projects[0])
-      mockUseActiveProjectId.mockReturnValue('a')
+      mockUseActiveFolder.mockReturnValue(folders[0])
+      mockUseActiveFolderId.mockReturnValue('a')
       const view = renderWithRouter()
 
-      mockUseActiveProject.mockReturnValue(projects[1])
-      mockUseActiveProjectId.mockReturnValue('c')
+      mockUseActiveFolder.mockReturnValue(folders[1])
+      mockUseActiveFolderId.mockReturnValue('c')
       view.rerender(
         <TooltipProvider>
           <MemoryRouter initialEntries={['/']}>

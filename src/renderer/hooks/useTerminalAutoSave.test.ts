@@ -1,6 +1,6 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest'
 import {
-  serializeTerminalsForProject,
+  serializeTerminalsForFolder,
   setTerminalRestoreInProgress,
   isTerminalRestoreInProgress,
   syncScrollbackToStore,
@@ -12,7 +12,7 @@ const { mockRecordTerminalContinuityEvent } = vi.hoisted(() => ({
 }))
 import { extractScrollback } from '../utils/terminal-registry'
 import { useTerminalStore } from '../stores/terminal-store'
-import type { Terminal } from '@/types/project'
+import type { Terminal } from '@/types/folder'
 import type { PersistedTerminal } from '../../shared/types/persistence.types'
 
 // Mock terminal-registry
@@ -63,15 +63,15 @@ describe('useTerminalAutoSave', () => {
     })
   })
 
-  describe('serializeTerminalsForProject', () => {
-    it('should serialize terminals for a specific project', () => {
+  describe('serializeTerminalsForFolder', () => {
+    it('should serialize terminals for a specific folder', () => {
       const terminals: Terminal[] = [
-        { id: '1', name: 'Terminal 1', projectId: 'proj-1', shell: 'powershell', cwd: '/path/1' },
-        { id: '2', name: 'Terminal 2', projectId: 'proj-1', shell: 'bash' },
-        { id: '3', name: 'Terminal 3', projectId: 'proj-2', shell: 'zsh' }
+        { id: '1', name: 'Terminal 1', folderId: 'proj-1', shell: 'powershell', cwd: '/path/1' },
+        { id: '2', name: 'Terminal 2', folderId: 'proj-1', shell: 'bash' },
+        { id: '3', name: 'Terminal 3', folderId: 'proj-2', shell: 'zsh' }
       ]
 
-      const result = serializeTerminalsForProject(terminals, 'proj-1', '1')
+      const result = serializeTerminalsForFolder(terminals, 'proj-1', '1')
 
       expect(result.activeTerminalId).toBe('1')
       expect(result.terminals).toHaveLength(2)
@@ -92,22 +92,22 @@ describe('useTerminalAutoSave', () => {
       expect(result.updatedAt).toBeDefined()
     })
 
-    it('should set activeTerminalId to null when active terminal not in project', () => {
+    it('should set activeTerminalId to null when active terminal not in folder', () => {
       const terminals: Terminal[] = [
-        { id: '1', name: 'Terminal 1', projectId: 'proj-1', shell: 'powershell' }
+        { id: '1', name: 'Terminal 1', folderId: 'proj-1', shell: 'powershell' }
       ]
 
-      const result = serializeTerminalsForProject(terminals, 'proj-1', 'non-existent')
+      const result = serializeTerminalsForFolder(terminals, 'proj-1', 'non-existent')
 
       expect(result.activeTerminalId).toBeNull()
     })
 
-    it('should return empty terminals array for non-existent project', () => {
+    it('should return empty terminals array for non-existent folder', () => {
       const terminals: Terminal[] = [
-        { id: '1', name: 'Terminal 1', projectId: 'proj-1', shell: 'powershell' }
+        { id: '1', name: 'Terminal 1', folderId: 'proj-1', shell: 'powershell' }
       ]
 
-      const result = serializeTerminalsForProject(terminals, 'proj-999', '1')
+      const result = serializeTerminalsForFolder(terminals, 'proj-999', '1')
 
       expect(result.terminals).toHaveLength(0)
       expect(result.activeTerminalId).toBeNull()
@@ -117,7 +117,7 @@ describe('useTerminalAutoSave', () => {
       const terminals: Terminal[] = []
       const before = new Date().toISOString()
 
-      const result = serializeTerminalsForProject(terminals, 'proj-1', '')
+      const result = serializeTerminalsForFolder(terminals, 'proj-1', '')
 
       const after = new Date().toISOString()
       expect(result.updatedAt >= before).toBe(true)
@@ -130,16 +130,16 @@ describe('useTerminalAutoSave', () => {
           id: '1',
           ptyId: 'pty-1',
           name: 'Terminal 1',
-          projectId: 'proj-1',
+          folderId: 'proj-1',
           shell: 'powershell',
           output: [{ type: 'output', content: 'some output' }]
         }
       ]
 
-      const result = serializeTerminalsForProject(terminals, 'proj-1', '1')
+      const result = serializeTerminalsForFolder(terminals, 'proj-1', '1')
 
       expect(result.terminals[0]).not.toHaveProperty('output')
-      expect(result.terminals[0]).not.toHaveProperty('projectId')
+      expect(result.terminals[0]).not.toHaveProperty('folderId')
       expect(result.terminals[0]).not.toHaveProperty('isActive')
       expect(result.terminals[0].scrollback).toEqual(['line 1', 'line 2'])
     })
@@ -150,12 +150,12 @@ describe('useTerminalAutoSave', () => {
           id: '1',
           ptyId: 'pty-1',
           name: 'Terminal 1',
-          projectId: 'proj-1',
+          folderId: 'proj-1',
           shell: 'powershell'
         }
       ]
 
-      serializeTerminalsForProject(terminals, 'proj-1', '1')
+      serializeTerminalsForFolder(terminals, 'proj-1', '1')
 
       expect(extractScrollback).toHaveBeenCalledWith('pty-1')
     })
@@ -166,13 +166,13 @@ describe('useTerminalAutoSave', () => {
           id: '1',
           ptyId: 'pty-1',
           name: 'Terminal 1',
-          projectId: 'proj-1',
+          folderId: 'proj-1',
           shell: 'powershell',
           transcript: 'line 3\nline 4\n'
         }
       ]
 
-      const result = serializeTerminalsForProject(terminals, 'proj-1', '1')
+      const result = serializeTerminalsForFolder(terminals, 'proj-1', '1')
 
       // mergeScrollback prefers extracted scrollback (live xterm state) over transcript
       expect(result.terminals[0].scrollback).toEqual(['line 1', 'line 2'])
@@ -272,7 +272,7 @@ describe('useTerminalAutoSave', () => {
       expect(updatedTerminal?.pendingScrollback).toEqual(['line 1', 'line 2'])
     })
 
-    it('records transcript persistence diagnostics during project-switch saves', async () => {
+    it('records transcript persistence diagnostics during folder-switch saves', async () => {
       const store = useTerminalStore.getState()
       const terminal = store.addTerminal('Terminal 1', 'proj-1', 'bash')
       store.setTerminalPtyId(terminal.id, 'pty-1')
@@ -286,19 +286,19 @@ describe('useTerminalAutoSave', () => {
 
       await saveTerminalLayout('proj-1', {
         correlationId: 'corr-1',
-        reason: 'project-switch',
-        targetProjectId: 'proj-2'
+        reason: 'folder-switch',
+        targetFolderId: 'proj-2'
       })
 
       expect(mockRecordTerminalContinuityEvent).toHaveBeenCalledWith({
         name: 'transcript-persistence-evaluated',
         correlationId: 'corr-1',
-        projectId: 'proj-1',
+        folderId: 'proj-1',
         terminalId: terminal.id,
         ptyId: 'pty-1',
         details: {
-          reason: 'project-switch',
-          targetProjectId: 'proj-2',
+          reason: 'folder-switch',
+          targetFolderId: 'proj-2',
           transcriptLength: 'hello\nworld\n'.length,
           scrollbackExtractionAvailable: true,
           extractedScrollbackLineCount: 2,

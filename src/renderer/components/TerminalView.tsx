@@ -1,4 +1,4 @@
-import type { Terminal, TerminalLine } from '@/types/project'
+import type { Terminal, TerminalLine } from '@/types/folder'
 import { cn } from '@/lib/utils'
 
 interface TerminalViewProps {

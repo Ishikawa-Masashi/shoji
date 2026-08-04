@@ -55,7 +55,7 @@ export function usePanelResize({
   )
   // Re-read when the panel switches to a different stored width. Doing it here
   // rather than remounting the caller keeps whatever else the panel is hosting
-  // (the projects list, its scroll position) alive across the switch.
+  // (the folders list, its scroll position) alive across the switch.
   const appliedKeyRef = useRef(storageKey)
   if (appliedKeyRef.current !== storageKey) {
     appliedKeyRef.current = storageKey

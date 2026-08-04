@@ -39,7 +39,7 @@ describe('CodeEditor', () => {
   it('restores initial cursor/scroll state once without re-triggering on later cursor updates', () => {
     const { rerender } = render(
       <CodeEditor
-        filePath="/project/src/example.ts"
+        filePath="/folder/src/example.ts"
         content={'line 1\nline 2\nline 3'}
         language="typescript"
         isVisible
@@ -57,7 +57,7 @@ describe('CodeEditor', () => {
 
     rerender(
       <CodeEditor
-        filePath="/project/src/example.ts"
+        filePath="/folder/src/example.ts"
         content={'line 1\nline 2\nline 3'}
         language="typescript"
         isVisible
@@ -75,7 +75,7 @@ describe('CodeEditor', () => {
 
   it('does not take focus for a preview tab, and takes it once pinned', () => {
     const props = {
-      filePath: '/project/src/example.ts',
+      filePath: '/folder/src/example.ts',
       content: 'line 1\nline 2\nline 3',
       language: 'typescript',
       isVisible: true,
@@ -99,7 +99,7 @@ describe('CodeEditor', () => {
   it('still reveals lines for explicit reveal events', () => {
     render(
       <CodeEditor
-        filePath="/project/src/example.ts"
+        filePath="/folder/src/example.ts"
         content={'line 1\nline 2\nline 3'}
         language="typescript"
         isVisible
@@ -114,7 +114,7 @@ describe('CodeEditor', () => {
     window.dispatchEvent(
       new CustomEvent('shoji:reveal-line', {
         detail: {
-          filePath: '/project/src/example.ts',
+          filePath: '/folder/src/example.ts',
           lineNumber: 7,
           searchTerm: 'needle'
         }

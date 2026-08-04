@@ -58,7 +58,7 @@ interface AgentState {
   release: (sessionId: string) => Promise<void>
   /** Start over: drops the transcript and the sidecar's memory of it. */
   clear: (sessionId: string) => Promise<void>
-  /** Replace all transcripts, e.g. after loading a project's saved chats. */
+  /** Replace all transcripts, e.g. after loading a folder's saved chats. */
   hydrate: (sessions: PersistedAgentSession[]) => void
   /** What to persist: transcripts only, never in-flight or approval state. */
   snapshot: () => PersistedAgentSession[]
@@ -101,7 +101,7 @@ export const useAgentStore = create<AgentState>((set, get) => {
   ): void {
     updateSession(sessionId, (session) => {
       // The trailing assistant turn is the streaming one. Walk back rather than
-      // use findLastIndex, which the project's lib target predates.
+      // use findLastIndex, which this repo's lib target predates.
       let index = -1
       for (let i = session.messages.length - 1; i >= 0; i--) {
         if (session.messages[i].role === 'assistant') {

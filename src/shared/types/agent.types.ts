@@ -30,7 +30,7 @@ export interface SidecarEvent {
 export type SidecarMessage = SidecarResponse | SidecarEvent
 
 /**
- * Chat events, projected from the SDK's runtime events. The SDK attaches a full
+ * Chat events, foldered from the SDK's runtime events. The SDK attaches a full
  * conversation snapshot to each one; these carry only what the UI renders.
  */
 export type AgentChatEvent =

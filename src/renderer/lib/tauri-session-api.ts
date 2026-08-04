@@ -100,7 +100,7 @@ function validateSessionData(data: unknown): data is SessionData {
 
   // Validate each workspace
   for (const workspace of session.workspaces) {
-    if (!workspace.projectId || typeof workspace.projectId !== 'string') {
+    if (!workspace.folderId || typeof workspace.folderId !== 'string') {
       return false
     }
     if (workspace.activeTerminalId !== null && typeof workspace.activeTerminalId !== 'string') {

@@ -26,16 +26,16 @@ interface TerminalPanelState {
   /** Dock height in pixels, persisted across sessions. */
   height: number
   setHeight: (height: number) => void
-  /** Active terminal tab per project — the panel keeps its own selection. */
-  activeTabByProject: Record<string, string | null>
+  /** Active terminal tab per folder — the panel keeps its own selection. */
+  activeTabByFolder: Record<string, string | null>
   /**
-   * Select the dock's terminal for a project. Selection is tracked twice — here
-   * per project, and as the terminal store's global `activeTerminalId` that the
+   * Select the dock's terminal for a folder. Selection is tracked twice — here
+   * per folder, and as the terminal store's global `activeTerminalId` that the
    * status bar and command routing read — so this mirrors into the terminal
    * store to keep the two from drifting. Passing null only clears the panel's
    * tab (closing a terminal lets the terminal store pick the next active one).
    */
-  setActiveTab: (projectId: string, terminalId: string | null) => void
+  setActiveTab: (folderId: string, terminalId: string | null) => void
   /**
    * Terminal an app-level shortcut asked to close. The panel owns the close flow
    * (confirmation included), so callers outside the dock post the request here.
@@ -59,13 +59,13 @@ export const useTerminalPanelStore = create<TerminalPanelState>((set) => ({
     set({ height: clamped })
   },
 
-  activeTabByProject: {},
-  setActiveTab: (projectId, terminalId): void => {
+  activeTabByFolder: {},
+  setActiveTab: (folderId, terminalId): void => {
     if (terminalId && useTerminalStore.getState().activeTerminalId !== terminalId) {
       useTerminalStore.getState().selectTerminal(terminalId)
     }
     set((state) => ({
-      activeTabByProject: { ...state.activeTabByProject, [projectId]: terminalId }
+      activeTabByFolder: { ...state.activeTabByFolder, [folderId]: terminalId }
     }))
   },
 

@@ -10,7 +10,7 @@ describe('CommandHistoryModal', () => {
       command: 'npm install',
       terminalName: 'default',
       terminalId: 'term-1',
-      projectId: 'proj-1',
+      folderId: 'proj-1',
       timestamp: Date.now() - 60000
     },
     {
@@ -18,7 +18,7 @@ describe('CommandHistoryModal', () => {
       command: 'npm run dev',
       terminalName: 'default',
       terminalId: 'term-1',
-      projectId: 'proj-1',
+      folderId: 'proj-1',
       timestamp: Date.now() - 120000
     },
     {
@@ -26,7 +26,7 @@ describe('CommandHistoryModal', () => {
       command: 'git status',
       terminalName: 'default',
       terminalId: 'term-1',
-      projectId: 'proj-1',
+      folderId: 'proj-1',
       timestamp: Date.now() - 180000
     }
   ]
@@ -38,7 +38,7 @@ describe('CommandHistoryModal', () => {
       command: 'cargo build',
       terminalName: 'rust',
       terminalId: 'term-2',
-      projectId: 'proj-2',
+      folderId: 'proj-2',
       timestamp: Date.now() - 30000
     }
   ]
@@ -204,15 +204,15 @@ describe('CommandHistoryModal', () => {
     expect(screen.getByText(/to close/)).toBeInTheDocument()
   })
 
-  // Project filter tests
-  describe('Project Filter', () => {
-    it('should render filter dropdown showing "This Project" by default', () => {
+  // Folder filter tests
+  describe('Folder Filter', () => {
+    it('should render filter dropdown showing "This Folder" by default', () => {
       render(<CommandHistoryModal {...defaultProps} />)
 
-      expect(screen.getByText('This Project')).toBeInTheDocument()
+      expect(screen.getByText('This Folder')).toBeInTheDocument()
     })
 
-    it('should show only current project entries by default', async () => {
+    it('should show only current folder entries by default', async () => {
       render(<CommandHistoryModal {...defaultProps} />)
 
       await waitFor(() => {
@@ -222,16 +222,16 @@ describe('CommandHistoryModal', () => {
       })
     })
 
-    it('should show entries from all projects when filter is changed to "All Projects"', async () => {
+    it('should show entries from all folders when filter is changed to "All Folders"', async () => {
       render(<CommandHistoryModal {...defaultProps} />)
 
       // Click on the filter dropdown
       const trigger = screen.getByRole('combobox')
       fireEvent.click(trigger)
 
-      // Select "All Projects"
-      const allProjectsOption = screen.getByRole('option', { name: 'All Projects' })
-      fireEvent.click(allProjectsOption)
+      // Select "All Folders"
+      const allFoldersOption = screen.getByRole('option', { name: 'All Folders' })
+      fireEvent.click(allFoldersOption)
 
       await waitFor(() => {
         expect(screen.getByText('npm install')).toBeInTheDocument()
@@ -239,23 +239,23 @@ describe('CommandHistoryModal', () => {
       })
     })
 
-    it('should filter back to current project when switching back to "This Project"', async () => {
+    it('should filter back to current folder when switching back to "This Folder"', async () => {
       render(<CommandHistoryModal {...defaultProps} />)
 
-      // Switch to All Projects
+      // Switch to All Folders
       const trigger = screen.getByRole('combobox')
       fireEvent.click(trigger)
-      const allProjectsOption = screen.getByRole('option', { name: 'All Projects' })
-      fireEvent.click(allProjectsOption)
+      const allFoldersOption = screen.getByRole('option', { name: 'All Folders' })
+      fireEvent.click(allFoldersOption)
 
       await waitFor(() => {
         expect(screen.getByText('cargo build')).toBeInTheDocument()
       })
 
-      // Switch back to This Project
+      // Switch back to This Folder
       fireEvent.click(trigger)
-      const thisProjectOption = screen.getByRole('option', { name: 'This Project' })
-      fireEvent.click(thisProjectOption)
+      const thisFolderOption = screen.getByRole('option', { name: 'This Folder' })
+      fireEvent.click(thisFolderOption)
 
       await waitFor(() => {
         expect(screen.getByText('npm install')).toBeInTheDocument()
@@ -263,7 +263,7 @@ describe('CommandHistoryModal', () => {
       })
     })
 
-    it('should maintain search query when changing project filter', async () => {
+    it('should maintain search query when changing folder filter', async () => {
       render(<CommandHistoryModal {...defaultProps} />)
 
       // Type search query
@@ -275,11 +275,11 @@ describe('CommandHistoryModal', () => {
         expect(screen.queryByText('git status')).not.toBeInTheDocument()
       })
 
-      // Switch to All Projects
+      // Switch to All Folders
       const trigger = screen.getByRole('combobox')
       fireEvent.click(trigger)
-      const allProjectsOption = screen.getByRole('option', { name: 'All Projects' })
-      fireEvent.click(allProjectsOption)
+      const allFoldersOption = screen.getByRole('option', { name: 'All Folders' })
+      fireEvent.click(allFoldersOption)
 
       // Search should still filter
       await waitFor(() => {
@@ -304,14 +304,14 @@ describe('CommandHistoryModal', () => {
       expect(clearButton).toBeDisabled()
     })
 
-    it('should disable Clear History button when viewing All Projects', async () => {
+    it('should disable Clear History button when viewing All Folders', async () => {
       render(<CommandHistoryModal {...defaultProps} />)
 
-      // Switch to All Projects
+      // Switch to All Folders
       const trigger = screen.getByRole('combobox')
       fireEvent.click(trigger)
-      const allProjectsOption = screen.getByRole('option', { name: 'All Projects' })
-      fireEvent.click(allProjectsOption)
+      const allFoldersOption = screen.getByRole('option', { name: 'All Folders' })
+      fireEvent.click(allFoldersOption)
 
       await waitFor(() => {
         const clearButton = screen.getByText('Clear History').closest('button')

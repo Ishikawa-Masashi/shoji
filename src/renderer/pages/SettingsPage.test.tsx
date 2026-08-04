@@ -14,13 +14,13 @@ vi.mock('react-i18next', () => ({
   useTranslation: () => ({ t: (key: string) => key })
 }))
 
-vi.mock('@/stores/project-store', () => ({
-  useActiveProject: () => ({ id: '1', name: 'Shoji', color: 'blue', path: '/repo' })
+vi.mock('@/stores/folder-store', () => ({
+  useActiveFolder: () => ({ id: '1', name: 'Shoji', color: 'blue', path: '/repo' })
 }))
 
-vi.mock('./ProjectSettings', () => ({
+vi.mock('./FolderSettings', () => ({
   default: ({ activeSection }: { activeSection: string | null }) =>
-    activeSection ? <div data-testid="project-settings">{activeSection}</div> : null
+    activeSection ? <div data-testid="folder-settings">{activeSection}</div> : null
 }))
 
 vi.mock('./AppPreferences', () => ({
@@ -43,16 +43,16 @@ describe('SettingsPage', () => {
     renderSettings()
 
     // The scope is what the old "Settings" / "Preferences" names could not say
-    expect(screen.getByText('scopes.project')).toBeInTheDocument()
+    expect(screen.getByText('scopes.folder')).toBeInTheDocument()
     expect(screen.getByText('scopes.app')).toBeInTheDocument()
     expect(screen.getByTestId('settings-category-general')).toBeInTheDocument()
     expect(screen.getByTestId('settings-category-shortcuts')).toBeInTheDocument()
   })
 
-  it('opens on the project general section by default', () => {
+  it('opens on the folder general section by default', () => {
     renderSettings()
 
-    expect(screen.getByTestId('project-settings')).toHaveTextContent('general')
+    expect(screen.getByTestId('folder-settings')).toHaveTextContent('general')
     expect(screen.queryByTestId('app-preferences')).not.toBeInTheDocument()
   })
 
@@ -60,13 +60,13 @@ describe('SettingsPage', () => {
     renderSettings('/settings?category=shortcuts')
 
     expect(screen.getByTestId('app-preferences')).toHaveTextContent('shortcuts')
-    expect(screen.queryByTestId('project-settings')).not.toBeInTheDocument()
+    expect(screen.queryByTestId('folder-settings')).not.toBeInTheDocument()
   })
 
   it('falls back to the default category for an unknown one', () => {
     renderSettings('/settings?category=nope')
 
-    expect(screen.getByTestId('project-settings')).toHaveTextContent('general')
+    expect(screen.getByTestId('folder-settings')).toHaveTextContent('general')
   })
 
   it('switches scope from the same nav, without changing screens', () => {

@@ -1,26 +1,26 @@
 import { usePanelResize } from '@/hooks/use-panel-resize'
-import { ProjectsSection } from './ProjectsSection'
-import type { SidebarView, SidebarViewProject } from '@/sidebar-views'
+import { FoldersSection } from './FoldersSection'
+import type { SidebarView, SidebarViewFolder } from '@/sidebar-views'
 
 interface SidebarShellProps {
   view: SidebarView
-  project: SidebarViewProject
-  onNewProject: () => void
+  folder: SidebarViewFolder
+  onNewFolder: () => void
 }
 
 /**
  * The one sidebar column. It owns the chrome every tool view used to carry its
  * own copy of — width, persistence and the drag handle — so switching views
- * only swaps the content below the projects section.
+ * only swaps the content below the folders section.
  *
  * Width is tracked per view (the dual-pane filer wanted several times the
  * explorer's), which `usePanelResize` handles by re-reading when the storage
- * key changes, so the projects list above survives a view switch untouched.
+ * key changes, so the folders list above survives a view switch untouched.
  */
 export function SidebarShell({
   view,
-  project,
-  onNewProject
+  folder,
+  onNewFolder
 }: SidebarShellProps): React.JSX.Element {
   const { width, handleResizeMouseDown, handleResizeKeyDown } = usePanelResize({
     side: 'left',
@@ -37,9 +37,9 @@ export function SidebarShell({
       style={{ width }}
       data-testid="sidebar-panel"
     >
-      <ProjectsSection onNewProject={onNewProject} />
+      <FoldersSection onNewFolder={onNewFolder} />
 
-      <div className="flex-1 min-h-0">{view.render(project)}</div>
+      <div className="flex-1 min-h-0">{view.render(folder)}</div>
 
       <button
         type="button"

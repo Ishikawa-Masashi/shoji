@@ -11,7 +11,7 @@ export interface PersistedTerminal {
 // Default scrollback limit to prevent excessive storage
 export const DEFAULT_SCROLLBACK_LIMIT = 10000
 
-// Stored at terminals/{projectId}.json
+// Stored at terminals/{folderId}.json
 export interface PersistedTerminalLayout {
   activeTerminalId: string | null
   terminals: PersistedTerminal[]
@@ -30,7 +30,7 @@ export interface WindowState {
 // Persisted snapshot data (subset of Snapshot for storage)
 export interface PersistedSnapshot {
   id: string
-  projectId: string
+  folderId: string
   name: string
   description?: string
   createdAt: string // ISO timestamp
@@ -39,7 +39,7 @@ export interface PersistedSnapshot {
   tag?: 'stable' | 'base'
 }
 
-// Stored at snapshots/{projectId}.json
+// Stored at snapshots/{folderId}.json
 export interface PersistedSnapshotList {
   snapshots: PersistedSnapshot[]
   updatedAt: string // ISO timestamp
@@ -47,18 +47,27 @@ export interface PersistedSnapshotList {
 
 // Keys used for persistence storage
 export const PersistenceKeys = {
-  terminals: (projectId: string): string => `terminals/${projectId}`,
-  snapshots: (projectId: string): string => `snapshots/${projectId}`,
-  projects: 'projects',
+  terminals: (folderId: string): string => `terminals/${folderId}`,
+  snapshots: (folderId: string): string => `snapshots/${folderId}`,
+  folders: 'folders',
   settings: 'settings',
   windowState: 'window-state'
 } as const
 
-// Persisted project data (stored at projects.json)
-export interface PersistedProjectData {
-  projects: PersistedProject[]
-  activeProjectId: string
+// Persisted folder data (stored at folders.json)
+export interface PersistedFolderData {
+  folders: PersistedFolder[]
+  activeFolderId: string
   updatedAt: string // ISO timestamp
+}
+
+/** Where the same data lived when folders were called projects. */
+export const LEGACY_FOLDERS_KEY = 'projects'
+
+/** The shape stored under that key. Read once; the next write uses the new one. */
+export interface LegacyPersistedFolderData {
+  projects: PersistedFolder[]
+  activeProjectId: string
 }
 
 export interface PersistedEnvVariable {
@@ -67,8 +76,8 @@ export interface PersistedEnvVariable {
   isSecret?: boolean
 }
 
-// Minimal project data for persistence (matches Project from renderer)
-export interface PersistedProject {
+// Minimal folder data for persistence (matches Folder from renderer)
+export interface PersistedFolder {
   id: string
   name: string
   color: string

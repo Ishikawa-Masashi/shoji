@@ -2,9 +2,9 @@ import { describe, it, expect, vi, beforeEach } from 'vitest'
 import type { DirectoryEntry } from '@shared/types/filesystem.types'
 
 const mockEntries: DirectoryEntry[] = [
-  { name: 'src', path: '/project/src', type: 'directory', extension: null, size: 0, modifiedAt: 3000 },
-  { name: 'a.ts', path: '/project/a.ts', type: 'file', extension: '.ts', size: 300, modifiedAt: 2000 },
-  { name: 'b.ts', path: '/project/b.ts', type: 'file', extension: '.ts', size: 100, modifiedAt: 1000 }
+  { name: 'src', path: '/folder/src', type: 'directory', extension: null, size: 0, modifiedAt: 3000 },
+  { name: 'a.ts', path: '/folder/a.ts', type: 'file', extension: '.ts', size: 300, modifiedAt: 2000 },
+  { name: 'b.ts', path: '/folder/b.ts', type: 'file', extension: '.ts', size: 100, modifiedAt: 1000 }
 ]
 
 const { mockApi } = vi.hoisted(() => ({
@@ -34,8 +34,8 @@ import {
 import type { FilerPaneState } from './filer-store'
 
 const srcChildren: DirectoryEntry[] = [
-  { name: 'lib', path: '/project/src/lib', type: 'directory', extension: null, size: 0, modifiedAt: 500 },
-  { name: 'x.ts', path: '/project/src/x.ts', type: 'file', extension: '.ts', size: 50, modifiedAt: 400 }
+  { name: 'lib', path: '/folder/src/lib', type: 'directory', extension: null, size: 0, modifiedAt: 500 },
+  { name: 'x.ts', path: '/folder/src/x.ts', type: 'file', extension: '.ts', size: 50, modifiedAt: 400 }
 ]
 
 beforeEach(() => {
@@ -48,11 +48,11 @@ beforeEach(() => {
 
 describe('getParentPath', () => {
   it('returns parent directory', () => {
-    expect(getParentPath('/project/src')).toBe('/project')
+    expect(getParentPath('/folder/src')).toBe('/folder')
   })
 
   it('returns root for first-level directory', () => {
-    expect(getParentPath('/project')).toBe('/')
+    expect(getParentPath('/folder')).toBe('/')
   })
 
   it('returns null at root', () => {
@@ -68,7 +68,7 @@ describe('getParentPath', () => {
 
 describe('basename', () => {
   it('returns the trailing segment', () => {
-    expect(basename('/project/src')).toBe('src')
+    expect(basename('/folder/src')).toBe('src')
     expect(basename('C:\\Users\\test')).toBe('test')
   })
 
@@ -130,27 +130,27 @@ describe('otherSide', () => {
 describe('filer-store', () => {
   describe('createFiler', () => {
     it('creates a filer with both panes loaded', async () => {
-      await useFilerStore.getState().createFiler('f1', '/project')
+      await useFilerStore.getState().createFiler('f1', '/folder')
 
       const filer = useFilerStore.getState().filers.get('f1')
       expect(filer).toBeDefined()
-      expect(filer?.left.cwd).toBe('/project')
-      expect(filer?.right.cwd).toBe('/project')
+      expect(filer?.left.cwd).toBe('/folder')
+      expect(filer?.right.cwd).toBe('/folder')
       expect(filer?.activeSide).toBe('left')
       expect(filer?.left.entries).toHaveLength(3)
       expect(filer?.right.entries).toHaveLength(3)
     })
 
     it('uses a distinct right cwd when provided', async () => {
-      await useFilerStore.getState().createFiler('f1', '/project', '/other')
+      await useFilerStore.getState().createFiler('f1', '/folder', '/other')
 
       const filer = useFilerStore.getState().filers.get('f1')
-      expect(filer?.left.cwd).toBe('/project')
+      expect(filer?.left.cwd).toBe('/folder')
       expect(filer?.right.cwd).toBe('/other')
     })
 
     it('does not recreate an existing filer', async () => {
-      await useFilerStore.getState().createFiler('f1', '/project')
+      await useFilerStore.getState().createFiler('f1', '/folder')
       const before = useFilerStore.getState().filers.get('f1')
 
       await useFilerStore.getState().createFiler('f1', '/elsewhere')
@@ -171,7 +171,7 @@ describe('filer-store', () => {
         code: 'EACCES'
       })
 
-      await useFilerStore.getState().createFiler('f1', '/project')
+      await useFilerStore.getState().createFiler('f1', '/folder')
 
       const filer = useFilerStore.getState().filers.get('f1')
       expect(filer?.left.error).toBe('Permission denied')
@@ -181,20 +181,20 @@ describe('filer-store', () => {
 
   describe('navigation', () => {
     it('navigateTo replaces cwd, entries, and clears marks', async () => {
-      await useFilerStore.getState().createFiler('f1', '/project')
+      await useFilerStore.getState().createFiler('f1', '/folder')
       useFilerStore.getState().setCursor('f1', 'left', 2)
       useFilerStore.getState().toggleMarkAtCursor('f1', 'left')
 
-      await useFilerStore.getState().navigateTo('f1', 'left', '/project/src')
+      await useFilerStore.getState().navigateTo('f1', 'left', '/folder/src')
 
       const pane = useFilerStore.getState().filers.get('f1')?.left
-      expect(pane?.cwd).toBe('/project/src')
+      expect(pane?.cwd).toBe('/folder/src')
       expect(pane?.cursorIndex).toBe(0)
       expect(pane?.markedPaths.size).toBe(0)
     })
 
     it('keeps the previous listing when navigation fails', async () => {
-      await useFilerStore.getState().createFiler('f1', '/project')
+      await useFilerStore.getState().createFiler('f1', '/folder')
       mockApi.filesystem.readDirectory.mockResolvedValue({
         success: false,
         error: 'Not found',
@@ -204,25 +204,25 @@ describe('filer-store', () => {
       await useFilerStore.getState().navigateTo('f1', 'left', '/missing')
 
       const pane = useFilerStore.getState().filers.get('f1')?.left
-      expect(pane?.cwd).toBe('/project')
+      expect(pane?.cwd).toBe('/folder')
       expect(pane?.entries).toHaveLength(3)
       expect(pane?.error).toBe('Not found')
     })
 
     it('navigateUp places the cursor on the directory we came from', async () => {
-      await useFilerStore.getState().createFiler('f1', '/project')
+      await useFilerStore.getState().createFiler('f1', '/folder')
       const srcEntries: DirectoryEntry[] = [
-        { name: 'x.ts', path: '/project/src/x.ts', type: 'file', extension: '.ts', size: 1, modifiedAt: 1 }
+        { name: 'x.ts', path: '/folder/src/x.ts', type: 'file', extension: '.ts', size: 1, modifiedAt: 1 }
       ]
       mockApi.filesystem.readDirectory.mockResolvedValueOnce({ success: true, data: srcEntries })
-      await useFilerStore.getState().navigateTo('f1', 'left', '/project/src')
+      await useFilerStore.getState().navigateTo('f1', 'left', '/folder/src')
 
       await useFilerStore.getState().navigateUp('f1', 'left')
 
       const pane = useFilerStore.getState().filers.get('f1')?.left
-      expect(pane?.cwd).toBe('/project')
-      // '/project/src' is the first entry after dirs-first name sort
-      expect(pane?.entries[pane.cursorIndex]?.path).toBe('/project/src')
+      expect(pane?.cwd).toBe('/folder')
+      // '/folder/src' is the first entry after dirs-first name sort
+      expect(pane?.entries[pane.cursorIndex]?.path).toBe('/folder/src')
     })
 
     it('navigateUp does nothing at filesystem root', async () => {
@@ -238,79 +238,79 @@ describe('filer-store', () => {
     const leftPane = (): FilerPaneState => useFilerStore.getState().filers.get('f1')!.left
 
     it('starts at the initial cwd with nowhere to go', async () => {
-      await useFilerStore.getState().createFiler('f1', '/project')
+      await useFilerStore.getState().createFiler('f1', '/folder')
 
-      expect(leftPane().history).toEqual(['/project'])
+      expect(leftPane().history).toEqual(['/folder'])
       expect(canGoBack(leftPane())).toBe(false)
       expect(canGoForward(leftPane())).toBe(false)
     })
 
     it('goBack returns to the previous directory', async () => {
-      await useFilerStore.getState().createFiler('f1', '/project')
-      await useFilerStore.getState().navigateTo('f1', 'left', '/project/src')
+      await useFilerStore.getState().createFiler('f1', '/folder')
+      await useFilerStore.getState().navigateTo('f1', 'left', '/folder/src')
 
       expect(canGoBack(leftPane())).toBe(true)
       await useFilerStore.getState().goBack('f1', 'left')
 
-      expect(leftPane().cwd).toBe('/project')
+      expect(leftPane().cwd).toBe('/folder')
       expect(canGoBack(leftPane())).toBe(false)
       expect(canGoForward(leftPane())).toBe(true)
     })
 
     it('goBack places the cursor on the directory we came from', async () => {
-      await useFilerStore.getState().createFiler('f1', '/project')
-      await useFilerStore.getState().navigateTo('f1', 'left', '/project/src')
+      await useFilerStore.getState().createFiler('f1', '/folder')
+      await useFilerStore.getState().navigateTo('f1', 'left', '/folder/src')
 
       await useFilerStore.getState().goBack('f1', 'left')
 
       const pane = leftPane()
-      expect(pane.entries[pane.cursorIndex]?.path).toBe('/project/src')
+      expect(pane.entries[pane.cursorIndex]?.path).toBe('/folder/src')
     })
 
     it('goForward replays a step undone by goBack', async () => {
-      await useFilerStore.getState().createFiler('f1', '/project')
-      await useFilerStore.getState().navigateTo('f1', 'left', '/project/src')
+      await useFilerStore.getState().createFiler('f1', '/folder')
+      await useFilerStore.getState().navigateTo('f1', 'left', '/folder/src')
       await useFilerStore.getState().goBack('f1', 'left')
 
       await useFilerStore.getState().goForward('f1', 'left')
 
-      expect(leftPane().cwd).toBe('/project/src')
+      expect(leftPane().cwd).toBe('/folder/src')
       expect(canGoForward(leftPane())).toBe(false)
       // Walking the trail must not append to it
-      expect(leftPane().history).toEqual(['/project', '/project/src'])
+      expect(leftPane().history).toEqual(['/folder', '/folder/src'])
     })
 
     it('navigating after goBack discards the forward trail', async () => {
-      await useFilerStore.getState().createFiler('f1', '/project')
-      await useFilerStore.getState().navigateTo('f1', 'left', '/project/src')
+      await useFilerStore.getState().createFiler('f1', '/folder')
+      await useFilerStore.getState().navigateTo('f1', 'left', '/folder/src')
       await useFilerStore.getState().goBack('f1', 'left')
 
       await useFilerStore.getState().navigateTo('f1', 'left', '/other')
 
-      expect(leftPane().history).toEqual(['/project', '/other'])
+      expect(leftPane().history).toEqual(['/folder', '/other'])
       expect(canGoForward(leftPane())).toBe(false)
     })
 
     it('navigateUp records a history entry', async () => {
-      await useFilerStore.getState().createFiler('f1', '/project/src')
+      await useFilerStore.getState().createFiler('f1', '/folder/src')
 
       await useFilerStore.getState().navigateUp('f1', 'left')
 
-      expect(leftPane().history).toEqual(['/project/src', '/project'])
+      expect(leftPane().history).toEqual(['/folder/src', '/folder'])
     })
 
     it('does nothing at either end of the history', async () => {
-      await useFilerStore.getState().createFiler('f1', '/project')
+      await useFilerStore.getState().createFiler('f1', '/folder')
 
       await useFilerStore.getState().goBack('f1', 'left')
       await useFilerStore.getState().goForward('f1', 'left')
 
-      expect(leftPane().cwd).toBe('/project')
+      expect(leftPane().cwd).toBe('/folder')
       expect(leftPane().historyIndex).toBe(0)
     })
 
     it('leaves the history untouched when a navigation fails', async () => {
-      await useFilerStore.getState().createFiler('f1', '/project')
+      await useFilerStore.getState().createFiler('f1', '/folder')
       mockApi.filesystem.readDirectory.mockResolvedValue({
         success: false,
         error: 'Not found',
@@ -319,22 +319,22 @@ describe('filer-store', () => {
 
       await useFilerStore.getState().navigateTo('f1', 'left', '/missing')
 
-      expect(leftPane().history).toEqual(['/project'])
+      expect(leftPane().history).toEqual(['/folder'])
       expect(canGoBack(leftPane())).toBe(false)
     })
 
     it('re-entering the current directory does not add a duplicate entry', async () => {
-      await useFilerStore.getState().createFiler('f1', '/project')
+      await useFilerStore.getState().createFiler('f1', '/folder')
 
-      await useFilerStore.getState().navigateTo('f1', 'left', '/project')
+      await useFilerStore.getState().navigateTo('f1', 'left', '/folder')
 
-      expect(leftPane().history).toEqual(['/project'])
+      expect(leftPane().history).toEqual(['/folder'])
     })
 
     it('keeps each pane on its own history', async () => {
-      await useFilerStore.getState().createFiler('f1', '/project')
+      await useFilerStore.getState().createFiler('f1', '/folder')
 
-      await useFilerStore.getState().navigateTo('f1', 'left', '/project/src')
+      await useFilerStore.getState().navigateTo('f1', 'left', '/folder/src')
 
       expect(canGoBack(useFilerStore.getState().filers.get('f1')!.right)).toBe(false)
     })
@@ -342,7 +342,7 @@ describe('filer-store', () => {
 
   describe('cursor and marks', () => {
     it('moveCursor clamps within entry bounds', async () => {
-      await useFilerStore.getState().createFiler('f1', '/project')
+      await useFilerStore.getState().createFiler('f1', '/folder')
 
       useFilerStore.getState().moveCursor('f1', 'left', 10)
       expect(useFilerStore.getState().filers.get('f1')?.left.cursorIndex).toBe(2)
@@ -352,17 +352,17 @@ describe('filer-store', () => {
     })
 
     it('toggleMarkAtCursor marks the entry and advances the cursor', async () => {
-      await useFilerStore.getState().createFiler('f1', '/project')
+      await useFilerStore.getState().createFiler('f1', '/folder')
 
       useFilerStore.getState().toggleMarkAtCursor('f1', 'left')
 
       const pane = useFilerStore.getState().filers.get('f1')?.left
-      expect(pane?.markedPaths.has('/project/src')).toBe(true)
+      expect(pane?.markedPaths.has('/folder/src')).toBe(true)
       expect(pane?.cursorIndex).toBe(1)
     })
 
     it('toggleMarkAtCursor unmarks a marked entry', async () => {
-      await useFilerStore.getState().createFiler('f1', '/project')
+      await useFilerStore.getState().createFiler('f1', '/folder')
 
       useFilerStore.getState().toggleMarkAtCursor('f1', 'left')
       useFilerStore.getState().setCursor('f1', 'left', 0)
@@ -372,7 +372,7 @@ describe('filer-store', () => {
     })
 
     it('clearMarks removes all marks', async () => {
-      await useFilerStore.getState().createFiler('f1', '/project')
+      await useFilerStore.getState().createFiler('f1', '/folder')
       useFilerStore.getState().toggleMarkAtCursor('f1', 'left')
       useFilerStore.getState().toggleMarkAtCursor('f1', 'left')
 
@@ -384,7 +384,7 @@ describe('filer-store', () => {
 
   describe('sorting', () => {
     it('setSort re-sorts entries and keeps the cursor on the same entry', async () => {
-      await useFilerStore.getState().createFiler('f1', '/project')
+      await useFilerStore.getState().createFiler('f1', '/folder')
       useFilerStore.getState().setCursor('f1', 'left', 1) // a.ts
 
       useFilerStore.getState().setSort('f1', 'left', 'size')
@@ -396,7 +396,7 @@ describe('filer-store', () => {
     })
 
     it('setSort toggles order when the same key is selected twice', async () => {
-      await useFilerStore.getState().createFiler('f1', '/project')
+      await useFilerStore.getState().createFiler('f1', '/folder')
 
       useFilerStore.getState().setSort('f1', 'left', 'size')
       useFilerStore.getState().setSort('f1', 'left', 'size')
@@ -407,7 +407,7 @@ describe('filer-store', () => {
 
   describe('pane sync', () => {
     it('toggleActiveSide switches the active side', async () => {
-      await useFilerStore.getState().createFiler('f1', '/project')
+      await useFilerStore.getState().createFiler('f1', '/folder')
 
       useFilerStore.getState().toggleActiveSide('f1')
       expect(useFilerStore.getState().filers.get('f1')?.activeSide).toBe('right')
@@ -417,17 +417,17 @@ describe('filer-store', () => {
     })
 
     it('syncOtherPane loads the active cwd into the other pane', async () => {
-      await useFilerStore.getState().createFiler('f1', '/project', '/other')
+      await useFilerStore.getState().createFiler('f1', '/folder', '/other')
 
       await useFilerStore.getState().syncOtherPane('f1')
 
-      expect(useFilerStore.getState().filers.get('f1')?.right.cwd).toBe('/project')
+      expect(useFilerStore.getState().filers.get('f1')?.right.cwd).toBe('/folder')
     })
   })
 
   describe('tree view', () => {
     it('toggleViewMode cycles list -> tree -> column -> list', async () => {
-      await useFilerStore.getState().createFiler('f1', '/project')
+      await useFilerStore.getState().createFiler('f1', '/folder')
 
       useFilerStore.getState().toggleViewMode('f1', 'left')
       expect(useFilerStore.getState().filers.get('f1')?.left.viewMode).toBe('tree')
@@ -440,35 +440,35 @@ describe('filer-store', () => {
     })
 
     it('toggleTreeDir expands a directory and inlines its children', async () => {
-      await useFilerStore.getState().createFiler('f1', '/project')
+      await useFilerStore.getState().createFiler('f1', '/folder')
       useFilerStore.getState().toggleViewMode('f1', 'left')
       mockApi.filesystem.readDirectory.mockResolvedValueOnce({ success: true, data: srcChildren })
 
-      await useFilerStore.getState().toggleTreeDir('f1', 'left', '/project/src')
+      await useFilerStore.getState().toggleTreeDir('f1', 'left', '/folder/src')
 
       const pane = useFilerStore.getState().filers.get('f1')!.left
-      expect(pane.expandedDirs.has('/project/src')).toBe(true)
+      expect(pane.expandedDirs.has('/folder/src')).toBe(true)
       const rows = getVisibleRows(pane)
       expect(rows.map((row) => row.entry.path)).toEqual([
-        '/project/src',
-        '/project/src/lib',
-        '/project/src/x.ts',
-        '/project/a.ts',
-        '/project/b.ts'
+        '/folder/src',
+        '/folder/src/lib',
+        '/folder/src/x.ts',
+        '/folder/a.ts',
+        '/folder/b.ts'
       ])
       expect(rows[1].depth).toBe(1)
       expect(rows[3].depth).toBe(0)
     })
 
     it('toggleTreeDir collapses an expanded directory and its descendants', async () => {
-      await useFilerStore.getState().createFiler('f1', '/project')
+      await useFilerStore.getState().createFiler('f1', '/folder')
       useFilerStore.getState().toggleViewMode('f1', 'left')
       mockApi.filesystem.readDirectory.mockResolvedValueOnce({ success: true, data: srcChildren })
-      await useFilerStore.getState().toggleTreeDir('f1', 'left', '/project/src')
+      await useFilerStore.getState().toggleTreeDir('f1', 'left', '/folder/src')
       mockApi.filesystem.readDirectory.mockResolvedValueOnce({ success: true, data: [] })
-      await useFilerStore.getState().toggleTreeDir('f1', 'left', '/project/src/lib')
+      await useFilerStore.getState().toggleTreeDir('f1', 'left', '/folder/src/lib')
 
-      await useFilerStore.getState().toggleTreeDir('f1', 'left', '/project/src')
+      await useFilerStore.getState().toggleTreeDir('f1', 'left', '/folder/src')
 
       const pane = useFilerStore.getState().filers.get('f1')!.left
       expect(pane.expandedDirs.size).toBe(0)
@@ -477,7 +477,7 @@ describe('filer-store', () => {
     })
 
     it('keeps the directory collapsed when its children cannot be read', async () => {
-      await useFilerStore.getState().createFiler('f1', '/project')
+      await useFilerStore.getState().createFiler('f1', '/folder')
       useFilerStore.getState().toggleViewMode('f1', 'left')
       mockApi.filesystem.readDirectory.mockResolvedValueOnce({
         success: false,
@@ -485,17 +485,17 @@ describe('filer-store', () => {
         code: 'EACCES'
       })
 
-      await useFilerStore.getState().toggleTreeDir('f1', 'left', '/project/src')
+      await useFilerStore.getState().toggleTreeDir('f1', 'left', '/folder/src')
 
       const pane = useFilerStore.getState().filers.get('f1')!.left
       expect(pane.expandedDirs.size).toBe(0)
     })
 
     it('cursor moves across the flattened tree rows', async () => {
-      await useFilerStore.getState().createFiler('f1', '/project')
+      await useFilerStore.getState().createFiler('f1', '/folder')
       useFilerStore.getState().toggleViewMode('f1', 'left')
       mockApi.filesystem.readDirectory.mockResolvedValueOnce({ success: true, data: srcChildren })
-      await useFilerStore.getState().toggleTreeDir('f1', 'left', '/project/src')
+      await useFilerStore.getState().toggleTreeDir('f1', 'left', '/folder/src')
 
       useFilerStore.getState().moveCursor('f1', 'left', 100)
 
@@ -504,38 +504,38 @@ describe('filer-store', () => {
     })
 
     it('marks entries at the cursor inside an expanded directory', async () => {
-      await useFilerStore.getState().createFiler('f1', '/project')
+      await useFilerStore.getState().createFiler('f1', '/folder')
       useFilerStore.getState().toggleViewMode('f1', 'left')
       mockApi.filesystem.readDirectory.mockResolvedValueOnce({ success: true, data: srcChildren })
-      await useFilerStore.getState().toggleTreeDir('f1', 'left', '/project/src')
-      useFilerStore.getState().setCursor('f1', 'left', 2) // /project/src/x.ts
+      await useFilerStore.getState().toggleTreeDir('f1', 'left', '/folder/src')
+      useFilerStore.getState().setCursor('f1', 'left', 2) // /folder/src/x.ts
 
       useFilerStore.getState().toggleMarkAtCursor('f1', 'left')
 
       const pane = useFilerStore.getState().filers.get('f1')!.left
-      expect(pane.markedPaths.has('/project/src/x.ts')).toBe(true)
+      expect(pane.markedPaths.has('/folder/src/x.ts')).toBe(true)
     })
 
     it('collapsing moves a cursor inside the subtree onto the directory', async () => {
-      await useFilerStore.getState().createFiler('f1', '/project')
+      await useFilerStore.getState().createFiler('f1', '/folder')
       useFilerStore.getState().toggleViewMode('f1', 'left')
       mockApi.filesystem.readDirectory.mockResolvedValueOnce({ success: true, data: srcChildren })
-      await useFilerStore.getState().toggleTreeDir('f1', 'left', '/project/src')
+      await useFilerStore.getState().toggleTreeDir('f1', 'left', '/folder/src')
       useFilerStore.getState().setCursor('f1', 'left', 2) // inside the subtree
 
-      await useFilerStore.getState().toggleTreeDir('f1', 'left', '/project/src')
+      await useFilerStore.getState().toggleTreeDir('f1', 'left', '/folder/src')
 
       const pane = useFilerStore.getState().filers.get('f1')!.left
-      expect(getVisibleRows(pane)[pane.cursorIndex]?.entry.path).toBe('/project/src')
+      expect(getVisibleRows(pane)[pane.cursorIndex]?.entry.path).toBe('/folder/src')
     })
 
     it('navigateTo clears tree expansion state', async () => {
-      await useFilerStore.getState().createFiler('f1', '/project')
+      await useFilerStore.getState().createFiler('f1', '/folder')
       useFilerStore.getState().toggleViewMode('f1', 'left')
       mockApi.filesystem.readDirectory.mockResolvedValueOnce({ success: true, data: srcChildren })
-      await useFilerStore.getState().toggleTreeDir('f1', 'left', '/project/src')
+      await useFilerStore.getState().toggleTreeDir('f1', 'left', '/folder/src')
 
-      await useFilerStore.getState().navigateTo('f1', 'left', '/project/src')
+      await useFilerStore.getState().navigateTo('f1', 'left', '/folder/src')
 
       const pane = useFilerStore.getState().filers.get('f1')!.left
       expect(pane.expandedDirs.size).toBe(0)
@@ -544,51 +544,51 @@ describe('filer-store', () => {
     })
 
     it('setSort re-sorts expanded children as well', async () => {
-      await useFilerStore.getState().createFiler('f1', '/project')
+      await useFilerStore.getState().createFiler('f1', '/folder')
       useFilerStore.getState().toggleViewMode('f1', 'left')
       mockApi.filesystem.readDirectory.mockResolvedValueOnce({ success: true, data: srcChildren })
-      await useFilerStore.getState().toggleTreeDir('f1', 'left', '/project/src')
+      await useFilerStore.getState().toggleTreeDir('f1', 'left', '/folder/src')
 
       // Re-selecting the active sort key toggles the direction
       useFilerStore.getState().setSort('f1', 'left', 'name')
 
       const pane = useFilerStore.getState().filers.get('f1')!.left
-      const children = pane.treeContents.get('/project/src')
+      const children = pane.treeContents.get('/folder/src')
       // Directories still first, files sorted descending by name
       expect(children?.map((entry) => entry.name)).toEqual(['lib', 'x.ts'])
       expect(pane.sortOrder).toBe('desc')
     })
 
     it('refreshPane reloads expanded directories and keeps expansion', async () => {
-      await useFilerStore.getState().createFiler('f1', '/project')
+      await useFilerStore.getState().createFiler('f1', '/folder')
       useFilerStore.getState().toggleViewMode('f1', 'left')
       mockApi.filesystem.readDirectory.mockResolvedValueOnce({ success: true, data: srcChildren })
-      await useFilerStore.getState().toggleTreeDir('f1', 'left', '/project/src')
+      await useFilerStore.getState().toggleTreeDir('f1', 'left', '/folder/src')
 
-      // The refresh re-reads every expanded directory, so '/project/src' must
+      // The refresh re-reads every expanded directory, so '/folder/src' must
       // keep returning its own children — serving it the cwd listing would make
       // it contain itself and send getVisibleRows into infinite recursion.
       mockApi.filesystem.readDirectory.mockImplementation((path: string) =>
         Promise.resolve({
           success: true,
-          data: path === '/project/src' ? srcChildren : mockEntries
+          data: path === '/folder/src' ? srcChildren : mockEntries
         })
       )
       await useFilerStore.getState().refreshPane('f1', 'left')
 
       const pane = useFilerStore.getState().filers.get('f1')!.left
-      expect(pane.expandedDirs.has('/project/src')).toBe(true)
-      expect(pane.treeContents.get('/project/src')).toHaveLength(2)
+      expect(pane.expandedDirs.has('/folder/src')).toBe(true)
+      expect(pane.treeContents.get('/folder/src')).toHaveLength(2)
     })
 
     it('refreshPane drops expansions whose directory can no longer be read', async () => {
-      await useFilerStore.getState().createFiler('f1', '/project')
+      await useFilerStore.getState().createFiler('f1', '/folder')
       useFilerStore.getState().toggleViewMode('f1', 'left')
       mockApi.filesystem.readDirectory.mockResolvedValueOnce({ success: true, data: srcChildren })
-      await useFilerStore.getState().toggleTreeDir('f1', 'left', '/project/src')
+      await useFilerStore.getState().toggleTreeDir('f1', 'left', '/folder/src')
 
       mockApi.filesystem.readDirectory.mockImplementation((path: string) =>
-        path === '/project/src'
+        path === '/folder/src'
           ? Promise.resolve({ success: false, error: 'Not found', code: 'ENOENT' })
           : Promise.resolve({ success: true, data: mockEntries })
       )
@@ -601,24 +601,25 @@ describe('filer-store', () => {
   })
 
   describe('column view', () => {
+    // Deliberately out of order, so the assertion below proves they get sorted
     const parentEntries: DirectoryEntry[] = [
-      { name: 'project', path: '/project', type: 'directory', extension: null, size: 0, modifiedAt: 100 },
-      { name: 'other', path: '/other', type: 'directory', extension: null, size: 0, modifiedAt: 200 }
+      { name: 'other', path: '/other', type: 'directory', extension: null, size: 0, modifiedAt: 200 },
+      { name: 'folder', path: '/folder', type: 'directory', extension: null, size: 0, modifiedAt: 100 }
     ]
 
     /** Serve each directory its own listing so the three columns are distinguishable */
     function mockTree(): void {
       mockApi.filesystem.readDirectory.mockImplementation((path: string) => {
         if (path === '/') return Promise.resolve({ success: true, data: parentEntries })
-        if (path === '/project/src') return Promise.resolve({ success: true, data: srcChildren })
+        if (path === '/folder/src') return Promise.resolve({ success: true, data: srcChildren })
         return Promise.resolve({ success: true, data: mockEntries })
       })
     }
 
-    /** Put the left pane of 'f1' into column view at /project */
+    /** Put the left pane of 'f1' into column view at /folder */
     async function setupColumnPane(): Promise<void> {
       mockTree()
-      await useFilerStore.getState().createFiler('f1', '/project')
+      await useFilerStore.getState().createFiler('f1', '/folder')
       useFilerStore.getState().toggleViewMode('f1', 'left') // tree
       useFilerStore.getState().toggleViewMode('f1', 'left') // column
     }
@@ -630,9 +631,9 @@ describe('filer-store', () => {
 
       const pane = useFilerStore.getState().filers.get('f1')!.left
       expect(pane.parentPath).toBe('/')
-      expect(pane.parentEntries.map((entry) => entry.name)).toEqual(['other', 'project'])
+      expect(pane.parentEntries.map((entry) => entry.name)).toEqual(['folder', 'other'])
       // Cursor starts on 'src', the first entry
-      expect(pane.previewPath).toBe('/project/src')
+      expect(pane.previewPath).toBe('/folder/src')
       expect(pane.previewEntries?.map((entry) => entry.name)).toEqual(['lib', 'x.ts'])
     })
 
@@ -650,7 +651,7 @@ describe('filer-store', () => {
 
     it('is a no-op outside column view', async () => {
       mockTree()
-      await useFilerStore.getState().createFiler('f1', '/project')
+      await useFilerStore.getState().createFiler('f1', '/folder')
 
       await useFilerStore.getState().syncColumns('f1', 'left')
 
@@ -664,7 +665,7 @@ describe('filer-store', () => {
       await useFilerStore.getState().syncColumns('f1', 'left')
       const callsAfterFirstSync = mockApi.filesystem.readDirectory.mock.calls.length
 
-      // '/project/src' shares the parent '/project' with nothing else here, but
+      // '/folder/src' shares the parent '/folder' with nothing else here, but
       // re-syncing at the same cwd must not re-read the parent either
       await useFilerStore.getState().syncColumns('f1', 'left')
 

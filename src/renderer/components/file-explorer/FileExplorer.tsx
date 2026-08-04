@@ -11,7 +11,7 @@ import {
 import { useEditorStore } from "@/stores/editor-store";
 import { useWorkspaceStore, editorTabId } from "@/stores/workspace-store";
 import { useTerminalStore } from "@/stores/terminal-store";
-import { useProjectStore } from "@/stores/project-store";
+import { useFolderStore } from "@/stores/folder-store";
 import type { DirectoryEntry } from "@shared/types/filesystem.types";
 import { toast } from "sonner";
 import { clipboardApi, filesystemApi, openerApi } from "@/lib/api";
@@ -670,9 +670,9 @@ export function FileExplorer(): React.JSX.Element {
 	// Open terminal in directory
 	const handleOpenInTerminal = useCallback((dirPath: string) => {
 		setContextMenu(null);
-		const activeProjectId = useProjectStore.getState().activeProjectId;
-		if (!activeProjectId) {
-			toast.error("No active project");
+		const activeFolderId = useFolderStore.getState().activeFolderId;
+		if (!activeFolderId) {
+			toast.error("No active folder");
 			return;
 		}
 
@@ -680,7 +680,7 @@ export function FileExplorer(): React.JSX.Element {
 		try {
 			terminalStore.addTerminal(
 				"Terminal",
-				activeProjectId,
+				activeFolderId,
 				"powershell",
 				dirPath,
 			);
@@ -788,14 +788,14 @@ export function FileExplorer(): React.JSX.Element {
 			<div className="flex-1 overflow-y-auto overflow-x-hidden py-1">
 				{!rootPath && (
 					<div className="px-3 py-4 text-sm text-muted-foreground">
-						No project selected
+						No folder selected
 					</div>
 				)}
 
 				{rootPath && rootLoadError && (
 					<div className="px-3 py-4 space-y-2">
 						<p className="text-sm text-red-400">
-							Failed to load project files.
+							Failed to load folder files.
 						</p>
 						<p className="text-xs text-muted-foreground break-words">
 							{rootLoadError.message}

@@ -247,7 +247,7 @@ export const useFileExplorerStore = create<FileExplorerState>((set, get) => ({
         }
       } catch (error) {
         if (isRootLoad) {
-          const message = error instanceof Error ? error.message : 'Failed to load project files'
+          const message = error instanceof Error ? error.message : 'Failed to load folder files'
           set({
             rootLoadError: {
               message,
@@ -528,7 +528,7 @@ export const useFileExplorerStore = create<FileExplorerState>((set, get) => ({
     if (!rootPath) {
       set({
         searchLoading: false,
-        searchError: 'No project selected',
+        searchError: 'No folder selected',
         searchResults: [],
         searchFileNameMatches: [],
         searchTruncated: false,

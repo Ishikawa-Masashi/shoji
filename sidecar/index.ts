@@ -86,7 +86,7 @@ const handlers: Record<string, Handler> = {
     if (!provider || !model) throw new Error('provider and model are required')
 
     // The root comes from the caller, never from this process's cwd: the app is
-    // multi-project, and a packaged app's cwd can be `/`, which would make the
+    // multi-folder, and a packaged app's cwd can be `/`, which would make the
     // tools' workspace confinement meaningless.
     const workspaceRoot = args.workspaceRoot
     if (typeof workspaceRoot !== 'string' || !isAbsolute(workspaceRoot)) {

@@ -7,7 +7,7 @@
   "title": "Settings",
   "close": "Close",
   "scopes": {
-    "project": "Project",
+    "folder": "Folder",
     "app": "Application"
   },
   "categories": {
@@ -18,14 +18,14 @@
     "terminalAppearance": "Terminal Appearance",
     "defaultShell": "Default Shell",
     "terminalBehavior": "Terminal Behavior",
-    "projectDefaults": "New Project Defaults",
+    "folderDefaults": "New Folder Defaults",
     "shortcuts": "Keyboard Shortcuts",
     "updates": "Updates",
     "reset": "Reset Settings",
     "agent": "Agent"
   },
   "subtitle": {
-    "project": "Settings for",
-    "app": "Settings that apply to every project"
+    "folder": "Settings for",
+    "app": "Settings that apply to every folder"
   }
 }

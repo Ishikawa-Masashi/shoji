@@ -4,9 +4,9 @@ import { useTranslation } from 'react-i18next'
 import { Settings as SettingsIcon, X } from 'lucide-react'
 import { cn } from '@/lib/utils'
 import { ConfirmDialog } from '@/components/ConfirmDialog'
-import ProjectSettings from './ProjectSettings'
+import FolderSettings from './FolderSettings'
 import AppPreferences from './AppPreferences'
-import { useActiveProject } from '@/stores/project-store'
+import { useActiveFolder } from '@/stores/folder-store'
 import {
   SETTINGS_CATEGORIES,
   findCategory,
@@ -14,7 +14,7 @@ import {
 } from './settings/settings-categories'
 import type { SettingsCategory, SettingsCategoryId, SettingsScope } from './settings/settings-categories'
 
-const SCOPE_ORDER: SettingsScope[] = ['project', 'app']
+const SCOPE_ORDER: SettingsScope[] = ['folder', 'app']
 
 const GROUPS = SCOPE_ORDER.map((scope) => ({
   scope,
@@ -33,8 +33,8 @@ export default function SettingsPage(): React.JSX.Element {
   const { t } = useTranslation('settings')
   const navigate = useNavigate()
   const [searchParams, setSearchParams] = useSearchParams()
-  const activeProject = useActiveProject()
-  const [isProjectDirty, setIsProjectDirty] = useState(false)
+  const activeFolder = useActiveFolder()
+  const [isFolderDirty, setIsFolderDirty] = useState(false)
   const [isCloseConfirmOpen, setIsCloseConfirmOpen] = useState(false)
 
   const activeCategory: SettingsCategory = findCategory(
@@ -49,12 +49,12 @@ export default function SettingsPage(): React.JSX.Element {
   )
 
   const close = useCallback(() => {
-    if (isProjectDirty) {
+    if (isFolderDirty) {
       setIsCloseConfirmOpen(true)
       return
     }
     navigate('/')
-  }, [isProjectDirty, navigate])
+  }, [isFolderDirty, navigate])
 
   return (
     <>
@@ -69,11 +69,11 @@ export default function SettingsPage(): React.JSX.Element {
                 {t('title')}
               </h1>
               <p className="text-xs text-muted-foreground">
-                {activeCategory.scope === 'project' ? (
+                {activeCategory.scope === 'folder' ? (
                   <>
-                    {t('subtitle.project')}{' '}
+                    {t('subtitle.folder')}{' '}
                     <span className="font-semibold text-secondary-foreground">
-                      {activeProject?.name ?? '—'}
+                      {activeFolder?.name ?? '—'}
                     </span>
                   </>
                 ) : (
@@ -127,11 +127,11 @@ export default function SettingsPage(): React.JSX.Element {
           </nav>
 
           {/* Both stay mounted so switching category never discards in-progress
-              edits — the project page saves explicitly. */}
+              edits — the folder page saves explicitly. */}
           <div className="flex-1 min-w-0 flex">
-            <ProjectSettings
-              activeSection={activeCategory.scope === 'project' ? activeCategory.id : null}
-              onDirtyChange={setIsProjectDirty}
+            <FolderSettings
+              activeSection={activeCategory.scope === 'folder' ? activeCategory.id : null}
+              onDirtyChange={setIsFolderDirty}
             />
             <AppPreferences
               activeSection={activeCategory.scope === 'app' ? activeCategory.id : null}
@@ -143,7 +143,7 @@ export default function SettingsPage(): React.JSX.Element {
       <ConfirmDialog
         isOpen={isCloseConfirmOpen}
         title="Unsaved Changes"
-        message={`You have unsaved changes in ${activeProject?.name ?? 'this project'}. Leaving will discard them.`}
+        message={`You have unsaved changes in ${activeFolder?.name ?? 'this folder'}. Leaving will discard them.`}
         confirmLabel="Leave"
         cancelLabel="Cancel"
         variant="danger"

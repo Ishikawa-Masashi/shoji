@@ -304,7 +304,7 @@ export interface TerminalSession {
  * Contains workspace configuration and active terminals
  */
 export interface WorkspaceState {
-	projectId: string;
+	folderId: string;
 	activeTerminalId: string | null;
 	terminals: TerminalSession[];
 }

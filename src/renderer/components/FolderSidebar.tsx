@@ -11,7 +11,7 @@ import {
 	ChevronRight,
 } from "lucide-react";
 import { useNavigate } from "react-router-dom";
-import type { Project, ProjectColor } from "@/types/project";
+import type { Folder, FolderColor } from "@/types/folder";
 import type { DetectedShells } from "@shared/types/ipc.types";
 import { getColorClasses } from "@/lib/colors";
 import { cn } from "@/lib/utils";
@@ -32,43 +32,43 @@ interface ContextMenuState {
 	isOpen: boolean;
 	x: number;
 	y: number;
-	projectId: string;
+	folderId: string;
 }
 
 interface ColorPickerState {
 	isOpen: boolean;
 	x: number;
 	y: number;
-	projectId: string;
+	folderId: string;
 }
 
 interface DeleteConfirmState {
 	isOpen: boolean;
-	projectId: string;
-	projectName: string;
+	folderId: string;
+	folderName: string;
 }
 
-interface ProjectSidebarProps {
-	projects: Project[];
-	activeProjectId: string;
-	onSelectProject: (id: string) => void;
-	onUpdateProject: (id: string, updates: Partial<Project>) => void;
-	onDeleteProject: (id: string) => void;
-	onArchiveProject: (id: string) => void;
-	onRestoreProject: (id: string) => void;
-	onReorderProjects: (projectIds: string[]) => void;
+interface FolderSidebarProps {
+	folders: Folder[];
+	activeFolderId: string;
+	onSelectFolder: (id: string) => void;
+	onUpdateFolder: (id: string, updates: Partial<Folder>) => void;
+	onDeleteFolder: (id: string) => void;
+	onArchiveFolder: (id: string) => void;
+	onRestoreFolder: (id: string) => void;
+	onReorderFolders: (folderIds: string[]) => void;
 }
 
-export function ProjectSidebar({
-	projects,
-	activeProjectId,
-	onSelectProject,
-	onUpdateProject,
-	onDeleteProject,
-	onArchiveProject,
-	onRestoreProject,
-	onReorderProjects,
-}: ProjectSidebarProps): React.JSX.Element {
+export function FolderSidebar({
+	folders,
+	activeFolderId,
+	onSelectFolder,
+	onUpdateFolder,
+	onDeleteFolder,
+	onArchiveFolder,
+	onRestoreFolder,
+	onReorderFolders,
+}: FolderSidebarProps): React.JSX.Element {
 	const navigate = useNavigate();
 
 	// Show archived toggle state
@@ -79,7 +79,7 @@ export function ProjectSidebar({
 		isOpen: false,
 		x: 0,
 		y: 0,
-		projectId: "",
+		folderId: "",
 	});
 
 	// Inline editing state
@@ -91,14 +91,14 @@ export function ProjectSidebar({
 		isOpen: false,
 		x: 0,
 		y: 0,
-		projectId: "",
+		folderId: "",
 	});
 
 	// Delete confirmation state
 	const [deleteConfirm, setDeleteConfirm] = useState<DeleteConfirmState>({
 		isOpen: false,
-		projectId: "",
-		projectName: "",
+		folderId: "",
+		folderName: "",
 	});
 
 	// Available shells state
@@ -122,13 +122,13 @@ export function ProjectSidebar({
 	}, []);
 
 	const handleContextMenu = useCallback(
-		(e: React.MouseEvent, projectId: string): void => {
+		(e: React.MouseEvent, folderId: string): void => {
 			e.preventDefault();
 			setContextMenu({
 				isOpen: true,
 				x: e.clientX,
 				y: e.clientY,
-				projectId,
+				folderId,
 			});
 		},
 		[],
@@ -139,25 +139,25 @@ export function ProjectSidebar({
 	}, []);
 
 	const handleStartRename = useCallback(
-		(projectId: string): void => {
-			const project = projects.find((p) => p.id === projectId);
-			if (project) {
-				setEditingId(projectId);
-				setEditName(project.name);
+		(folderId: string): void => {
+			const folder = folders.find((p) => p.id === folderId);
+			if (folder) {
+				setEditingId(folderId);
+				setEditName(folder.name);
 			}
 		},
-		[projects],
+		[folders],
 	);
 
 	const handleSaveRename = useCallback(
-		(projectId: string): void => {
+		(folderId: string): void => {
 			if (editName.trim()) {
-				onUpdateProject(projectId, { name: editName.trim() });
+				onUpdateFolder(folderId, { name: editName.trim() });
 			}
 			setEditingId(null);
 			setEditName("");
 		},
-		[editName, onUpdateProject],
+		[editName, onUpdateFolder],
 	);
 
 	const handleCancelRename = useCallback((): void => {
@@ -166,12 +166,12 @@ export function ProjectSidebar({
 	}, []);
 
 	const handleOpenColorPicker = useCallback(
-		(projectId: string, x: number, y: number): void => {
+		(folderId: string, x: number, y: number): void => {
 			setColorPicker({
 				isOpen: true,
 				x,
 				y,
-				projectId,
+				folderId,
 			});
 		},
 		[],
@@ -182,56 +182,56 @@ export function ProjectSidebar({
 	}, []);
 
 	const handleColorChange = useCallback(
-		(color: ProjectColor): void => {
-			if (colorPicker.projectId) {
-				onUpdateProject(colorPicker.projectId, { color });
+		(color: FolderColor): void => {
+			if (colorPicker.folderId) {
+				onUpdateFolder(colorPicker.folderId, { color });
 			}
 		},
-		[colorPicker.projectId, onUpdateProject],
+		[colorPicker.folderId, onUpdateFolder],
 	);
 
 	const handleConfirmDelete = useCallback(
-		(projectId: string): void => {
-			const project = projects.find((p) => p.id === projectId);
-			if (project) {
+		(folderId: string): void => {
+			const folder = folders.find((p) => p.id === folderId);
+			if (folder) {
 				setDeleteConfirm({
 					isOpen: true,
-					projectId,
-					projectName: project.name,
+					folderId,
+					folderName: folder.name,
 				});
 			}
 		},
-		[projects],
+		[folders],
 	);
 
 	const handleDelete = useCallback((): void => {
-		if (deleteConfirm.projectId) {
-			onDeleteProject(deleteConfirm.projectId);
+		if (deleteConfirm.folderId) {
+			onDeleteFolder(deleteConfirm.folderId);
 		}
-		setDeleteConfirm({ isOpen: false, projectId: "", projectName: "" });
-	}, [deleteConfirm.projectId, onDeleteProject]);
+		setDeleteConfirm({ isOpen: false, folderId: "", folderName: "" });
+	}, [deleteConfirm.folderId, onDeleteFolder]);
 
 	const handleCancelDelete = useCallback((): void => {
-		setDeleteConfirm({ isOpen: false, projectId: "", projectName: "" });
+		setDeleteConfirm({ isOpen: false, folderId: "", folderName: "" });
 	}, []);
 
 	const getContextMenuItems = useCallback(
-		(projectId: string): ContextMenuItem[] => {
-			const project = projects.find((p) => p.id === projectId);
+		(folderId: string): ContextMenuItem[] => {
+			const folder = folders.find((p) => p.id === folderId);
 			const shellSubmenu: ContextMenuSubItem[] =
 				availableShells?.available.map((shell) => ({
 					label: shell.displayName,
 					value: shell.path,
 					isSelected: (() => {
-						const projectShell = project?.defaultShell;
-						if (!projectShell) return false;
+						const folderShell = folder?.defaultShell;
+						if (!folderShell) return false;
 						// Match by full path
-						if (projectShell === shell.path) return true;
+						if (folderShell === shell.path) return true;
 						// Match by name
-						if (projectShell === shell.name) return true;
+						if (folderShell === shell.name) return true;
 						// Match by basename of path
 						const pathBasename = shell.path.split(/[\\/]/).pop();
-						return projectShell === pathBasename;
+						return folderShell === pathBasename;
 					})(),
 				})) || [];
 
@@ -239,13 +239,13 @@ export function ProjectSidebar({
 				{
 					label: "Rename",
 					icon: <Edit2 size={14} />,
-					onClick: () => handleStartRename(projectId),
+					onClick: () => handleStartRename(folderId),
 				},
 				{
 					label: "Change Color",
 					icon: <Palette size={14} />,
 					onClick: () =>
-						handleOpenColorPicker(projectId, contextMenu.x, contextMenu.y),
+						handleOpenColorPicker(folderId, contextMenu.x, contextMenu.y),
 				},
 			];
 
@@ -255,7 +255,7 @@ export function ProjectSidebar({
 					icon: <Terminal size={14} />,
 					submenu: shellSubmenu,
 					onSubmenuSelect: (shellPath: string) => {
-						onUpdateProject(projectId, { defaultShell: shellPath });
+						onUpdateFolder(folderId, { defaultShell: shellPath });
 					},
 				});
 			}
@@ -264,12 +264,12 @@ export function ProjectSidebar({
 				{
 					label: "Archive",
 					icon: <Archive size={14} />,
-					onClick: () => onArchiveProject(projectId),
+					onClick: () => onArchiveFolder(folderId),
 				},
 				{
 					label: "Delete",
 					icon: <Trash2 size={14} />,
-					onClick: () => handleConfirmDelete(projectId),
+					onClick: () => handleConfirmDelete(folderId),
 					variant: "danger",
 				},
 			);
@@ -277,132 +277,132 @@ export function ProjectSidebar({
 			return items;
 		},
 		[
-			projects,
+			folders,
 			availableShells,
 			contextMenu.x,
 			contextMenu.y,
 			handleStartRename,
 			handleOpenColorPicker,
-			onUpdateProject,
-			onArchiveProject,
+			onUpdateFolder,
+			onArchiveFolder,
 			handleConfirmDelete,
 		],
 	);
 
 	const getArchivedContextMenuItems = useCallback(
-		(projectId: string): ContextMenuItem[] => {
+		(folderId: string): ContextMenuItem[] => {
 			return [
 				{
 					label: "Restore",
 					icon: <RotateCcw size={14} />,
-					onClick: () => onRestoreProject(projectId),
+					onClick: () => onRestoreFolder(folderId),
 				},
 				{
 					label: "Delete",
 					icon: <Trash2 size={14} />,
-					onClick: () => handleConfirmDelete(projectId),
+					onClick: () => handleConfirmDelete(folderId),
 					variant: "danger",
 				},
 			];
 		},
-		[onRestoreProject, handleConfirmDelete],
+		[onRestoreFolder, handleConfirmDelete],
 	);
 
-	const colorPickerProject = projects.find(
-		(p) => p.id === colorPicker.projectId,
+	const colorPickerFolder = folders.find(
+		(p) => p.id === colorPicker.folderId,
 	);
 
-	// Filter active and archived projects
-	const activeProjects = projects.filter((p) => !p.isArchived);
-	const archivedProjects = projects.filter((p) => p.isArchived);
+	// Filter active and archived folders
+	const activeFolders = folders.filter((p) => !p.isArchived);
+	const archivedFolders = folders.filter((p) => p.isArchived);
 
-	// Determine which menu items to show based on project archived status
+	// Determine which menu items to show based on folder archived status
 	const getMenuItems = useCallback(
-		(projectId: string): ContextMenuItem[] => {
-			const project = projects.find((p) => p.id === projectId);
-			if (project?.isArchived) {
-				return getArchivedContextMenuItems(projectId);
+		(folderId: string): ContextMenuItem[] => {
+			const folder = folders.find((p) => p.id === folderId);
+			if (folder?.isArchived) {
+				return getArchivedContextMenuItems(folderId);
 			}
-			return getContextMenuItems(projectId);
+			return getContextMenuItems(folderId);
 		},
-		[projects, getContextMenuItems, getArchivedContextMenuItems],
+		[folders, getContextMenuItems, getArchivedContextMenuItems],
 	);
 
 	return (
 		<div className="py-1">
-				{activeProjects.length === 0 && archivedProjects.length === 0 ? (
+				{activeFolders.length === 0 && archivedFolders.length === 0 ? (
 					<div className="flex flex-col items-center justify-center p-6 text-center opacity-60">
-						<p className="text-sm text-muted-foreground">No projects yet</p>
+						<p className="text-sm text-muted-foreground">No folders yet</p>
 						<p className="text-xs text-muted-foreground mt-1">
-							Create your first project to get started
+							Create your first folder to get started
 						</p>
 					</div>
 				) : (
 					<>
 						<Reorder.Group
 							axis="y"
-							values={activeProjects}
+							values={activeFolders}
 							onReorder={(reordered) =>
-								onReorderProjects(reordered.map((p) => p.id))
+								onReorderFolders(reordered.map((p) => p.id))
 							}
 							className="flex flex-col"
-							data-testid="active-projects-container"
+							data-testid="active-folders-container"
 						>
-							{activeProjects.map((project, index) => (
+							{activeFolders.map((folder, index) => (
 								<Reorder.Item
-									key={project.id}
-									value={project}
+									key={folder.id}
+									value={folder}
 									className="list-none"
 									whileDrag={{
 										scale: 1.02,
 										boxShadow: "0 4px 12px rgba(0,0,0,0.15)",
 									}}
 								>
-									<ProjectItem
-										project={project}
-										isActive={project.id === activeProjectId}
-										isEditing={editingId === project.id}
+									<FolderItem
+										folder={folder}
+										isActive={folder.id === activeFolderId}
+										isEditing={editingId === folder.id}
 										editName={editName}
 										shortcut={index < 9 ? `Ctrl+${index + 1}` : undefined}
 										onClick={() => {
-											onSelectProject(project.id);
+											onSelectFolder(folder.id);
 											navigate("/");
 										}}
-										onContextMenu={(e) => handleContextMenu(e, project.id)}
+										onContextMenu={(e) => handleContextMenu(e, folder.id)}
 										onEditNameChange={setEditName}
-										onSaveRename={() => handleSaveRename(project.id)}
+										onSaveRename={() => handleSaveRename(folder.id)}
 										onCancelRename={handleCancelRename}
 									/>
 								</Reorder.Item>
 							))}
 						</Reorder.Group>
 
-						{/* Archived Projects Section */}
-						{archivedProjects.length > 0 && (
+						{/* Archived Folders Section */}
+						{archivedFolders.length > 0 && (
 							<div className="mt-2">
 								<button
 									onClick={() => setShowArchived(!showArchived)}
 									className="w-full flex items-center px-3 py-1.5 text-xs tracking-wider text-sidebar-foreground uppercase hover:bg-sidebar-accent/50 transition-colors focus:outline-none focus-visible:ring-2 focus-visible:ring-primary"
 									aria-expanded={showArchived}
-									aria-label={`Archived projects (${archivedProjects.length})`}
+									aria-label={`Archived folders (${archivedFolders.length})`}
 								>
 									{showArchived ? (
 										<ChevronDown size={14} className="mr-2" />
 									) : (
 										<ChevronRight size={14} className="mr-2" />
 									)}
-									Archived ({archivedProjects.length})
+									Archived ({archivedFolders.length})
 								</button>
 								{showArchived &&
-									archivedProjects.map((project) => (
-										<ArchivedProjectItem
-											key={project.id}
-											project={project}
+									archivedFolders.map((folder) => (
+										<ArchivedFolderItem
+											key={folder.id}
+											folder={folder}
 											onClick={() => {
-												onSelectProject(project.id);
+												onSelectFolder(folder.id);
 												navigate("/");
 											}}
-											onContextMenu={(e) => handleContextMenu(e, project.id)}
+											onContextMenu={(e) => handleContextMenu(e, folder.id)}
 										/>
 									))}
 							</div>
@@ -413,7 +413,7 @@ export function ProjectSidebar({
 			{/* Context Menu */}
 			{contextMenu.isOpen && (
 				<ContextMenu
-					items={getMenuItems(contextMenu.projectId)}
+					items={getMenuItems(contextMenu.folderId)}
 					x={contextMenu.x}
 					y={contextMenu.y}
 					onClose={closeContextMenu}
@@ -421,11 +421,11 @@ export function ProjectSidebar({
 			)}
 
 			{/* Color Picker Popover */}
-			{colorPicker.isOpen && colorPickerProject && (
+			{colorPicker.isOpen && colorPickerFolder && (
 				<ColorPickerPopover
 					x={colorPicker.x}
 					y={colorPicker.y}
-					currentColor={colorPickerProject.color}
+					currentColor={colorPickerFolder.color}
 					onSelectColor={handleColorChange}
 					onClose={closeColorPicker}
 				/>
@@ -434,8 +434,8 @@ export function ProjectSidebar({
 			{/* Delete Confirmation Dialog */}
 			<ConfirmDialog
 				isOpen={deleteConfirm.isOpen}
-				title="Delete Project"
-				message={`Are you sure you want to delete "${deleteConfirm.projectName}"? This action cannot be undone.`}
+				title="Delete Folder"
+				message={`Are you sure you want to delete "${deleteConfirm.folderName}"? This action cannot be undone.`}
 				confirmLabel="Delete"
 				cancelLabel="Cancel"
 				variant="danger"
@@ -446,8 +446,8 @@ export function ProjectSidebar({
 	);
 }
 
-interface ProjectItemProps {
-	project: Project;
+interface FolderItemProps {
+	folder: Folder;
 	isActive: boolean;
 	isEditing: boolean;
 	editName: string;
@@ -459,8 +459,8 @@ interface ProjectItemProps {
 	onCancelRename: () => void;
 }
 
-function ProjectItem({
-	project,
+function FolderItem({
+	folder,
 	isActive,
 	isEditing,
 	editName,
@@ -470,8 +470,8 @@ function ProjectItem({
 	onEditNameChange,
 	onSaveRename,
 	onCancelRename,
-}: ProjectItemProps): React.JSX.Element {
-	const colors = getColorClasses(project.color);
+}: FolderItemProps): React.JSX.Element {
+	const colors = getColorClasses(folder.color);
 	const inputRef = useRef<HTMLInputElement>(null);
 
 	// Focus input when editing starts
@@ -492,7 +492,7 @@ function ProjectItem({
 		}
 	};
 
-	const firstLetter = getFirstLetter(project.name);
+	const firstLetter = getFirstLetter(folder.name);
 
 	return (
 		<button
@@ -505,8 +505,8 @@ function ProjectItem({
 					: `${colors.borderMuted} hover:bg-sidebar-accent/50`,
 			)}
 			aria-current={isActive ? "page" : undefined}
-			aria-label={`Project: ${project.name}${isActive ? " (active)" : ""}`}
-			data-testid={`project-item-${project.id}`}
+			aria-label={`Folder: ${folder.name}${isActive ? " (active)" : ""}`}
+			data-testid={`folder-item-${folder.id}`}
 		>
 			{/* Circular avatar with first letter */}
 			<div
@@ -518,7 +518,7 @@ function ProjectItem({
 			>
 				<span
 					className="text-[10px] leading-none text-white"
-					data-testid="project-avatar-letter"
+					data-testid="folder-avatar-letter"
 				>
 					{firstLetter}
 				</span>
@@ -543,7 +543,7 @@ function ProjectItem({
 							: "text-muted-foreground group-hover:text-foreground",
 					)}
 				>
-					{project.name}
+					{folder.name}
 				</span>
 			)}
 			{!isEditing && shortcut && (
@@ -560,19 +560,19 @@ function ProjectItem({
 	);
 }
 
-interface ArchivedProjectItemProps {
-	project: Project;
+interface ArchivedFolderItemProps {
+	folder: Folder;
 	onClick: () => void;
 	onContextMenu: (e: React.MouseEvent) => void;
 }
 
-function ArchivedProjectItem({
-	project,
+function ArchivedFolderItem({
+	folder,
 	onClick,
 	onContextMenu,
-}: ArchivedProjectItemProps): React.JSX.Element {
-	const colors = getColorClasses(project.color);
-	const firstLetter = getFirstLetter(project.name);
+}: ArchivedFolderItemProps): React.JSX.Element {
+	const colors = getColorClasses(folder.color);
+	const firstLetter = getFirstLetter(folder.name);
 
 	return (
 		<button
@@ -582,8 +582,8 @@ function ArchivedProjectItem({
 				"w-full flex items-center px-0 py-1 transition-colors group text-left border-l-2 opacity-60 hover:opacity-100",
 				colors.borderMuted,
 			)}
-			aria-label={`Archived project: ${project.name}`}
-			data-testid={`archived-project-item-${project.id}`}
+			aria-label={`Archived folder: ${folder.name}`}
+			data-testid={`archived-folder-item-${folder.id}`}
 		>
 			{/* Circular avatar with first letter */}
 			<div
@@ -595,13 +595,13 @@ function ArchivedProjectItem({
 			>
 				<span
 					className="text-[10px] leading-none text-white"
-					data-testid="project-avatar-letter"
+					data-testid="folder-avatar-letter"
 				>
 					{firstLetter}
 				</span>
 			</div>
 			<span className="text-sm text-muted-foreground group-hover:text-foreground flex-1">
-				{project.name}
+				{folder.name}
 			</span>
 			<Archive size={12} className="text-muted-foreground mr-3" />
 		</button>

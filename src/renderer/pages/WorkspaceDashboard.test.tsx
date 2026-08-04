@@ -12,21 +12,21 @@ Object.defineProperty(window, 'api', {
   writable: true
 })
 
-// Mock project store
-vi.mock('@/stores/project-store', () => ({
-  useProjectsLoaded: () => true,
-  useProjects: () => [],
-  useActiveProject: () => undefined,
-  useActiveProjectId: () => '',
-  useProjectStore: () => ({ activeProjectId: '' }),
-  useProjectActions: () => ({
-    selectProject: vi.fn(),
-    addProject: vi.fn(),
-    updateProject: vi.fn(),
-    deleteProject: vi.fn(),
-    archiveProject: vi.fn(),
-    restoreProject: vi.fn(),
-    reorderProjects: vi.fn()
+// Mock folder store
+vi.mock('@/stores/folder-store', () => ({
+  useFoldersLoaded: () => true,
+  useFolders: () => [],
+  useActiveFolder: () => undefined,
+  useActiveFolderId: () => '',
+  useFolderStore: () => ({ activeFolderId: '' }),
+  useFolderActions: () => ({
+    selectFolder: vi.fn(),
+    addFolder: vi.fn(),
+    updateFolder: vi.fn(),
+    deleteFolder: vi.fn(),
+    archiveFolder: vi.fn(),
+    restoreFolder: vi.fn(),
+    reorderFolders: vi.fn()
   })
 }))
 
@@ -51,7 +51,7 @@ vi.mock('@/stores/terminal-store', () => ({
 vi.mock('@/stores/app-settings-store', () => ({
   useTerminalFontSize: () => 14,
   useDefaultShell: () => '',
-  useMaxTerminalsPerProject: () => 10,
+  useMaxTerminalsPerFolder: () => 10,
   useUpdateAppSetting: () => vi.fn(),
   useAppSettingsStore: () => ({
     getState: () => ({ settings: {}, updateSetting: vi.fn() })

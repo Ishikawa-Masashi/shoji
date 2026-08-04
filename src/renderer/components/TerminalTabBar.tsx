@@ -10,7 +10,7 @@ import {
 } from 'react'
 import { X, Plus, Terminal as TerminalIcon, Edit2, Skull, ChevronDown } from 'lucide-react'
 import { Reorder } from 'framer-motion'
-import type { Terminal } from '@/types/project'
+import type { Terminal } from '@/types/folder'
 import type { ShellInfo, DetectedShells } from '@shared/types/ipc.types'
 import { cn } from '@/lib/utils'
 import { ContextMenu, ContextMenuItem } from './ContextMenu'

@@ -18,8 +18,8 @@ Supporting these are shared layout, navigation, modal, and design-system compone
 ### Layout and Shell
 
 - `TitleBar.tsx` — custom desktop title bar with sidebar/file explorer toggles, settings navigation, and native window controls
-- `StatusBar.tsx` — active project/terminal context bar showing git branch, git status, working directory, exit code, and updater state
-- `ProjectSidebar.tsx` — project switcher, reorderable workspace list, archive/restore flows, rename/color operations, shell discovery hooks
+- `StatusBar.tsx` — active folder/terminal context bar showing git branch, git status, working directory, exit code, and updater state
+- `FolderSidebar.tsx` — folder switcher, reorderable workspace list, archive/restore flows, rename/color operations, shell discovery hooks
 - `WorkspaceLayout.tsx` — top-level application shell coordinating sidebar, pane area, file explorer, modals, keyboard shortcuts, and close workflows
 
 ### Workspace / Pane System
@@ -64,9 +64,9 @@ Supporting these are shared layout, navigation, modal, and design-system compone
 
 ### Workspace Actions / Modal Components
 
-- `CommandPalette.tsx` — global command launcher for project switching and workspace actions
+- `CommandPalette.tsx` — global command launcher for folder switching and workspace actions
 - `CommandHistoryModal.tsx` — per-project and aggregate command history viewer
-- `NewProjectModal.tsx` — create project workflow
+- `NewFolderModal.tsx` — create project workflow
 - `CreateSnapshotModal.tsx` / `RestoreSnapshotModal.tsx` / `DeleteSnapshotModal.tsx` — snapshot lifecycle UI
 - `ConfirmDialog.tsx` — reusable confirmation dialog used by close/discard/delete workflows
 - `ContextMenu.tsx` — reusable custom context menu shell
@@ -88,7 +88,7 @@ The `components/ui/` directory contains a large set of shadcn/Radix-style primit
 
 These components are coordinated by dedicated Zustand stores:
 
-- `project-store.ts` — projects and active selection
+- `folder-store.ts` — folders and active selection
 - `terminal-store.ts` — PTY mapping, transcripts, exit status, activity, hidden-state management
 - `workspace-store.ts` — pane tree, active tabs, split layout logic
 - `editor-store.ts` — open file buffers, dirty state, save/reload lifecycle

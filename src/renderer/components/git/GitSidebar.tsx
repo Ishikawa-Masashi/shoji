@@ -11,11 +11,11 @@ import { useUpdatePanelVisibility } from '@/hooks/use-app-settings'
 import type { GitTab } from '@/stores/git-store'
 
 interface GitSidebarProps {
-  /** Active project path — any directory inside the working tree */
-  projectPath: string
+  /** Active folder path — any directory inside the working tree */
+  folderPath: string
 }
 
-export function GitSidebar({ projectPath }: GitSidebarProps): React.JSX.Element {
+export function GitSidebar({ folderPath }: GitSidebarProps): React.JSX.Element {
   const { t } = useTranslation('git')
   const updatePanelVisibility = useUpdatePanelVisibility()
 
@@ -26,12 +26,12 @@ export function GitSidebar({ projectPath }: GitSidebarProps): React.JSX.Element 
   const activeTab = useGitStore((state) => state.activeTab)
   const { refresh, setActiveTab, reset } = useGitActions()
 
-  // Load on mount and whenever the project changes; the previous project's
+  // Load on mount and whenever the folder changes; the previous folder's
   // status must not linger while the new one loads.
   useEffect(() => {
     reset()
-    void refresh(projectPath)
-  }, [projectPath, refresh, reset])
+    void refresh(folderPath)
+  }, [folderPath, refresh, reset])
 
   const handleClose = useCallback(() => {
     void updatePanelVisibility('sidebarVisible', false).catch((cause) => {
@@ -65,7 +65,7 @@ export function GitSidebar({ projectPath }: GitSidebarProps): React.JSX.Element 
         <div className="ml-auto flex items-center gap-1 shrink-0">
           <button
             type="button"
-            onClick={() => void refresh(projectPath)}
+            onClick={() => void refresh(folderPath)}
             disabled={loading}
             className="text-muted-foreground hover:text-foreground transition-colors p-0.5 disabled:opacity-50"
             title={t('actions.refresh')}
@@ -123,9 +123,9 @@ export function GitSidebar({ projectPath }: GitSidebarProps): React.JSX.Element 
           )}
 
           {activeTab === 'changes' ? (
-            <GitChangesView projectPath={projectPath} />
+            <GitChangesView folderPath={folderPath} />
           ) : (
-            <GitHistoryView projectPath={projectPath} />
+            <GitHistoryView folderPath={folderPath} />
           )}
         </>
       )}

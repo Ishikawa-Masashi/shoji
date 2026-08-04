@@ -1,7 +1,7 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest'
 import { render, screen, fireEvent, waitFor } from '@testing-library/react'
 import { CommandPalette } from './CommandPalette'
-import type { Project } from '@/types/project'
+import type { Folder } from '@/types/folder'
 
 window.HTMLElement.prototype.scrollIntoView = vi.fn()
 
@@ -13,7 +13,7 @@ vi.mock('@/hooks/use-recent-commands', () => ({
   useSaveRecentCommand: () => saveRecentCommand
 }))
 
-const projects: Project[] = [
+const folders: Folder[] = [
   {
     id: 'alpha',
     name: 'Alpha',
@@ -32,12 +32,12 @@ function renderPalette(overrides: Partial<React.ComponentProps<typeof CommandPal
   const props: React.ComponentProps<typeof CommandPalette> = {
     isOpen: true,
     onClose: vi.fn(),
-    projects,
-    onSwitchProject: vi.fn(),
+    folders,
+    onSwitchFolder: vi.fn(),
     onAddTerminal: vi.fn(),
     onSaveSnapshot: vi.fn(),
     onNewBrowserTab: vi.fn(),
-    onOpenProjectSettings: vi.fn(),
+    onOpenFolderSettings: vi.fn(),
     onOpenAppPreferences: vi.fn(),
     onOpenCommandHistory: vi.fn(),
     onOpenShortcutMenu: vi.fn(),
@@ -49,7 +49,7 @@ function renderPalette(overrides: Partial<React.ComponentProps<typeof CommandPal
         toggleAgentSidebar: 'Ctrl+Shift+A',
         commandHistory: 'Ctrl+R'
       })[id],
-    getProjectShortcutLabel: (index) => `Ctrl+${index + 1}`,
+    getFolderShortcutLabel: (index) => `Ctrl+${index + 1}`,
     ...overrides
   }
 
@@ -68,10 +68,10 @@ describe('CommandPalette', () => {
   it('renders a compact command-center layout with metadata, categories, shortcuts, and footer hints', () => {
     renderPalette()
 
-    expect(screen.getByPlaceholderText('Search commands, projects, settings...')).toBeInTheDocument()
+    expect(screen.getByPlaceholderText('Search commands, folders, settings...')).toBeInTheDocument()
     expect(screen.getByText('Workspace')).toBeInTheDocument()
     expect(screen.getByText('Navigation')).toBeInTheDocument()
-    expect(screen.getByText('Projects')).toBeInTheDocument()
+    expect(screen.getByText('Folders')).toBeInTheDocument()
     expect(screen.getByText('Tools')).toBeInTheDocument()
     expect(screen.getByText('Open a terminal in the active pane')).toBeInTheDocument()
     expect(screen.getByText('Ctrl+T')).toBeInTheDocument()
@@ -91,7 +91,7 @@ describe('CommandPalette', () => {
           toggleAgentSidebar: 'Alt+A',
           commandHistory: 'Alt+H'
         })[id],
-      getProjectShortcutLabel: (index) => `Alt+${index + 1}`
+      getFolderShortcutLabel: (index) => `Alt+${index + 1}`
     })
 
     expect(screen.getByText('Alt+T')).toBeInTheDocument()
@@ -105,11 +105,11 @@ describe('CommandPalette', () => {
 
   it('searches settings, prefs, and history keywords', async () => {
     renderPalette()
-    const input = screen.getByPlaceholderText('Search commands, projects, settings...')
+    const input = screen.getByPlaceholderText('Search commands, folders, settings...')
 
     fireEvent.change(input, { target: { value: 'settings' } })
     await waitFor(() => {
-      expect(screen.getByText('Project Settings')).toBeInTheDocument()
+      expect(screen.getByText('Folder Settings')).toBeInTheDocument()
       expect(screen.getByText('Application Settings')).toBeInTheDocument()
     })
 
@@ -127,15 +127,15 @@ describe('CommandPalette', () => {
     })
   })
 
-  it('switches projects, closes, and records recent command id', async () => {
+  it('switches folders, closes, and records recent command id', async () => {
     const { props } = renderPalette()
 
-    fireEvent.click(screen.getByText('Switch to Project: Beta'))
+    fireEvent.click(screen.getByText('Switch to Folder: Beta'))
 
     await waitFor(() => {
-      expect(saveRecentCommand).toHaveBeenCalledWith('project-beta')
+      expect(saveRecentCommand).toHaveBeenCalledWith('folder-beta')
       expect(props.onClose).toHaveBeenCalled()
-      expect(props.onSwitchProject).toHaveBeenCalledWith('beta')
+      expect(props.onSwitchFolder).toHaveBeenCalledWith('beta')
     })
   })
 
@@ -148,7 +148,7 @@ describe('CommandPalette', () => {
       { label: 'New Terminal', commandId: 'new-terminal', callback: 'onAddTerminal' },
       { label: 'New Browser Tab', commandId: 'new-browser-tab', callback: 'onNewBrowserTab' },
       { label: 'Save Workspace Snapshot', commandId: 'save-snapshot', callback: 'onSaveSnapshot' },
-      { label: 'Project Settings', commandId: 'open-project-settings', callback: 'onOpenProjectSettings' },
+      { label: 'Folder Settings', commandId: 'open-folder-settings', callback: 'onOpenFolderSettings' },
       { label: 'Application Settings', commandId: 'open-app-preferences', callback: 'onOpenAppPreferences' },
       { label: 'Command History', commandId: 'open-command-history', callback: 'onOpenCommandHistory' },
       { label: 'Open Shortcut Menu', commandId: 'open-shortcut-menu', callback: 'onOpenShortcutMenu' }
@@ -175,7 +175,7 @@ describe('CommandPalette', () => {
       onAddTerminal: undefined,
       onSaveSnapshot: undefined,
       onNewBrowserTab: undefined,
-      onOpenProjectSettings: undefined,
+      onOpenFolderSettings: undefined,
       onOpenAppPreferences: undefined,
       onOpenCommandHistory: undefined,
       onOpenShortcutMenu: undefined
@@ -184,21 +184,21 @@ describe('CommandPalette', () => {
     expect(screen.queryByText('New Terminal')).not.toBeInTheDocument()
     expect(screen.queryByText('New Browser Tab')).not.toBeInTheDocument()
     expect(screen.queryByText('Save Workspace Snapshot')).not.toBeInTheDocument()
-    expect(screen.queryByText('Project Settings')).not.toBeInTheDocument()
+    expect(screen.queryByText('Folder Settings')).not.toBeInTheDocument()
     expect(screen.queryByText('Application Settings')).not.toBeInTheDocument()
     expect(screen.queryByText('Command History')).not.toBeInTheDocument()
     expect(screen.queryByText('Open Shortcut Menu')).not.toBeInTheDocument()
-    expect(screen.getByText('Switch to Project: Alpha')).toBeInTheDocument()
+    expect(screen.getByText('Switch to Folder: Alpha')).toBeInTheDocument()
   })
 
   it('keeps recent commands visible when the search is empty', () => {
-    recentCommandIds = ['open-command-history', 'project-alpha']
+    recentCommandIds = ['open-command-history', 'folder-alpha']
 
     renderPalette()
 
     expect(screen.getByText('Recent')).toBeInTheDocument()
     expect(screen.getAllByText('Command History')).toHaveLength(2)
-    expect(screen.getAllByText('Switch to Project: Alpha')).toHaveLength(2)
+    expect(screen.getAllByText('Switch to Folder: Alpha')).toHaveLength(2)
   })
 
   it('runs a command when recent-command persistence fails', async () => {

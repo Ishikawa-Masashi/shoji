@@ -1,18 +1,18 @@
 import { FolderTree, GitBranch } from 'lucide-react'
 import { FileExplorer } from '@/components/file-explorer/FileExplorer'
 import { GitSidebar } from '@/components/git/GitSidebar'
-import type { Project } from '@/types/project'
+import type { Folder } from '@/types/folder'
 import type { SidebarViewId } from '@/types/settings'
 
 /**
- * A project a sidebar view can render for. Every view is scoped to a directory
- * on disk, so the layout only mounts one once the active project has a path.
+ * A folder a sidebar view can render for. Every view is scoped to a directory
+ * on disk, so the layout only mounts one once the active folder has a path.
  */
-export type SidebarViewProject = Project & { path: string }
+export type SidebarViewFolder = Folder & { path: string }
 
 /** Narrowing guard for the render condition in the layout. */
-export function hasProjectPath(project: Project): project is SidebarViewProject {
-  return typeof project.path === 'string' && project.path.length > 0
+export function hasFolderPath(folder: Folder): folder is SidebarViewFolder {
+  return typeof folder.path === 'string' && folder.path.length > 0
 }
 
 /**
@@ -37,8 +37,8 @@ export interface SidebarView {
   title: string
   icon: typeof FolderTree
   width: SidebarViewWidth
-  /** Render the view's content for the active project. */
-  render: (project: SidebarViewProject) => React.ReactNode
+  /** Render the view's content for the active folder. */
+  render: (folder: SidebarViewFolder) => React.ReactNode
 }
 
 /**
@@ -61,6 +61,6 @@ export const SIDEBAR_VIEWS: SidebarView[] = [
     title: 'Source Control',
     icon: GitBranch,
     width: { min: 260, max: 720, default: 320, storageKey: 'shoji:git-width' },
-    render: (project) => <GitSidebar projectPath={project.path} />
+    render: (folder) => <GitSidebar folderPath={folder.path} />
   }
 ]

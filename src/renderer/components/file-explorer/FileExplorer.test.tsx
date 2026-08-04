@@ -136,7 +136,7 @@ beforeEach(() => {
 
 describe('FileExplorer', () => {
   it('shows loading while root entries are unavailable', () => {
-    mockExplorerState.rootPath = '/project'
+    mockExplorerState.rootPath = '/folder'
 
     render(<FileExplorer />)
 
@@ -144,18 +144,18 @@ describe('FileExplorer', () => {
   })
 
   it('shows root error state and retry action', () => {
-    mockExplorerState.rootPath = '/project'
+    mockExplorerState.rootPath = '/folder'
     mockExplorerState.rootLoadError = { message: 'Permission denied', code: 'PERMISSION_DENIED' }
 
     render(<FileExplorer />)
 
-    expect(screen.getByText('Failed to load project files.')).toBeInTheDocument()
+    expect(screen.getByText('Failed to load folder files.')).toBeInTheDocument()
     expect(screen.getByText('Permission denied')).toBeInTheDocument()
     expect(screen.getByRole('button', { name: 'Retry' })).toBeInTheDocument()
   })
 
   it('retries root loading when retry is clicked', () => {
-    mockExplorerState.rootPath = '/project'
+    mockExplorerState.rootPath = '/folder'
     mockExplorerState.rootLoadError = { message: 'Permission denied', code: 'PERMISSION_DENIED' }
 
     render(<FileExplorer />)
@@ -163,15 +163,15 @@ describe('FileExplorer', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Retry' }))
 
     expect(mockSetRootLoadError).toHaveBeenCalledWith(null)
-    expect(mockToggleDirectory).toHaveBeenCalledWith('/project')
+    expect(mockToggleDirectory).toHaveBeenCalledWith('/folder')
   })
 
   it('renders tree nodes once root entries are available', () => {
-    mockExplorerState.rootPath = '/project'
+    mockExplorerState.rootPath = '/folder'
     mockExplorerState.directoryContents = new Map([
-      ['/project', [
-        { path: '/project/src', name: 'src', type: 'directory' },
-        { path: '/project/index.ts', name: 'index.ts', type: 'file' }
+      ['/folder', [
+        { path: '/folder/src', name: 'src', type: 'directory' },
+        { path: '/folder/index.ts', name: 'index.ts', type: 'file' }
       ]]
     ])
 
@@ -183,9 +183,9 @@ describe('FileExplorer', () => {
   })
 
   it('renders the refreshed search helper state for short queries while keeping the tree visible', () => {
-    mockExplorerState.rootPath = '/project'
+    mockExplorerState.rootPath = '/folder'
     mockExplorerState.directoryContents = new Map([
-      ['/project', [{ path: '/project/src', name: 'src', type: 'directory' }]]
+      ['/folder', [{ path: '/folder/src', name: 'src', type: 'directory' }]]
     ])
     mockExplorerState.searchQuery = 'a'
 
@@ -200,15 +200,15 @@ describe('FileExplorer', () => {
   })
 
   it('renders search tabs and grouped content results with compact hierarchy', () => {
-    mockExplorerState.rootPath = '/project'
-    mockExplorerState.directoryContents = new Map([['/project', []]])
+    mockExplorerState.rootPath = '/folder'
+    mockExplorerState.directoryContents = new Map([['/folder', []]])
     mockExplorerState.searchQuery = 'term'
     mockExplorerState.searchLastCompletedQuery = 'term'
     mockExplorerState.searchResults = [{
-      filePath: '/project/src/FileExplorer.tsx',
+      filePath: '/folder/src/FileExplorer.tsx',
       matches: [{ lineNumber: 12, lineText: 'const term = createExplorerSearch();' }]
     }]
-    mockExplorerState.searchFileNameMatches = ['/project/src/term-search.ts']
+    mockExplorerState.searchFileNameMatches = ['/folder/src/term-search.ts']
 
     render(<FileExplorer />)
 
@@ -225,31 +225,31 @@ describe('FileExplorer', () => {
   })
 
   it('opens file-name search results with existing editor behavior', async () => {
-    mockExplorerState.rootPath = '/project'
-    mockExplorerState.directoryContents = new Map([['/project', []]])
+    mockExplorerState.rootPath = '/folder'
+    mockExplorerState.directoryContents = new Map([['/folder', []]])
     mockExplorerState.searchQuery = 'term'
     mockExplorerState.searchLastCompletedQuery = 'term'
-    mockExplorerState.searchFileNameMatches = ['/project/src/term-search.ts']
+    mockExplorerState.searchFileNameMatches = ['/folder/src/term-search.ts']
 
     render(<FileExplorer />)
 
     fireEvent.click(screen.getByText('term-search.ts').closest('button')!)
 
     await waitFor(() => {
-      expect(mockSelectPath).toHaveBeenCalledWith('/project/src/term-search.ts')
-      expect(mockOpenFile).toHaveBeenCalledWith('/project/src/term-search.ts')
-      expect(mockAddEditorTab).toHaveBeenCalledWith('/project/src/term-search.ts')
-      expect(mockUpdateCursorPosition).toHaveBeenCalledWith('/project/src/term-search.ts', 1, 1)
+      expect(mockSelectPath).toHaveBeenCalledWith('/folder/src/term-search.ts')
+      expect(mockOpenFile).toHaveBeenCalledWith('/folder/src/term-search.ts')
+      expect(mockAddEditorTab).toHaveBeenCalledWith('/folder/src/term-search.ts')
+      expect(mockUpdateCursorPosition).toHaveBeenCalledWith('/folder/src/term-search.ts', 1, 1)
     })
   })
 
   it('opens content search matches at the matched line', async () => {
-    mockExplorerState.rootPath = '/project'
-    mockExplorerState.directoryContents = new Map([['/project', []]])
+    mockExplorerState.rootPath = '/folder'
+    mockExplorerState.directoryContents = new Map([['/folder', []]])
     mockExplorerState.searchQuery = 'term'
     mockExplorerState.searchLastCompletedQuery = 'term'
     mockExplorerState.searchResults = [{
-      filePath: '/project/src/FileExplorer.tsx',
+      filePath: '/folder/src/FileExplorer.tsx',
       matches: [{ lineNumber: 27, lineText: 'const term = createExplorerSearch();' }]
     }]
 
@@ -261,12 +261,12 @@ describe('FileExplorer', () => {
     })
 
     await waitFor(() => {
-      expect(mockSelectPath).toHaveBeenCalledWith('/project/src/FileExplorer.tsx')
-      expect(mockOpenFile).toHaveBeenCalledWith('/project/src/FileExplorer.tsx')
-      expect(mockAddEditorTab).toHaveBeenCalledWith('/project/src/FileExplorer.tsx')
-      expect(mockUpdateCursorPosition).toHaveBeenCalledWith('/project/src/FileExplorer.tsx', 27, 1)
+      expect(mockSelectPath).toHaveBeenCalledWith('/folder/src/FileExplorer.tsx')
+      expect(mockOpenFile).toHaveBeenCalledWith('/folder/src/FileExplorer.tsx')
+      expect(mockAddEditorTab).toHaveBeenCalledWith('/folder/src/FileExplorer.tsx')
+      expect(mockUpdateCursorPosition).toHaveBeenCalledWith('/folder/src/FileExplorer.tsx', 27, 1)
       expect((window as unknown as { __shojiPendingRevealLine?: { filePath: string; lineNumber: number; searchTerm?: string } }).__shojiPendingRevealLine).toEqual({
-        filePath: '/project/src/FileExplorer.tsx',
+        filePath: '/folder/src/FileExplorer.tsx',
         lineNumber: 27,
         searchTerm: 'term'
       })
@@ -274,8 +274,8 @@ describe('FileExplorer', () => {
   })
 
   it('renders empty and degraded search states clearly', () => {
-    mockExplorerState.rootPath = '/project'
-    mockExplorerState.directoryContents = new Map([['/project', []]])
+    mockExplorerState.rootPath = '/folder'
+    mockExplorerState.directoryContents = new Map([['/folder', []]])
     mockExplorerState.searchQuery = 'term'
     mockExplorerState.searchLastCompletedQuery = 'term'
     mockExplorerState.searchTruncated = true
@@ -290,8 +290,8 @@ describe('FileExplorer', () => {
   })
 
   it('renders loading and error search states', () => {
-    mockExplorerState.rootPath = '/project'
-    mockExplorerState.directoryContents = new Map([['/project', []]])
+    mockExplorerState.rootPath = '/folder'
+    mockExplorerState.directoryContents = new Map([['/folder', []]])
     mockExplorerState.searchQuery = 'term'
     mockExplorerState.searchLoading = true
 
@@ -308,15 +308,15 @@ describe('FileExplorer', () => {
   })
 
   it('keeps tabs visible and selectable while loading continues', () => {
-    mockExplorerState.rootPath = '/project'
-    mockExplorerState.directoryContents = new Map([['/project', []]])
+    mockExplorerState.rootPath = '/folder'
+    mockExplorerState.directoryContents = new Map([['/folder', []]])
     mockExplorerState.searchQuery = 'terminal'
     mockExplorerState.searchLastCompletedQuery = 'term'
     mockExplorerState.searchResults = [{
-      filePath: '/project/src/FileExplorer.tsx',
+      filePath: '/folder/src/FileExplorer.tsx',
       matches: [{ lineNumber: 12, lineText: 'const term = createExplorerSearch();' }]
     }]
-    mockExplorerState.searchFileNameMatches = ['/project/src/term-search.ts']
+    mockExplorerState.searchFileNameMatches = ['/folder/src/term-search.ts']
     mockExplorerState.searchLoading = true
 
     render(<FileExplorer />)
@@ -331,13 +331,13 @@ describe('FileExplorer', () => {
   })
 
   it('surfaces partial-error messaging alongside current results', () => {
-    mockExplorerState.rootPath = '/project'
-    mockExplorerState.directoryContents = new Map([['/project', []]])
+    mockExplorerState.rootPath = '/folder'
+    mockExplorerState.directoryContents = new Map([['/folder', []]])
     mockExplorerState.searchQuery = 'term'
     mockExplorerState.searchLastCompletedQuery = 'term'
     mockExplorerState.searchError = 'Some files timed out'
     mockExplorerState.searchResults = [{
-      filePath: '/project/src/FileExplorer.tsx',
+      filePath: '/folder/src/FileExplorer.tsx',
       matches: [{ lineNumber: 12, lineText: 'const term = createExplorerSearch();' }]
     }]
 
@@ -349,12 +349,12 @@ describe('FileExplorer', () => {
   })
 
   it('does not show expand/collapse controls when a file has exactly three matches', () => {
-    mockExplorerState.rootPath = '/project'
-    mockExplorerState.directoryContents = new Map([['/project', []]])
+    mockExplorerState.rootPath = '/folder'
+    mockExplorerState.directoryContents = new Map([['/folder', []]])
     mockExplorerState.searchQuery = 'term'
     mockExplorerState.searchLastCompletedQuery = 'term'
     mockExplorerState.searchResults = [{
-      filePath: '/project/src/ThreeMatches.tsx',
+      filePath: '/folder/src/ThreeMatches.tsx',
       matches: [
         { lineNumber: 10, lineText: 'term first' },
         { lineNumber: 11, lineText: 'term second' },
@@ -369,12 +369,12 @@ describe('FileExplorer', () => {
   })
 
   it('shows only the first three content hits until expanded', () => {
-    mockExplorerState.rootPath = '/project'
-    mockExplorerState.directoryContents = new Map([['/project', []]])
+    mockExplorerState.rootPath = '/folder'
+    mockExplorerState.directoryContents = new Map([['/folder', []]])
     mockExplorerState.searchQuery = 'term'
     mockExplorerState.searchLastCompletedQuery = 'term'
     mockExplorerState.searchResults = [{
-      filePath: '/project/src/FileExplorer.tsx',
+      filePath: '/folder/src/FileExplorer.tsx',
       matches: [
         { lineNumber: 10, lineText: 'term first' },
         { lineNumber: 11, lineText: 'term second' },

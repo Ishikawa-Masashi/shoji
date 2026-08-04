@@ -1,13 +1,13 @@
 import { create } from 'zustand'
 import { useShallow } from 'zustand/shallow'
-import type { Snapshot } from '@/types/project'
+import type { Snapshot } from '@/types/folder'
 import type {
   PersistedSnapshot,
   PersistedSnapshotList,
   PersistedTerminal
 } from '../../shared/types/persistence.types'
 import { PersistenceKeys } from '../../shared/types/persistence.types'
-import { useProjectStore } from './project-store'
+import { useFolderStore } from './folder-store'
 import { persistenceApi } from '@/lib/api'
 
 export interface SnapshotState {
@@ -19,11 +19,11 @@ export interface SnapshotState {
   createSnapshot: (
     name: string,
     description: string | undefined,
-    projectId: string,
+    folderId: string,
     terminals: PersistedTerminal[],
     activeTerminalId: string | null
   ) => Promise<Snapshot>
-  loadSnapshots: (projectId: string) => Promise<void>
+  loadSnapshots: (folderId: string) => Promise<void>
   deleteSnapshot: (id: string) => Promise<void>
   getSnapshot: (id: string) => Promise<PersistedSnapshot | null>
   clearSnapshots: () => void
@@ -36,7 +36,7 @@ function generateId(): string {
 function persistedToSnapshot(persisted: PersistedSnapshot): Snapshot {
   return {
     id: persisted.id,
-    projectId: persisted.projectId,
+    folderId: persisted.folderId,
     name: persisted.name,
     description: persisted.description,
     createdAt: new Date(persisted.createdAt),
@@ -53,7 +53,7 @@ function snapshotToPersisted(
 ): PersistedSnapshot {
   return {
     id: snapshot.id,
-    projectId: snapshot.projectId,
+    folderId: snapshot.folderId,
     name: snapshot.name,
     description: snapshot.description,
     createdAt: snapshot.createdAt.toISOString(),
@@ -70,13 +70,13 @@ export const useSnapshotStore = create<SnapshotState>((set, get) => ({
   createSnapshot: async (
     name: string,
     description: string | undefined,
-    projectId: string,
+    folderId: string,
     terminals: PersistedTerminal[],
     activeTerminalId: string | null
   ): Promise<Snapshot> => {
     const newSnapshot: Snapshot = {
       id: generateId(),
-      projectId,
+      folderId,
       name,
       description: description || undefined,
       createdAt: new Date(),
@@ -91,7 +91,7 @@ export const useSnapshotStore = create<SnapshotState>((set, get) => ({
 
     // Persist to storage
     try {
-      const key = PersistenceKeys.snapshots(projectId)
+      const key = PersistenceKeys.snapshots(folderId)
       const existingResult = await persistenceApi.read<PersistedSnapshotList>(key)
 
       const existingSnapshots: PersistedSnapshot[] =
@@ -122,10 +122,10 @@ export const useSnapshotStore = create<SnapshotState>((set, get) => ({
     return newSnapshot
   },
 
-  loadSnapshots: async (projectId: string): Promise<void> => {
+  loadSnapshots: async (folderId: string): Promise<void> => {
     set({ isLoading: true })
 
-    const key = PersistenceKeys.snapshots(projectId)
+    const key = PersistenceKeys.snapshots(folderId)
     const result = await persistenceApi.read<PersistedSnapshotList>(key)
 
     if (result.success && result.data) {
@@ -147,7 +147,7 @@ export const useSnapshotStore = create<SnapshotState>((set, get) => ({
     }))
 
     // Update persistence
-    const key = PersistenceKeys.snapshots(snapshotToDelete.projectId)
+    const key = PersistenceKeys.snapshots(snapshotToDelete.folderId)
     const existingResult = await persistenceApi.read<PersistedSnapshotList>(key)
 
     if (existingResult.success && existingResult.data) {
@@ -165,7 +165,7 @@ export const useSnapshotStore = create<SnapshotState>((set, get) => ({
     if (!snapshot) return null
 
     // Read from persistence to get full terminal data
-    const key = PersistenceKeys.snapshots(snapshot.projectId)
+    const key = PersistenceKeys.snapshots(snapshot.folderId)
     const result = await persistenceApi.read<PersistedSnapshotList>(key)
 
     if (result.success && result.data) {
@@ -181,9 +181,9 @@ export const useSnapshotStore = create<SnapshotState>((set, get) => ({
 
 // Selectors for performance
 export function useSnapshots(): Snapshot[] {
-  const activeProjectId = useProjectStore((state) => state.activeProjectId)
+  const activeFolderId = useFolderStore((state) => state.activeFolderId)
   return useSnapshotStore(
-    useShallow((state) => state.snapshots.filter((s) => s.projectId === activeProjectId))
+    useShallow((state) => state.snapshots.filter((s) => s.folderId === activeFolderId))
   )
 }
 

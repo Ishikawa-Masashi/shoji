@@ -1,12 +1,12 @@
 export {
-  useProjectStore,
-  useActiveProject,
-  useProjects,
-  useActiveProjectId,
-  useProjectActions
-} from './project-store'
+  useFolderStore,
+  useActiveFolder,
+  useFolders,
+  useActiveFolderId,
+  useFolderActions
+} from './folder-store'
 
-export type { ProjectState } from './project-store'
+export type { FolderState } from './folder-store'
 
 export {
   useTerminalStore,

@@ -2,7 +2,7 @@ import { useEffect, useRef } from 'react'
 import { useEditorStore } from '@/stores/editor-store'
 import { persistenceApi } from '@/lib/api'
 import { useFileExplorerStore } from '@/stores/file-explorer-store'
-import { useProjectStore } from '@/stores/project-store'
+import { useFolderStore } from '@/stores/folder-store'
 import {
   useWorkspaceStore,
   findPaneById,
@@ -49,7 +49,7 @@ interface PersistedFilerTabRef {
   type: 'filer'
 }
 
-/** The transcript is stored separately, under `agent-chats/<projectId>`. */
+/** The transcript is stored separately, under `agent-chats/<folderId>`. */
 interface PersistedAgentTabRef {
   type: 'agent'
   sessionId: string
@@ -100,8 +100,8 @@ interface PersistedEditorState {
   filerCwds?: { left: string; right: string }
 }
 
-function editorStateKey(projectId: string): string {
-  return 'editor-state/' + projectId
+function editorStateKey(folderId: string): string {
+  return 'editor-state/' + folderId
 }
 
 function normalizePath(path: string): string {
@@ -245,7 +245,7 @@ function reconcilePaneTabs(root: PaneNode, openFilePaths: Set<string>): PaneNode
 // Deserialize pane tree with full tab mapping
 function deserializePaneTree(
   persisted: PersistedPaneNodeInput,
-  projectId: string
+  folderId: string
 ): PaneNode {
   if (persisted.type === 'leaf') {
     const tabs: WorkspaceTab[] = ('tabs' in persisted ? persisted.tabs : []).flatMap(
@@ -263,9 +263,9 @@ function deserializePaneTree(
         }
 
         if (tab.type === 'filer') {
-          // The filer instance is keyed by project id, restored just below with
+          // The filer instance is keyed by folder id, restored just below with
           // the cwds saved alongside this tree.
-          return [{ type: 'filer', id: filerTabId(projectId), filerId: projectId }]
+          return [{ type: 'filer', id: filerTabId(folderId), filerId: folderId }]
         }
 
         if (tab.type === 'agent') {
@@ -316,66 +316,66 @@ function deserializePaneTree(
     type: 'split',
     id: persisted.id,
     direction: persisted.direction,
-    children: persisted.children.map((child) => deserializePaneTree(child, projectId)),
+    children: persisted.children.map((child) => deserializePaneTree(child, folderId)),
     sizes: persisted.sizes
   }
 }
 
-export function useEditorPersistence(projectId: string): void {
+export function useEditorPersistence(folderId: string): void {
   const isRestoringRef = useRef(false)
-  const prevProjectIdRef = useRef('')
+  const prevFolderIdRef = useRef('')
   const restoreRunIdRef = useRef(0)
 
-  // Restore state when project changes
+  // Restore state when folder changes
   useEffect(() => {
-    if (!projectId || projectId === prevProjectIdRef.current) return
-    const oldProjectId = prevProjectIdRef.current
-    prevProjectIdRef.current = projectId
+    if (!folderId || folderId === prevFolderIdRef.current) return
+    const oldFolderId = prevFolderIdRef.current
+    prevFolderIdRef.current = folderId
 
     const restoreRunId = ++restoreRunIdRef.current
     let cancelled = false
     const isStale = (): boolean => {
-      return cancelled || restoreRunIdRef.current !== restoreRunId || prevProjectIdRef.current !== projectId
+      return cancelled || restoreRunIdRef.current !== restoreRunId || prevFolderIdRef.current !== folderId
     }
 
     async function restore(): Promise<void> {
       isRestoringRef.current = true
       try {
-        // Persist old project state before clearing
-        if (oldProjectId) {
-          persistState(oldProjectId)
+        // Persist old folder state before clearing
+        if (oldFolderId) {
+          persistState(oldFolderId)
         }
 
         // Clear editor files (in-memory state), but defer workspace pane reset
         // until we know the destination layout to avoid a flash of empty pane.
         useEditorStore.getState().clearAllFiles()
 
-        // Read new project's persisted state
+        // Read new folder's persisted state
         const result = await persistenceApi.read<PersistedEditorState>(
-          editorStateKey(projectId)
+          editorStateKey(folderId)
         )
 
         if (isStale()) {
           return
         }
 
-        const rootPath = useProjectStore
+        const rootPath = useFolderStore
           .getState()
-          .projects.find((project) => project.id === projectId)?.path
+          .folders.find((folder) => folder.id === folderId)?.path
 
         if (!result.success || !result.data) {
           // No persisted state — reset to single empty pane
           useWorkspaceStore.getState().resetLayout()
           if (rootPath) {
-            // Initialize the filer at the project root
-            void useFilerStore.getState().createFiler(projectId, rootPath)
+            // Initialize the filer at the folder root
+            void useFilerStore.getState().createFiler(folderId, rootPath)
           }
           return
         }
 
         const persisted = result.data
 
-        // Restore expanded dirs for this project root
+        // Restore expanded dirs for this folder root
         const explorerStore = useFileExplorerStore.getState()
 
         const filteredExpandedDirs = filterExpandedDirsByRoot(persisted.expandedDirs, rootPath)
@@ -383,10 +383,10 @@ export function useEditorPersistence(projectId: string): void {
 
         // Restore the filer with its last working directories.
         // createFiler is a no-op when the instance already exists, so switching
-        // back to a project keeps its in-memory cursor and marks.
+        // back to a folder keeps its in-memory cursor and marks.
         if (rootPath) {
           void useFilerStore.getState().createFiler(
-            projectId,
+            folderId,
             persisted.filerCwds?.left ?? rootPath,
             persisted.filerCwds?.right ?? rootPath
           )
@@ -435,10 +435,10 @@ export function useEditorPersistence(projectId: string): void {
 
         // Restore pane layout — single atomic setState replaces the old tree
         if (persisted.paneLayout) {
-          const restoredTree = deserializePaneTree(persisted.paneLayout, projectId)
+          const restoredTree = deserializePaneTree(persisted.paneLayout, folderId)
           const openFilePaths = new Set(useEditorStore.getState().openFiles.keys())
           const cleanTree = reconcilePaneTabs(restoredTree, openFilePaths)
-          useWorkspaceStore.getState().loadProjectWorkspace(cleanTree, persisted.activePaneId)
+          useWorkspaceStore.getState().loadFolderWorkspace(cleanTree, persisted.activePaneId)
         } else {
           // Legacy fallback: build a fresh layout with editor tabs
           useWorkspaceStore.getState().resetLayout()
@@ -463,11 +463,11 @@ export function useEditorPersistence(projectId: string): void {
     return () => {
       cancelled = true
     }
-  }, [projectId])
+  }, [folderId])
 
   // Save state on changes (debounced) - coalesced across all store subscriptions
   useEffect(() => {
-    if (!projectId) return
+    if (!folderId) return
 
     let persistTimeoutId: ReturnType<typeof setTimeout> | null = null
 
@@ -475,7 +475,7 @@ export function useEditorPersistence(projectId: string): void {
       if (isRestoringRef.current) return
       if (persistTimeoutId) clearTimeout(persistTimeoutId)
       persistTimeoutId = setTimeout(() => {
-        persistState(projectId)
+        persistState(folderId)
       }, 500)
     }
 
@@ -495,8 +495,8 @@ export function useEditorPersistence(projectId: string): void {
       if (state.filers === prevState.filers) return
       // Only the cwds are persisted — skip cursor/mark/sort-only mutations so
       // keyboard navigation doesn't keep re-arming the persistence debounce.
-      const next = state.filers.get(projectId)
-      const prev = prevState.filers.get(projectId)
+      const next = state.filers.get(folderId)
+      const prev = prevState.filers.get(folderId)
       if (next?.left.cwd !== prev?.left.cwd || next?.right.cwd !== prev?.right.cwd) {
         schedulePersist()
       }
@@ -510,10 +510,10 @@ export function useEditorPersistence(projectId: string): void {
       unsubFilers()
       if (persistTimeoutId) clearTimeout(persistTimeoutId)
     }
-  }, [projectId])
+  }, [folderId])
 }
 
-export function persistState(projectId: string): void {
+export function persistState(folderId: string): void {
   const editorState = useEditorStore.getState()
   const explorerState = useFileExplorerStore.getState()
   const workspaceState = useWorkspaceStore.getState()
@@ -548,11 +548,11 @@ export function persistState(projectId: string): void {
     activePaneId: workspaceState.activePaneId
   }
 
-  // The filer instance is keyed by project id
-  const filer = useFilerStore.getState().filers.get(projectId)
+  // The filer instance is keyed by folder id
+  const filer = useFilerStore.getState().filers.get(folderId)
   if (filer) {
     data.filerCwds = { left: filer.left.cwd, right: filer.right.cwd }
   }
 
-  persistenceApi.writeDebounced(editorStateKey(projectId), data)
+  persistenceApi.writeDebounced(editorStateKey(folderId), data)
 }

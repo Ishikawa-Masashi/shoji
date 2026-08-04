@@ -22,7 +22,7 @@ function createTauriDialogApi(): DialogApi {
         const selected = await open({
           directory: true,
           multiple: false,
-          title: 'Select Project Folder'
+          title: 'Select Folder Folder'
         })
         if (!selected) {
           return { success: false, error: 'No directory selected', code: 'CANCELLED' }

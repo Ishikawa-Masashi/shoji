@@ -1,8 +1,8 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest'
 import { render, screen, fireEvent, waitFor, within } from '@testing-library/react'
 import { MemoryRouter } from 'react-router-dom'
-import { ProjectSidebar } from './ProjectSidebar'
-import type { Project } from '@/types/project'
+import { FolderSidebar } from './FolderSidebar'
+import type { Folder } from '@/types/folder'
 
 const { mockGetAvailableShells } = vi.hoisted(() => ({
   mockGetAvailableShells: vi.fn()
@@ -35,36 +35,36 @@ beforeEach(() => {
   })
 })
 
-const mockProjects: Project[] = [
-  { id: '1', name: 'Project One', color: 'blue', gitBranch: 'main' },
-  { id: '2', name: 'Project Two', color: 'green', gitBranch: 'develop' }
+const mockFolders: Folder[] = [
+  { id: '1', name: 'Folder One', color: 'blue', gitBranch: 'main' },
+  { id: '2', name: 'Folder Two', color: 'green', gitBranch: 'develop' }
 ]
 
 const defaultProps = {
-  projects: mockProjects,
-  activeProjectId: '1',
-  onSelectProject: vi.fn(),
-  onUpdateProject: vi.fn(),
-  onDeleteProject: vi.fn(),
-  onArchiveProject: vi.fn(),
-  onRestoreProject: vi.fn(),
-  onReorderProjects: vi.fn()
+  folders: mockFolders,
+  activeFolderId: '1',
+  onSelectFolder: vi.fn(),
+  onUpdateFolder: vi.fn(),
+  onDeleteFolder: vi.fn(),
+  onArchiveFolder: vi.fn(),
+  onRestoreFolder: vi.fn(),
+  onReorderFolders: vi.fn()
 }
 
 const renderWithRouter = (props = {}) => {
   return render(
     <MemoryRouter>
-      <ProjectSidebar {...defaultProps} {...props} />
+      <FolderSidebar {...defaultProps} {...props} />
     </MemoryRouter>
   )
 }
 
-describe('ProjectSidebar Context Menu', () => {
+describe('FolderSidebar Context Menu', () => {
   it('should open context menu on right-click', () => {
     renderWithRouter()
 
-    const projectItem = screen.getByText('Project One')
-    fireEvent.contextMenu(projectItem)
+    const folderItem = screen.getByText('Folder One')
+    fireEvent.contextMenu(folderItem)
 
     expect(screen.getByText('Rename')).toBeInTheDocument()
     expect(screen.getByText('Change Color')).toBeInTheDocument()
@@ -75,8 +75,8 @@ describe('ProjectSidebar Context Menu', () => {
   it('should close context menu on escape', async () => {
     renderWithRouter()
 
-    const projectItem = screen.getByText('Project One')
-    fireEvent.contextMenu(projectItem)
+    const folderItem = screen.getByText('Folder One')
+    fireEvent.contextMenu(folderItem)
 
     expect(screen.getByText('Rename')).toBeInTheDocument()
 
@@ -90,39 +90,39 @@ describe('ProjectSidebar Context Menu', () => {
   it('should start inline editing when Rename is clicked', async () => {
     renderWithRouter()
 
-    const projectItem = screen.getByText('Project One')
-    fireEvent.contextMenu(projectItem)
+    const folderItem = screen.getByText('Folder One')
+    fireEvent.contextMenu(folderItem)
 
     fireEvent.click(screen.getByText('Rename'))
 
     await waitFor(() => {
       const input = screen.getByRole('textbox')
       expect(input).toBeInTheDocument()
-      expect(input).toHaveValue('Project One')
+      expect(input).toHaveValue('Folder One')
     })
   })
 
   it('should save rename on Enter key', async () => {
-    const onUpdateProject = vi.fn()
-    renderWithRouter({ onUpdateProject })
+    const onUpdateFolder = vi.fn()
+    renderWithRouter({ onUpdateFolder })
 
-    const projectItem = screen.getByText('Project One')
-    fireEvent.contextMenu(projectItem)
+    const folderItem = screen.getByText('Folder One')
+    fireEvent.contextMenu(folderItem)
     fireEvent.click(screen.getByText('Rename'))
 
     const input = await screen.findByRole('textbox')
-    fireEvent.change(input, { target: { value: 'New Project Name' } })
+    fireEvent.change(input, { target: { value: 'New Folder Name' } })
     fireEvent.keyDown(input, { key: 'Enter' })
 
-    expect(onUpdateProject).toHaveBeenCalledWith('1', { name: 'New Project Name' })
+    expect(onUpdateFolder).toHaveBeenCalledWith('1', { name: 'New Folder Name' })
   })
 
   it('should cancel rename on Escape key', async () => {
-    const onUpdateProject = vi.fn()
-    renderWithRouter({ onUpdateProject })
+    const onUpdateFolder = vi.fn()
+    renderWithRouter({ onUpdateFolder })
 
-    const projectItem = screen.getByText('Project One')
-    fireEvent.contextMenu(projectItem)
+    const folderItem = screen.getByText('Folder One')
+    fireEvent.contextMenu(folderItem)
     fireEvent.click(screen.getByText('Rename'))
 
     const input = await screen.findByRole('textbox')
@@ -132,43 +132,43 @@ describe('ProjectSidebar Context Menu', () => {
     await waitFor(() => {
       expect(screen.queryByRole('textbox')).not.toBeInTheDocument()
     })
-    expect(onUpdateProject).not.toHaveBeenCalled()
+    expect(onUpdateFolder).not.toHaveBeenCalled()
   })
 
-  it('should call onArchiveProject when Archive is clicked', () => {
-    const onArchiveProject = vi.fn()
-    renderWithRouter({ onArchiveProject })
+  it('should call onArchiveFolder when Archive is clicked', () => {
+    const onArchiveFolder = vi.fn()
+    renderWithRouter({ onArchiveFolder })
 
-    const projectItem = screen.getByText('Project One')
-    fireEvent.contextMenu(projectItem)
+    const folderItem = screen.getByText('Folder One')
+    fireEvent.contextMenu(folderItem)
     fireEvent.click(screen.getByText('Archive'))
 
-    expect(onArchiveProject).toHaveBeenCalledWith('1')
+    expect(onArchiveFolder).toHaveBeenCalledWith('1')
   })
 
   it('should show delete confirmation dialog when Delete is clicked', async () => {
     renderWithRouter()
 
-    const projectItem = screen.getByText('Project One')
-    fireEvent.contextMenu(projectItem)
+    const folderItem = screen.getByText('Folder One')
+    fireEvent.contextMenu(folderItem)
     fireEvent.click(screen.getByText('Delete'))
 
     await waitFor(() => {
-      expect(screen.getByText('Delete Project')).toBeInTheDocument()
+      expect(screen.getByText('Delete Folder')).toBeInTheDocument()
       expect(screen.getByText(/Are you sure you want to delete/)).toBeInTheDocument()
     })
   })
 
-  it('should call onDeleteProject when delete is confirmed', async () => {
-    const onDeleteProject = vi.fn()
-    renderWithRouter({ onDeleteProject })
+  it('should call onDeleteFolder when delete is confirmed', async () => {
+    const onDeleteFolder = vi.fn()
+    renderWithRouter({ onDeleteFolder })
 
-    const projectItem = screen.getByText('Project One')
-    fireEvent.contextMenu(projectItem)
+    const folderItem = screen.getByText('Folder One')
+    fireEvent.contextMenu(folderItem)
     fireEvent.click(screen.getByText('Delete'))
 
     await waitFor(() => {
-      expect(screen.getByText('Delete Project')).toBeInTheDocument()
+      expect(screen.getByText('Delete Folder')).toBeInTheDocument()
     })
 
     // Click the Delete button in the confirmation dialog
@@ -176,34 +176,34 @@ describe('ProjectSidebar Context Menu', () => {
     const confirmButton = confirmButtons[confirmButtons.length - 1]
     fireEvent.click(confirmButton)
 
-    expect(onDeleteProject).toHaveBeenCalledWith('1')
+    expect(onDeleteFolder).toHaveBeenCalledWith('1')
   })
 
   it('should close delete dialog when cancelled', async () => {
-    const onDeleteProject = vi.fn()
-    renderWithRouter({ onDeleteProject })
+    const onDeleteFolder = vi.fn()
+    renderWithRouter({ onDeleteFolder })
 
-    const projectItem = screen.getByText('Project One')
-    fireEvent.contextMenu(projectItem)
+    const folderItem = screen.getByText('Folder One')
+    fireEvent.contextMenu(folderItem)
     fireEvent.click(screen.getByText('Delete'))
 
     await waitFor(() => {
-      expect(screen.getByText('Delete Project')).toBeInTheDocument()
+      expect(screen.getByText('Delete Folder')).toBeInTheDocument()
     })
 
     fireEvent.click(screen.getByText('Cancel'))
 
     await waitFor(() => {
-      expect(screen.queryByText('Delete Project')).not.toBeInTheDocument()
+      expect(screen.queryByText('Delete Folder')).not.toBeInTheDocument()
     })
-    expect(onDeleteProject).not.toHaveBeenCalled()
+    expect(onDeleteFolder).not.toHaveBeenCalled()
   })
 
   it('should open color picker when Change Color is clicked', async () => {
     renderWithRouter()
 
-    const projectItem = screen.getByText('Project One')
-    fireEvent.contextMenu(projectItem)
+    const folderItem = screen.getByText('Folder One')
+    fireEvent.contextMenu(folderItem)
     fireEvent.click(screen.getByText('Change Color'))
 
     await waitFor(() => {
@@ -212,37 +212,37 @@ describe('ProjectSidebar Context Menu', () => {
   })
 })
 
-describe('ProjectSidebar', () => {
-  it('should render project list', () => {
+describe('FolderSidebar', () => {
+  it('should render folder list', () => {
     renderWithRouter()
 
-    expect(screen.getByText('Project One')).toBeInTheDocument()
-    expect(screen.getByText('Project Two')).toBeInTheDocument()
+    expect(screen.getByText('Folder One')).toBeInTheDocument()
+    expect(screen.getByText('Folder Two')).toBeInTheDocument()
   })
 
-  it('should render project avatars with first letter', () => {
+  it('should render folder avatars with first letter', () => {
     renderWithRouter()
 
-    const activeProjectsContainer = screen.getByTestId('active-projects-container')
-    const avatars = within(activeProjectsContainer).getAllByTestId('project-avatar-letter')
+    const activeFoldersContainer = screen.getByTestId('active-folders-container')
+    const avatars = within(activeFoldersContainer).getAllByTestId('folder-avatar-letter')
     const letters = avatars.map((avatar) => avatar.textContent)
 
-    expect(letters).toStrictEqual(['P', 'P'])
+    expect(letters).toStrictEqual(['F', 'F'])
   })
 
-  it('should call onSelectProject when project is clicked', () => {
-    const onSelectProject = vi.fn()
-    renderWithRouter({ onSelectProject })
+  it('should call onSelectFolder when folder is clicked', () => {
+    const onSelectFolder = vi.fn()
+    renderWithRouter({ onSelectFolder })
 
-    fireEvent.click(screen.getByText('Project Two'))
+    fireEvent.click(screen.getByText('Folder Two'))
 
-    expect(onSelectProject).toHaveBeenCalledWith('2')
+    expect(onSelectFolder).toHaveBeenCalledWith('2')
   })
 
-  it('should show empty state when no projects', () => {
-    renderWithRouter({ projects: [] })
+  it('should show empty state when no folders', () => {
+    renderWithRouter({ folders: [] })
 
-    expect(screen.getByText('No projects yet')).toBeInTheDocument()
+    expect(screen.getByText('No folders yet')).toBeInTheDocument()
   })
 
   it('should not render removed navigation items', () => {
@@ -263,113 +263,113 @@ describe('ProjectSidebar', () => {
     expect(screen.queryByText('Import Config')).not.toBeInTheDocument()
   })
 
-  it('should handle project with empty name gracefully', () => {
-    const projectsWithEmptyName: Project[] = [
+  it('should handle folder with empty name gracefully', () => {
+    const foldersWithEmptyName: Folder[] = [
       { id: '1', name: '', color: 'blue', gitBranch: 'main' }
     ]
-    renderWithRouter({ projects: projectsWithEmptyName })
+    renderWithRouter({ folders: foldersWithEmptyName })
 
     // Should show fallback character '?' for empty name
-    const avatar = screen.getByTestId('project-avatar-letter')
+    const avatar = screen.getByTestId('folder-avatar-letter')
     expect(avatar).toHaveTextContent('?')
   })
 
-  it('should extract first alphabetic character for emoji project names', () => {
-    const projectsWithEmoji: Project[] = [
+  it('should extract first alphabetic character for emoji folder names', () => {
+    const foldersWithEmoji: Folder[] = [
       { id: '1', name: '🚀Rocket', color: 'blue', gitBranch: 'main' }
     ]
-    renderWithRouter({ projects: projectsWithEmoji })
+    renderWithRouter({ folders: foldersWithEmoji })
 
     // Should extract 'R' from Rocket, not the emoji
-    const avatar = screen.getByTestId('project-avatar-letter')
+    const avatar = screen.getByTestId('folder-avatar-letter')
     expect(avatar).toHaveTextContent('R')
   })
 
-  it('should preserve emoji-only project names in avatar fallback', () => {
-    const projectsWithEmojiOnlyName: Project[] = [
+  it('should preserve emoji-only folder names in avatar fallback', () => {
+    const foldersWithEmojiOnlyName: Folder[] = [
       { id: '1', name: '🚀', color: 'blue', gitBranch: 'main' }
     ]
-    renderWithRouter({ projects: projectsWithEmojiOnlyName })
+    renderWithRouter({ folders: foldersWithEmojiOnlyName })
 
     // Should keep full emoji grapheme as fallback, not a surrogate fragment
-    const avatar = screen.getByTestId('project-avatar-letter')
+    const avatar = screen.getByTestId('folder-avatar-letter')
     expect(avatar).toHaveTextContent('🚀')
   })
 })
 
-describe('ProjectSidebar Archived Projects', () => {
-  const projectsWithArchived: Project[] = [
-    { id: '1', name: 'Active Project', color: 'blue', gitBranch: 'main' },
-    { id: '2', name: 'Archived Project', color: 'green', gitBranch: 'develop', isArchived: true }
+describe('FolderSidebar Archived Folders', () => {
+  const foldersWithArchived: Folder[] = [
+    { id: '1', name: 'Active Folder', color: 'blue', gitBranch: 'main' },
+    { id: '2', name: 'Archived Folder', color: 'green', gitBranch: 'develop', isArchived: true }
   ]
 
-  it('should show archived section toggle when there are archived projects', () => {
-    renderWithRouter({ projects: projectsWithArchived })
+  it('should show archived section toggle when there are archived folders', () => {
+    renderWithRouter({ folders: foldersWithArchived })
 
     expect(screen.getByText(/Archived \(1\)/)).toBeInTheDocument()
   })
 
-  it('should not show archived projects by default', () => {
-    renderWithRouter({ projects: projectsWithArchived })
+  it('should not show archived folders by default', () => {
+    renderWithRouter({ folders: foldersWithArchived })
 
-    expect(screen.getByText('Active Project')).toBeInTheDocument()
-    expect(screen.queryByText('Archived Project')).not.toBeInTheDocument()
+    expect(screen.getByText('Active Folder')).toBeInTheDocument()
+    expect(screen.queryByText('Archived Folder')).not.toBeInTheDocument()
   })
 
-  it('should show archived projects when toggle is clicked', async () => {
-    renderWithRouter({ projects: projectsWithArchived })
+  it('should show archived folders when toggle is clicked', async () => {
+    renderWithRouter({ folders: foldersWithArchived })
 
     fireEvent.click(screen.getByText(/Archived \(1\)/))
 
     await waitFor(() => {
-      expect(screen.getByText('Archived Project')).toBeInTheDocument()
+      expect(screen.getByText('Archived Folder')).toBeInTheDocument()
     })
   })
 
-  it('should show Restore option in context menu for archived projects', async () => {
-    renderWithRouter({ projects: projectsWithArchived })
+  it('should show Restore option in context menu for archived folders', async () => {
+    renderWithRouter({ folders: foldersWithArchived })
 
     // Expand archived section
     fireEvent.click(screen.getByText(/Archived \(1\)/))
 
     await waitFor(() => {
-      expect(screen.getByText('Archived Project')).toBeInTheDocument()
+      expect(screen.getByText('Archived Folder')).toBeInTheDocument()
     })
 
-    // Right-click on archived project
-    fireEvent.contextMenu(screen.getByText('Archived Project'))
+    // Right-click on archived folder
+    fireEvent.contextMenu(screen.getByText('Archived Folder'))
 
     expect(screen.getByText('Restore')).toBeInTheDocument()
     expect(screen.queryByText('Rename')).not.toBeInTheDocument()
     expect(screen.queryByText('Archive')).not.toBeInTheDocument()
   })
 
-  it('should call onRestoreProject when Restore is clicked', async () => {
-    const onRestoreProject = vi.fn()
-    renderWithRouter({ projects: projectsWithArchived, onRestoreProject })
+  it('should call onRestoreFolder when Restore is clicked', async () => {
+    const onRestoreFolder = vi.fn()
+    renderWithRouter({ folders: foldersWithArchived, onRestoreFolder })
 
     // Expand archived section
     fireEvent.click(screen.getByText(/Archived \(1\)/))
 
     await waitFor(() => {
-      expect(screen.getByText('Archived Project')).toBeInTheDocument()
+      expect(screen.getByText('Archived Folder')).toBeInTheDocument()
     })
 
-    // Right-click on archived project and click Restore
-    fireEvent.contextMenu(screen.getByText('Archived Project'))
+    // Right-click on archived folder and click Restore
+    fireEvent.contextMenu(screen.getByText('Archived Folder'))
     fireEvent.click(screen.getByText('Restore'))
 
-    expect(onRestoreProject).toHaveBeenCalledWith('2')
+    expect(onRestoreFolder).toHaveBeenCalledWith('2')
   })
 
-  it('should not show archived section when there are no archived projects', () => {
-    renderWithRouter({ projects: mockProjects })
+  it('should not show archived section when there are no archived folders', () => {
+    renderWithRouter({ folders: mockFolders })
 
     expect(screen.queryByText(/Archived/)).not.toBeInTheDocument()
   })
 })
 
-describe('ProjectSidebar Default Shell Submenu', () => {
+describe('FolderSidebar Default Shell Submenu', () => {
   it('should show Set Default Shell menu item with submenu', async () => {
     renderWithRouter()
 
@@ -378,25 +378,25 @@ describe('ProjectSidebar Default Shell Submenu', () => {
       expect(mockGetAvailableShells).toHaveBeenCalled()
     })
 
-    const projectItem = screen.getByText('Project One')
-    fireEvent.contextMenu(projectItem)
+    const folderItem = screen.getByText('Folder One')
+    fireEvent.contextMenu(folderItem)
 
     await waitFor(() => {
       expect(screen.getByText('Set Default Shell')).toBeInTheDocument()
     })
   })
 
-  it('should call onUpdateProject when shell is selected from submenu', async () => {
-    const onUpdateProject = vi.fn()
-    renderWithRouter({ onUpdateProject })
+  it('should call onUpdateFolder when shell is selected from submenu', async () => {
+    const onUpdateFolder = vi.fn()
+    renderWithRouter({ onUpdateFolder })
 
     // Wait for shells to be fetched
     await waitFor(() => {
       expect(mockGetAvailableShells).toHaveBeenCalled()
     })
 
-    const projectItem = screen.getByText('Project One')
-    fireEvent.contextMenu(projectItem)
+    const folderItem = screen.getByText('Folder One')
+    fireEvent.contextMenu(folderItem)
 
     // Hover over Set Default Shell to show submenu
     const shellMenuItem = await screen.findByText('Set Default Shell')
@@ -408,6 +408,6 @@ describe('ProjectSidebar Default Shell Submenu', () => {
     })
     fireEvent.click(screen.getByText('Zsh'))
 
-    expect(onUpdateProject).toHaveBeenCalledWith('1', { defaultShell: '/usr/bin/zsh' })
+    expect(onUpdateFolder).toHaveBeenCalledWith('1', { defaultShell: '/usr/bin/zsh' })
   })
 })

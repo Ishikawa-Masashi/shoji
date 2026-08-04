@@ -13,10 +13,10 @@ vi.mock('@/lib/api', () => ({
   persistenceApi: mockPersistence
 }))
 
-// Mock the project store
-vi.mock('./project-store', () => ({
-  useProjectStore: vi.fn((selector) => {
-    const state = { activeProjectId: 'test-project-1' }
+// Mock the folder store
+vi.mock('./folder-store', () => ({
+  useFolderStore: vi.fn((selector) => {
+    const state = { activeFolderId: 'test-folder-1' }
     return selector(state)
   })
 }))
@@ -75,7 +75,7 @@ describe('snapshot-store', () => {
         snapshot = await result.current.createSnapshot(
           'Test Snapshot',
           'A test description',
-          'project-123',
+          'folder-123',
           [
             { id: 'term-1', name: 'Terminal 1', shell: 'powershell', cwd: '/home' }
           ],
@@ -86,7 +86,7 @@ describe('snapshot-store', () => {
       expect(snapshot!).toBeDefined()
       expect(snapshot!.name).toBe('Test Snapshot')
       expect(snapshot!.description).toBe('A test description')
-      expect(snapshot!.projectId).toBe('project-123')
+      expect(snapshot!.folderId).toBe('folder-123')
       expect(snapshot!.paneCount).toBe(1)
       expect(snapshot!.createdAt).toBeInstanceOf(Date)
       expect(snapshot!.id).toMatch(/^\d+-[a-z0-9]+$/)
@@ -103,7 +103,7 @@ describe('snapshot-store', () => {
         await actionsResult.current.createSnapshot(
           'Optimistic Snapshot',
           undefined,
-          'project-123',
+          'folder-123',
           [],
           null
         )
@@ -128,7 +128,7 @@ describe('snapshot-store', () => {
           await actionsResult.current.createSnapshot(
             'Failed Snapshot',
             undefined,
-            'project-123',
+            'folder-123',
             [],
             null
           )
@@ -149,7 +149,7 @@ describe('snapshot-store', () => {
         await result.current.createSnapshot(
           'Persisted Snapshot',
           'desc',
-          'project-456',
+          'folder-456',
           [{ id: 't1', name: 'T1', shell: 'bash' }],
           't1'
         )
@@ -157,13 +157,13 @@ describe('snapshot-store', () => {
 
       expect(mockPersistence.write).toHaveBeenCalledTimes(1)
       expect(mockPersistence.write).toHaveBeenCalledWith(
-        'snapshots/project-456',
+        'snapshots/folder-456',
         expect.objectContaining({
           snapshots: expect.arrayContaining([
             expect.objectContaining({
               name: 'Persisted Snapshot',
               description: 'desc',
-              projectId: 'project-456',
+              folderId: 'folder-456',
               terminals: [{ id: 't1', name: 'T1', shell: 'bash' }],
               activeTerminalId: 't1'
             })
@@ -176,7 +176,7 @@ describe('snapshot-store', () => {
     it('should append to existing snapshots', async () => {
       const existingSnapshot = {
         id: 'existing-1',
-        projectId: 'project-789',
+        folderId: 'folder-789',
         name: 'Existing',
         createdAt: '2026-01-01T00:00:00.000Z',
         terminals: [],
@@ -198,14 +198,14 @@ describe('snapshot-store', () => {
         await result.current.createSnapshot(
           'New Snapshot',
           undefined,
-          'project-789',
+          'folder-789',
           [],
           null
         )
       })
 
       expect(mockPersistence.write).toHaveBeenCalledWith(
-        'snapshots/project-789',
+        'snapshots/folder-789',
         expect.objectContaining({
           snapshots: expect.arrayContaining([
             expect.objectContaining({ name: 'New Snapshot' }),
@@ -230,7 +230,7 @@ describe('snapshot-store', () => {
       // Start loading
       let loadPromise: Promise<void>
       act(() => {
-        loadPromise = actionsResult.current.loadSnapshots('project-1')
+        loadPromise = actionsResult.current.loadSnapshots('folder-1')
       })
 
       expect(loadingResult.current).toBe(true)
@@ -249,7 +249,7 @@ describe('snapshot-store', () => {
         snapshots: [
           {
             id: 'snap-1',
-            projectId: 'project-1',
+            folderId: 'folder-1',
             name: 'Loaded Snapshot',
             createdAt: '2026-01-10T12:00:00.000Z',
             terminals: [{ id: 't1', name: 'T1', shell: 'zsh' }],
@@ -269,7 +269,7 @@ describe('snapshot-store', () => {
       const { result: storeResult } = renderHook(() => useSnapshotStore())
 
       await act(async () => {
-        await actionsResult.current.loadSnapshots('project-1')
+        await actionsResult.current.loadSnapshots('folder-1')
       })
 
       expect(storeResult.current.snapshots).toHaveLength(1)
@@ -286,7 +286,7 @@ describe('snapshot-store', () => {
       const { result: storeResult } = renderHook(() => useSnapshotStore())
 
       await act(async () => {
-        await actionsResult.current.loadSnapshots('empty-project')
+        await actionsResult.current.loadSnapshots('empty-folder')
       })
 
       expect(storeResult.current.snapshots).toEqual([])
@@ -307,7 +307,7 @@ describe('snapshot-store', () => {
         const snapshot = await actionsResult.current.createSnapshot(
           'To Delete',
           undefined,
-          'project-del',
+          'folder-del',
           [],
           null
         )
@@ -323,7 +323,7 @@ describe('snapshot-store', () => {
           snapshots: [
             {
               id: snapshotId!,
-              projectId: 'project-del',
+              folderId: 'folder-del',
               name: 'To Delete',
               createdAt: new Date().toISOString(),
               terminals: [],
@@ -355,35 +355,35 @@ describe('snapshot-store', () => {
   })
 
   describe('useSnapshots selector', () => {
-    it('should filter snapshots by active project', async () => {
+    it('should filter snapshots by active folder', async () => {
       mockPersistence.read.mockResolvedValue({ success: false })
       mockPersistence.write.mockResolvedValue({ success: true })
 
       const { result: actionsResult } = renderHook(() => useSnapshotActions())
 
-      // Create snapshots for different projects
+      // Create snapshots for different folders
       await act(async () => {
         await actionsResult.current.createSnapshot(
-          'Project 1 Snap',
+          'Folder 1 Snap',
           undefined,
-          'test-project-1',
+          'test-folder-1',
           [],
           null
         )
         await actionsResult.current.createSnapshot(
-          'Other Project Snap',
+          'Other Folder Snap',
           undefined,
-          'other-project',
+          'other-folder',
           [],
           null
         )
       })
 
-      // useSnapshots filters by activeProjectId which is mocked to 'test-project-1'
+      // useSnapshots filters by activeFolderId which is mocked to 'test-folder-1'
       const { result: filteredResult } = renderHook(() => useSnapshots())
 
       expect(filteredResult.current).toHaveLength(1)
-      expect(filteredResult.current[0].name).toBe('Project 1 Snap')
+      expect(filteredResult.current[0].name).toBe('Folder 1 Snap')
     })
   })
 
@@ -400,7 +400,7 @@ describe('snapshot-store', () => {
         const snapshot = await actionsResult.current.createSnapshot(
           'Test Snapshot',
           'Description',
-          'project-get',
+          'folder-get',
           [{ id: 't1', name: 'Terminal 1', shell: 'bash', cwd: '/home' }],
           't1'
         )
@@ -414,7 +414,7 @@ describe('snapshot-store', () => {
           snapshots: [
             {
               id: snapshotId!,
-              projectId: 'project-get',
+              folderId: 'folder-get',
               name: 'Test Snapshot',
               description: 'Description',
               createdAt: new Date().toISOString(),
@@ -462,7 +462,7 @@ describe('snapshot-store', () => {
         const snapshot = await actionsResult.current.createSnapshot(
           'Missing Snapshot',
           undefined,
-          'project-missing',
+          'folder-missing',
           [],
           null
         )

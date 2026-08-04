@@ -11,7 +11,7 @@ import {
   ToolActivityTrigger
 } from '@cline/ui/components/agent-chat'
 import { useAgentActions, useAgentSession } from '@/stores/agent-store'
-import { useActiveProject } from '@/stores/project-store'
+import { useActiveFolder } from '@/stores/folder-store'
 import { useAppSettings } from '@/stores/app-settings-store'
 import type { AgentApproval, AgentMessage } from '@shared/types/agent.types'
 
@@ -22,9 +22,9 @@ interface AgentPanelProps {
 }
 
 export function AgentPanel({ sessionId, isVisible }: AgentPanelProps): React.JSX.Element {
-  // The agent's tools are confined to the open project, not to wherever the app
+  // The agent's tools are confined to the open folder, not to wherever the app
   // process happens to be running.
-  const workspaceRoot = useActiveProject()?.path ?? ''
+  const workspaceRoot = useActiveFolder()?.path ?? ''
   const { agentProvider: provider, agentModel: model } = useAppSettings()
   const { messages, isRunning, approvals } = useAgentSession(sessionId)
   const { send, abort, approve, release } = useAgentActions()
@@ -75,11 +75,11 @@ export function AgentPanel({ sessionId, isVisible }: AgentPanelProps): React.JSX
             {messages.length === 0 ? (
               <ConversationEmptyState
                 icon={<Sparkles size={18} className="text-primary" />}
-                title={workspaceRoot ? 'Ask about this workspace' : 'No project open'}
+                title={workspaceRoot ? 'Ask about this workspace' : 'No folder open'}
                 description={
                   workspaceRoot
-                    ? 'The agent reads and edits files in the open project, and asks before it writes or runs anything.'
-                    : 'Open a project with a folder on disk to use the agent.'
+                    ? 'The agent reads and edits files in the open folder, and asks before it writes or runs anything.'
+                    : 'Open a folder with a folder on disk to use the agent.'
                 }
               />
             ) : (

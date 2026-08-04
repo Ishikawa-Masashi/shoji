@@ -1,5 +1,5 @@
-import { Server, GitBranch, Folder, Bell, Pencil, Plus, FileQuestion, Download } from 'lucide-react'
-import type { Project } from '@/types/project'
+import { Server, GitBranch, Folder as FolderIcon, Bell, Pencil, Plus, FileQuestion, Download } from 'lucide-react'
+import type { Folder } from '@/types/folder'
 import { statusBarColors } from '@/lib/colors'
 import { cn } from '@/lib/utils'
 import { useActiveTerminal } from '@/stores/terminal-store'
@@ -16,11 +16,11 @@ import { useUpdateDownloaded, useUpdateVersion } from '@/stores/updater-store'
 import { usePendingChordLabel } from '@/stores/keyboard-shortcuts-store'
 
 interface StatusBarProps {
-  project: Project | undefined
+  folder: Folder | undefined
 }
 
-export function StatusBar({ project }: StatusBarProps): React.JSX.Element {
-  const bgColor = project ? statusBarColors[project.color] : 'bg-status-bar'
+export function StatusBar({ folder }: StatusBarProps): React.JSX.Element {
+  const bgColor = folder ? statusBarColors[folder.color] : 'bg-status-bar'
   // A chord in progress swallows keystrokes; without this the app just looks
   // unresponsive.
   const pendingChordLabel = usePendingChordLabel()
@@ -37,12 +37,12 @@ export function StatusBar({ project }: StatusBarProps): React.JSX.Element {
   const updateDownloaded = useUpdateDownloaded()
   const updateVersion = useUpdateVersion()
 
-  // Display terminal CWD if available, otherwise fall back to project path
-  const displayPath = activeTerminal?.cwd || project?.path
+  // Display terminal CWD if available, otherwise fall back to folder path
+  const displayPath = activeTerminal?.cwd || folder?.path
   const formattedPath = displayPath ? formatPath(displayPath, homeDir) : undefined
 
-  // Display terminal git branch if available, otherwise fall back to project gitBranch
-  const gitBranch = activeTerminal?.gitBranch ?? project?.gitBranch
+  // Display terminal git branch if available, otherwise fall back to folder gitBranch
+  const gitBranch = activeTerminal?.gitBranch ?? folder?.gitBranch
 
   // Git status from active terminal
   const gitStatus = activeTerminal?.gitStatus
@@ -59,10 +59,10 @@ export function StatusBar({ project }: StatusBarProps): React.JSX.Element {
     >
       {/* Left side */}
       <div className="flex items-center space-x-4">
-        {project && (
+        {folder && (
           <>
             <StatusItem icon={<Server size={14} />}>
-              {project.name.toLowerCase().replace(/\s+/g, '-')}
+              {folder.name.toLowerCase().replace(/\s+/g, '-')}
             </StatusItem>
 
             {showGitBranch && gitBranch && (
@@ -90,7 +90,7 @@ export function StatusBar({ project }: StatusBarProps): React.JSX.Element {
               <Tooltip>
                 <TooltipTrigger asChild>
                   <div>
-                    <StatusItem icon={<Folder size={14} />} className="opacity-80">
+                    <StatusItem icon={<FolderIcon size={14} />} className="opacity-80">
                       {formattedPath}
                     </StatusItem>
                   </div>

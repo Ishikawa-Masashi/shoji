@@ -25,7 +25,7 @@ function logTranscriptStats(ptyId: string, dataLen: number, totalTranscriptLen: 
 /**
  * Captures PTY output only when a renderer-side replay buffer is actually needed.
  * This is exclusively for the detached-terminal case — when no ConnectedTerminal
- * renderer is mounted (e.g. project switch, pane removal). In that situation the
+ * renderer is mounted (e.g. folder switch, pane removal). In that situation the
  * data is needed to reconstruct terminal continuity when the user returns.
  *
  * When a renderer IS attached (even if the app window is hidden/minimized), the

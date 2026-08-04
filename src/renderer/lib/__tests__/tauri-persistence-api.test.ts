@@ -75,7 +75,7 @@ describe('tauriPersistenceApi', () => {
 
   describe('read', () => {
     it('should successfully read versioned data from store', async () => {
-      const testData = { name: 'Test Project', path: '/test/path' }
+      const testData = { name: 'Test Folder', path: '/test/path' }
       const versionedData = { _version: 1, data: testData }
 
       currentMockStore.get.mockResolvedValue(versionedData)
@@ -89,7 +89,7 @@ describe('tauriPersistenceApi', () => {
     })
 
     it('should successfully read legacy data without version', async () => {
-      const testData = { name: 'Legacy Project' }
+      const testData = { name: 'Legacy Folder' }
 
       currentMockStore.get.mockResolvedValue(testData)
 
@@ -138,7 +138,7 @@ describe('tauriPersistenceApi', () => {
 
   describe('write', () => {
     it('should successfully write data with version to store', async () => {
-      const testData = { name: 'Test Project', path: '/test/path' }
+      const testData = { name: 'Test Folder', path: '/test/path' }
 
       currentMockStore.get.mockResolvedValue(null)
 

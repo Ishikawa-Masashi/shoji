@@ -159,8 +159,8 @@ vi.mock('@/lib/file-path-links', async (importOriginal) => {
   }
 })
 
-vi.mock('@/stores/project-store', () => ({
-  useActiveProject: vi.fn(() => ({ path: '/project-root' }))
+vi.mock('@/stores/folder-store', () => ({
+  useActiveFolder: vi.fn(() => ({ path: '/folder-root' }))
 }))
 
 // Mock window.api with proper typing for mocks
@@ -224,10 +224,10 @@ import { clearTerminalCache } from './terminal-cache'
 
 const {
   mockRecordTerminalContinuityEvent,
-  mockGetOrCreateProjectContinuityCorrelation
+  mockGetOrCreateFolderContinuityCorrelation
 } = vi.hoisted(() => ({
   mockRecordTerminalContinuityEvent: vi.fn(),
-  mockGetOrCreateProjectContinuityCorrelation: vi.fn(() => 'corr-project-a')
+  mockGetOrCreateFolderContinuityCorrelation: vi.fn(() => 'corr-folder-a')
 }))
 
 vi.mock('@/hooks/use-terminal-restore', () => ({
@@ -236,7 +236,7 @@ vi.mock('@/hooks/use-terminal-restore', () => ({
 
 vi.mock('@/lib/terminal-continuity-instrumentation', () => ({
   recordTerminalContinuityEvent: mockRecordTerminalContinuityEvent,
-  getOrCreateProjectContinuityCorrelation: mockGetOrCreateProjectContinuityCorrelation
+  getOrCreateFolderContinuityCorrelation: mockGetOrCreateFolderContinuityCorrelation
 }))
 
 // Mock the API modules
@@ -304,8 +304,8 @@ describe('ConnectedTerminal', () => {
     clearTerminalCache()
     vi.clearAllMocks()
     mockRecordTerminalContinuityEvent.mockReset()
-    mockGetOrCreateProjectContinuityCorrelation.mockReset()
-    mockGetOrCreateProjectContinuityCorrelation.mockReturnValue('corr-project-a')
+    mockGetOrCreateFolderContinuityCorrelation.mockReset()
+    mockGetOrCreateFolderContinuityCorrelation.mockReturnValue('corr-folder-a')
     rendererPreferenceSpy = vi
       .spyOn(appSettingsStore, 'useTerminalRenderer')
       .mockReturnValue('auto')
@@ -1291,7 +1291,7 @@ describe('ConnectedTerminal', () => {
       expect(ctrlPreventDefaultSpy).toHaveBeenCalled()
       expect(openFilePathFromTerminal).toHaveBeenCalledWith('src/renderer/App.tsx', {
         cwd: '/terminal-cwd',
-        projectRoot: '/project-root'
+        folderRoot: '/folder-root'
       })
     })
 
@@ -1299,7 +1299,7 @@ describe('ConnectedTerminal', () => {
       vi.mocked(openFilePathFromTerminal).mockResolvedValue({
         ok: false,
         reason: 'missing-context',
-        message: 'No project or working directory found; set a project/cwd to open paths: src/renderer/App.tsx'
+        message: 'No folder or working directory found; set a folder/cwd to open paths: src/renderer/App.tsx'
       })
       mockTerminalStoreState.findTerminalByPtyId.mockReturnValue(undefined)
       render(<ConnectedTerminal terminalId="external-123" />)
@@ -1328,10 +1328,10 @@ describe('ConnectedTerminal', () => {
       expect(ctrlPreventDefaultSpy).toHaveBeenCalled()
       expect(openFilePathFromTerminal).toHaveBeenCalledWith('src/renderer/App.tsx', {
         cwd: undefined,
-        projectRoot: '/project-root'
+        folderRoot: '/folder-root'
       })
       expect(toast.error).toHaveBeenCalledWith(
-        'No project or working directory found; set a project/cwd to open paths: src/renderer/App.tsx'
+        'No folder or working directory found; set a folder/cwd to open paths: src/renderer/App.tsx'
       )
     })
 
@@ -2298,7 +2298,7 @@ describe('ConnectedTerminal', () => {
         terminalId="external-123"
         storeTerminalId="store-123"
         autoSpawn={false}
-        spawnOptions={{ projectId: 'project-a' }}
+        spawnOptions={{ folderId: 'folder-a' }}
       />
     )
 
@@ -2311,8 +2311,8 @@ describe('ConnectedTerminal', () => {
     expect(mockTerminalStoreState.consumeTranscript).toHaveBeenCalledTimes(1)
     expect(mockRecordTerminalContinuityEvent).toHaveBeenCalledWith({
       name: 'restore-replay-attempted',
-      correlationId: 'corr-project-a',
-      projectId: 'project-a',
+      correlationId: 'corr-folder-a',
+      folderId: 'folder-a',
       terminalId: 'store-123',
       ptyId: 'external-123',
       details: {
@@ -2325,8 +2325,8 @@ describe('ConnectedTerminal', () => {
     })
     expect(mockRecordTerminalContinuityEvent).toHaveBeenCalledWith({
       name: 'restore-replay-succeeded',
-      correlationId: 'corr-project-a',
-      projectId: 'project-a',
+      correlationId: 'corr-folder-a',
+      folderId: 'folder-a',
       terminalId: 'store-123',
       ptyId: 'external-123',
       details: {
@@ -2347,7 +2347,7 @@ describe('ConnectedTerminal', () => {
         terminalId="external-123"
         autoSpawn={false}
         initialScrollback={['plain fallback line']}
-        spawnOptions={{ projectId: 'project-a' }}
+        spawnOptions={{ folderId: 'folder-a' }}
       />
     )
 
@@ -2366,15 +2366,15 @@ describe('ConnectedTerminal', () => {
         terminalId="external-123"
         storeTerminalId="store-123"
         autoSpawn={false}
-        spawnOptions={{ projectId: 'project-a' }}
+        spawnOptions={{ folderId: 'folder-a' }}
       />
     )
 
     await vi.waitFor(() => {
       expect(mockRecordTerminalContinuityEvent).toHaveBeenCalledWith({
         name: 'restore-replay-skipped',
-        correlationId: 'corr-project-a',
-        projectId: 'project-a',
+        correlationId: 'corr-folder-a',
+        folderId: 'folder-a',
         terminalId: 'store-123',
         ptyId: 'external-123',
         details: {
@@ -2393,7 +2393,7 @@ describe('ConnectedTerminal', () => {
         terminalId="external-123"
         storeTerminalId="store-123"
         autoSpawn={false}
-        spawnOptions={{ projectId: 'project-a' }}
+        spawnOptions={{ folderId: 'folder-a' }}
       />
     )
 
@@ -2405,8 +2405,8 @@ describe('ConnectedTerminal', () => {
 
     expect(mockRecordTerminalContinuityEvent).toHaveBeenCalledWith({
       name: 'restore-replay-succeeded',
-      correlationId: 'corr-project-a',
-      projectId: 'project-a',
+      correlationId: 'corr-folder-a',
+      folderId: 'folder-a',
       terminalId: 'store-123',
       ptyId: 'external-123',
       details: {
@@ -2432,7 +2432,7 @@ describe('ConnectedTerminal', () => {
         terminalId="external-123"
         storeTerminalId="store-123"
         autoSpawn={false}
-        spawnOptions={{ projectId: 'project-a' }}
+        spawnOptions={{ folderId: 'folder-a' }}
         onError={onError}
       />
     )
@@ -2440,8 +2440,8 @@ describe('ConnectedTerminal', () => {
     await vi.waitFor(() => {
       expect(mockRecordTerminalContinuityEvent).toHaveBeenCalledWith({
         name: 'restore-replay-failed',
-        correlationId: 'corr-project-a',
-        projectId: 'project-a',
+        correlationId: 'corr-folder-a',
+        folderId: 'folder-a',
         terminalId: 'store-123',
         ptyId: 'external-123',
         details: {
@@ -2465,15 +2465,15 @@ describe('ConnectedTerminal', () => {
         terminalId="external-123"
         storeTerminalId="store-123"
         autoSpawn={false}
-        spawnOptions={{ projectId: 'project-a' }}
+        spawnOptions={{ folderId: 'folder-a' }}
       />
     )
 
     await vi.waitFor(() => {
       expect(mockRecordTerminalContinuityEvent).toHaveBeenCalledWith({
         name: 'restore-replay-succeeded',
-        correlationId: 'corr-project-a',
-        projectId: 'project-a',
+        correlationId: 'corr-folder-a',
+        folderId: 'folder-a',
         terminalId: 'store-123',
         ptyId: 'external-123',
         details: {

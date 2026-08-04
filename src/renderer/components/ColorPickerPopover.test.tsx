@@ -1,13 +1,13 @@
 import { describe, it, expect, vi } from 'vitest'
 import { render, screen, fireEvent } from '@testing-library/react'
 import { ColorPickerPopover } from './ColorPickerPopover'
-import type { ProjectColor } from '@/types/project'
+import type { FolderColor } from '@/types/folder'
 
 describe('ColorPickerPopover', () => {
   const defaultProps = {
     x: 100,
     y: 100,
-    currentColor: 'blue' as ProjectColor,
+    currentColor: 'blue' as FolderColor,
     onSelectColor: vi.fn(),
     onClose: vi.fn()
   }

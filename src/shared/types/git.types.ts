@@ -98,7 +98,7 @@ export interface GitCommitFile {
 
 /**
  * Error codes returned by the git commands. `NOT_A_REPOSITORY` is the one
- * callers branch on — a project outside a working tree is a state to render,
+ * callers branch on — a folder outside a working tree is a state to render,
  * not a failure to report.
  */
 export const GitErrorCodes = {

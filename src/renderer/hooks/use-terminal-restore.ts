@@ -1,6 +1,6 @@
 import { useEffect, useRef } from 'react'
-import type { Terminal as TerminalRecord } from '@/types/project'
-import { useProjectStore } from '../stores/project-store'
+import type { Terminal as TerminalRecord } from '@/types/folder'
+import { useFolderStore } from '../stores/folder-store'
 import { useTerminalStore } from '../stores/terminal-store'
 import { useTerminalPanelStore } from '../stores/terminal-panel-store'
 import { useAppSettingsStore } from '../stores/app-settings-store'
@@ -14,7 +14,7 @@ import {
 } from './useTerminalAutoSave'
 import type { PersistedTerminalLayout } from '../../shared/types/persistence.types'
 import {
-  beginProjectContinuityCorrelation,
+  beginFolderContinuityCorrelation,
   recordTerminalContinuityEvent as emitTerminalContinuityEvent
 } from '@/lib/terminal-continuity-instrumentation'
 
@@ -23,7 +23,7 @@ const MAX_RESTORE_RETRIES = 10
 
 type RestoreAttemptStatus = 'completed' | 'blocked' | 'failed'
 
-const PROJECT_RESTORE_LOCKS = new Set<string>()
+const FOLDER_RESTORE_LOCKS = new Set<string>()
 const TERMINALS_PENDING_PTY_ASSIGNMENT = new Set<string>()
 
 export function isTerminalPendingPtyAssignment(terminalStoreId: string): boolean {
@@ -121,22 +121,22 @@ let summaryInterval: ReturnType<typeof setInterval> | null = null
 
 export function printTerminalSummary(): void {
   const terminalStore = useTerminalStore.getState()
-  const projectStore = useProjectStore.getState()
+  const folderStore = useFolderStore.getState()
 
   console.log('═══════════════════════════════════════════════════════════════')
   console.log('[TERMINAL SPAWN TRACKER SUMMARY]', {
     timestamp: new Date().toISOString(),
     totalTerminalsInStore: terminalStore.terminals.length,
-    terminalsByProject: terminalStore.terminals.reduce(
+    terminalsByFolder: terminalStore.terminals.reduce(
       (acc, t) => {
-        acc[t.projectId] = (acc[t.projectId] || 0) + 1
+        acc[t.folderId] = (acc[t.folderId] || 0) + 1
         return acc
       },
       {} as Record<string, number>
     ),
-    activeProjectId: projectStore.activeProjectId,
+    activeFolderId: folderStore.activeFolderId,
     spawnTrackerEntries: Array.from(SPAWN_TRACKER.entries()),
-    restoreLocks: Array.from(PROJECT_RESTORE_LOCKS),
+    restoreLocks: Array.from(FOLDER_RESTORE_LOCKS),
     restoreCallStack: [...RESTORE_CALL_STACK],
     terminalsWithPtyId: terminalStore.terminals.filter((t) => t.ptyId).length,
     terminalsWithoutPtyId: terminalStore.terminals.filter((t) => !t.ptyId).length
@@ -161,7 +161,7 @@ if (typeof window !== 'undefined' && IS_DEV) {
     printTerminalSummary,
     startPeriodicSummary,
     SPAWN_TRACKER,
-    PROJECT_RESTORE_LOCKS,
+    FOLDER_RESTORE_LOCKS,
     RESTORE_CALL_STACK,
     get GLOBAL_SPAWN_LOCK_OWNER() {
       return GLOBAL_SPAWN_LOCK_OWNER
@@ -231,13 +231,13 @@ async function resolveShellToPath(shell: string): Promise<string> {
 }
 
 /**
- * Hook to restore terminals when switching projects
+ * Hook to restore terminals when switching folders
  * Loads persisted terminal layout and creates terminal instances
  */
 export function useTerminalRestore(): void {
-  const activeProjectId = useProjectStore((state) => state.activeProjectId)
-  const previousProjectIdRef = useRef<string>('')
-  // FIX #4: Use Set instead of boolean to track multiple restoring projects
+  const activeFolderId = useFolderStore((state) => state.activeFolderId)
+  const previousFolderIdRef = useRef<string>('')
+  // FIX #4: Use Set instead of boolean to track multiple restoring folders
   const isRestoringRef = useRef<Set<string>>(new Set())
 
   useEffect(() => {
@@ -245,27 +245,27 @@ export function useTerminalRestore(): void {
     RESTORE_CALL_STACK.push(callId)
 
     debugLog('useTerminalRestore', `EFFECT RUN [callId: ${callId}]`, {
-      activeProjectId,
-      previousProjectId: previousProjectIdRef.current,
+      activeFolderId,
+      previousFolderId: previousFolderIdRef.current,
       isRestoring: Array.from(isRestoringRef.current),
-      hasLock: PROJECT_RESTORE_LOCKS.has(activeProjectId || ''),
-      locks: Array.from(PROJECT_RESTORE_LOCKS),
+      hasLock: FOLDER_RESTORE_LOCKS.has(activeFolderId || ''),
+      locks: Array.from(FOLDER_RESTORE_LOCKS),
       callStack: [...RESTORE_CALL_STACK]
     })
 
-    // Skip if no project selected or same project
-    if (!activeProjectId || activeProjectId === previousProjectIdRef.current) {
-      debugLog('useTerminalRestore', `SKIPPED [${callId}]: no project or same project`)
+    // Skip if no folder selected or same folder
+    if (!activeFolderId || activeFolderId === previousFolderIdRef.current) {
+      debugLog('useTerminalRestore', `SKIPPED [${callId}]: no folder or same folder`)
       const idx = RESTORE_CALL_STACK.indexOf(callId)
       if (idx > -1) RESTORE_CALL_STACK.splice(idx, 1)
       return
     }
 
-    // FIX #4: Check if this specific project is already being restored
-    if (isRestoringRef.current.has(activeProjectId) || PROJECT_RESTORE_LOCKS.has(activeProjectId)) {
+    // FIX #4: Check if this specific folder is already being restored
+    if (isRestoringRef.current.has(activeFolderId) || FOLDER_RESTORE_LOCKS.has(activeFolderId)) {
       debugLog('useTerminalRestore', `SKIPPED [${callId}]: already restoring`, {
         isRestoring: Array.from(isRestoringRef.current),
-        hasLock: PROJECT_RESTORE_LOCKS.has(activeProjectId)
+        hasLock: FOLDER_RESTORE_LOCKS.has(activeFolderId)
       })
       const idx = RESTORE_CALL_STACK.indexOf(callId)
       if (idx > -1) RESTORE_CALL_STACK.splice(idx, 1)
@@ -273,35 +273,35 @@ export function useTerminalRestore(): void {
     }
 
     // Set flag immediately to prevent race condition
-    isRestoringRef.current.add(activeProjectId)
-    PROJECT_RESTORE_LOCKS.add(activeProjectId)
-    const projectIdToRestore = activeProjectId
-    const restoreOwnerId = `${projectIdToRestore}:${callId}`
-    setTerminalRestoreInProgress(projectIdToRestore, true, restoreOwnerId)
+    isRestoringRef.current.add(activeFolderId)
+    FOLDER_RESTORE_LOCKS.add(activeFolderId)
+    const folderIdToRestore = activeFolderId
+    const restoreOwnerId = `${folderIdToRestore}:${callId}`
+    setTerminalRestoreInProgress(folderIdToRestore, true, restoreOwnerId)
 
     debugLog('useTerminalRestore', `STARTING RESTORE [${callId}]`, {
-      projectId: projectIdToRestore
+      folderId: folderIdToRestore
     })
 
-    // FIX #3: Capture ACTUAL previous project ID BEFORE overwriting the ref
+    // FIX #3: Capture ACTUAL previous folder ID BEFORE overwriting the ref
     // This is critical for the PTY cleanup logic below
-    const actualPreviousProjectId = previousProjectIdRef.current
-    const continuityCorrelationId = beginProjectContinuityCorrelation(projectIdToRestore)
+    const actualPreviousFolderId = previousFolderIdRef.current
+    const continuityCorrelationId = beginFolderContinuityCorrelation(folderIdToRestore)
 
     emitTerminalContinuityEvent({
-      name: 'project-switch-start',
+      name: 'folder-switch-start',
       correlationId: continuityCorrelationId,
-      projectId: projectIdToRestore,
+      folderId: folderIdToRestore,
       details: {
-        previousProjectId: actualPreviousProjectId || undefined,
-        trigger: 'active-project-changed',
+        previousFolderId: actualPreviousFolderId || undefined,
+        trigger: 'active-folder-changed',
         callId,
         restoreOwnerId
       }
     })
 
-    // FIX #3: Move previousProjectIdRef update BEFORE async to prevent rapid switch bugs
-    previousProjectIdRef.current = projectIdToRestore
+    // FIX #3: Move previousFolderIdRef update BEFORE async to prevent rapid switch bugs
+    previousFolderIdRef.current = folderIdToRestore
 
     // FIX #5: Add cancellation token to handle cleanup properly
     let cancelled = false
@@ -309,7 +309,7 @@ export function useTerminalRestore(): void {
       cancelled = true
     }
     const isCancelled = (): boolean =>
-      cancelled || previousProjectIdRef.current !== projectIdToRestore
+      cancelled || previousFolderIdRef.current !== folderIdToRestore
 
     const restoreTerminals = async (): Promise<void> => {
       try {
@@ -320,12 +320,12 @@ export function useTerminalRestore(): void {
         }
 
         // Save layout for crash recovery purposes, but preserve live PTYs
-        // PTYs are kept alive across project switches to preserve TUI sessions
-        if (actualPreviousProjectId && actualPreviousProjectId !== projectIdToRestore) {
-          await saveTerminalLayout(actualPreviousProjectId, {
+        // PTYs are kept alive across folder switches to preserve TUI sessions
+        if (actualPreviousFolderId && actualPreviousFolderId !== folderIdToRestore) {
+          await saveTerminalLayout(actualPreviousFolderId, {
             correlationId: continuityCorrelationId,
-            reason: 'project-switch',
-            targetProjectId: projectIdToRestore
+            reason: 'folder-switch',
+            targetFolderId: folderIdToRestore
           })
         }
 
@@ -336,29 +336,29 @@ export function useTerminalRestore(): void {
 
         const terminalStore = useTerminalStore.getState()
         const existingTerminals = terminalStore.terminals.filter(
-          (t) => t.projectId === projectIdToRestore
+          (t) => t.folderId === folderIdToRestore
         )
-        const liveProjectTerminals = existingTerminals.filter((terminal) => !!terminal.ptyId)
+        const liveFolderTerminals = existingTerminals.filter((terminal) => !!terminal.ptyId)
 
-        if (liveProjectTerminals.length > 0) {
+        if (liveFolderTerminals.length > 0) {
           emitTerminalContinuityEvent({
             name: 'restore-path-selected',
             correlationId: continuityCorrelationId,
-            projectId: projectIdToRestore,
+            folderId: folderIdToRestore,
             details: {
               path: 'live-pty',
-              liveTerminalCount: liveProjectTerminals.length
+              liveTerminalCount: liveFolderTerminals.length
             }
           })
 
-          const layout = await loadPersistedTerminals(projectIdToRestore)
+          const layout = await loadPersistedTerminals(folderIdToRestore)
           if (isCancelled()) {
             debugLog('useTerminalRestore', `CANCELLED [${callId}] after live layout load`)
             return
           }
 
-          reconcilePersistedHistoryIntoLiveTerminals(liveProjectTerminals, layout)
-          const terminalIdToSelect = selectTerminalForProject(liveProjectTerminals, layout)
+          reconcilePersistedHistoryIntoLiveTerminals(liveFolderTerminals, layout)
+          const terminalIdToSelect = selectTerminalForFolder(liveFolderTerminals, layout)
 
           if (isCancelled()) {
             debugLog('useTerminalRestore', `CANCELLED [${callId}] before terminal selection`)
@@ -370,17 +370,17 @@ export function useTerminalRestore(): void {
             // store's activeTerminalId in step
             useTerminalPanelStore
               .getState()
-              .setActiveTab(projectIdToRestore, terminalIdToSelect)
+              .setActiveTab(folderIdToRestore, terminalIdToSelect)
           }
 
           emitTerminalContinuityEvent({
             name: 'restore-complete',
             correlationId: continuityCorrelationId,
-            projectId: projectIdToRestore,
+            folderId: folderIdToRestore,
             terminalId: terminalIdToSelect ?? undefined,
             details: {
               path: 'live-pty',
-              liveTerminalCount: liveProjectTerminals.length,
+              liveTerminalCount: liveFolderTerminals.length,
               persistedLayoutLoaded: layout !== null
             }
           })
@@ -388,7 +388,7 @@ export function useTerminalRestore(): void {
         }
 
         // No terminals in memory - load from disk or create default
-        const layout = await loadPersistedTerminals(projectIdToRestore)
+        const layout = await loadPersistedTerminals(folderIdToRestore)
         if (isCancelled()) {
           debugLog('useTerminalRestore', `CANCELLED [${callId}] after persisted layout load`)
           return
@@ -398,7 +398,7 @@ export function useTerminalRestore(): void {
         emitTerminalContinuityEvent({
           name: 'restore-path-selected',
           correlationId: continuityCorrelationId,
-          projectId: projectIdToRestore,
+          folderId: folderIdToRestore,
           details: {
             path: restoreMode === 'layout' ? 'persisted-replay' : 'default-terminal',
             persistedTerminalCount: layout?.terminals.length ?? 0
@@ -410,15 +410,15 @@ export function useTerminalRestore(): void {
         while (!isCancelled()) {
           const restoreResult =
             restoreMode === 'layout'
-              ? await restoreFromLayout(projectIdToRestore, layout!, isCancelled)
-              : await createDefaultTerminal(projectIdToRestore, isCancelled)
+              ? await restoreFromLayout(folderIdToRestore, layout!, isCancelled)
+              : await createDefaultTerminal(folderIdToRestore, isCancelled)
 
           if (restoreResult.status === 'completed') {
             if (!isCancelled()) {
               emitTerminalContinuityEvent({
                 name: 'restore-complete',
                 correlationId: continuityCorrelationId,
-                projectId: projectIdToRestore,
+                folderId: folderIdToRestore,
                 terminalId: restoreResult.selectedTerminalId,
                 details: {
                   path: restoreResult.path,
@@ -439,7 +439,7 @@ export function useTerminalRestore(): void {
             emitTerminalContinuityEvent({
               name: 'restore-failed',
               correlationId: continuityCorrelationId,
-              projectId: projectIdToRestore,
+              folderId: folderIdToRestore,
               details: {
                 callId,
                 attempt,
@@ -455,7 +455,7 @@ export function useTerminalRestore(): void {
           emitTerminalContinuityEvent({
             name: 'restore-failed',
             correlationId: continuityCorrelationId,
-            projectId: projectIdToRestore,
+            folderId: folderIdToRestore,
             details: {
               callId,
               attempt,
@@ -479,7 +479,7 @@ export function useTerminalRestore(): void {
         emitTerminalContinuityEvent({
           name: 'restore-failed',
           correlationId: continuityCorrelationId,
-          projectId: projectIdToRestore,
+          folderId: folderIdToRestore,
           details: {
             callId,
             error: err instanceof Error ? err.message : String(err)
@@ -491,61 +491,61 @@ export function useTerminalRestore(): void {
           return
         }
         // Fall back to default terminal
-        await createDefaultTerminal(projectIdToRestore, isCancelled)
+        await createDefaultTerminal(folderIdToRestore, isCancelled)
       } finally {
         // Only clean up if this restore was not cancelled
         if (
           !cancelled &&
-          isRestoringRef.current.has(projectIdToRestore) &&
-          PROJECT_RESTORE_LOCKS.has(projectIdToRestore)
+          isRestoringRef.current.has(folderIdToRestore) &&
+          FOLDER_RESTORE_LOCKS.has(folderIdToRestore)
         ) {
           debugLog('useTerminalRestore', `RESTORE COMPLETE [${callId}]`, {
-            projectId: projectIdToRestore
+            folderId: folderIdToRestore
           })
-          isRestoringRef.current.delete(projectIdToRestore)
-          PROJECT_RESTORE_LOCKS.delete(projectIdToRestore)
-          setTerminalRestoreInProgress(projectIdToRestore, false, restoreOwnerId)
+          isRestoringRef.current.delete(folderIdToRestore)
+          FOLDER_RESTORE_LOCKS.delete(folderIdToRestore)
+          setTerminalRestoreInProgress(folderIdToRestore, false, restoreOwnerId)
           const idx = RESTORE_CALL_STACK.indexOf(callId)
           if (idx > -1) RESTORE_CALL_STACK.splice(idx, 1)
         } else if (cancelled) {
           debugLog('useTerminalRestore', `CLEANUP CANCELLED [${callId}]`, {
-            projectId: projectIdToRestore
+            folderId: folderIdToRestore
           })
-          isRestoringRef.current.delete(projectIdToRestore)
-          PROJECT_RESTORE_LOCKS.delete(projectIdToRestore)
-          setTerminalRestoreInProgress(projectIdToRestore, false, restoreOwnerId)
+          isRestoringRef.current.delete(folderIdToRestore)
+          FOLDER_RESTORE_LOCKS.delete(folderIdToRestore)
+          setTerminalRestoreInProgress(folderIdToRestore, false, restoreOwnerId)
         }
       }
     }
 
     restoreTerminals()
 
-    // CRITICAL: Cleanup function to handle project switching mid-restore
-    // Capture projectId at effect run time to avoid stale closure in cleanup
-    const projectIdForCleanup = activeProjectId
+    // CRITICAL: Cleanup function to handle folder switching mid-restore
+    // Capture folderId at effect run time to avoid stale closure in cleanup
+    const folderIdForCleanup = activeFolderId
     return () => {
       // Signal cancellation to the async function
       cancelRestore()
 
-      // If this effect is being cleaned up (project changed), remove the call from stack
+      // If this effect is being cleaned up (folder changed), remove the call from stack
       const idx = RESTORE_CALL_STACK.indexOf(callId)
       if (idx > -1) RESTORE_CALL_STACK.splice(idx, 1)
 
-      // FIX #5: Also clean up the restoring flag for this project on cleanup
+      // FIX #5: Also clean up the restoring flag for this folder on cleanup
       // eslint-disable-next-line react-hooks/exhaustive-deps -- Ref access in cleanup is intentional
-      isRestoringRef.current.delete(projectIdForCleanup)
-      PROJECT_RESTORE_LOCKS.delete(projectIdForCleanup)
-      setTerminalRestoreInProgress(projectIdForCleanup, false, restoreOwnerId)
+      isRestoringRef.current.delete(folderIdForCleanup)
+      FOLDER_RESTORE_LOCKS.delete(folderIdForCleanup)
+      setTerminalRestoreInProgress(folderIdForCleanup, false, restoreOwnerId)
     }
-  }, [activeProjectId])
+  }, [activeFolderId])
 }
 
 /**
- * Select the appropriate terminal for a project
+ * Select the appropriate terminal for a folder
  * Uses multiple matching strategies: ID match, then name match, then fallback
  */
 function reconcilePersistedHistoryIntoLiveTerminals(
-  liveProjectTerminals: TerminalRecord[],
+  liveFolderTerminals: TerminalRecord[],
   layout: PersistedTerminalLayout | null
 ): void {
   if (!layout) {
@@ -556,7 +556,7 @@ function reconcilePersistedHistoryIntoLiveTerminals(
   const persistedById = new Map(layout.terminals.map((terminal) => [terminal.id, terminal]))
 
   const nextTerminals = store.terminals.map((terminal) => {
-    const liveTerminal = liveProjectTerminals.find((candidate) => candidate.id === terminal.id)
+    const liveTerminal = liveFolderTerminals.find((candidate) => candidate.id === terminal.id)
     if (!liveTerminal) {
       return terminal
     }
@@ -584,8 +584,8 @@ function reconcilePersistedHistoryIntoLiveTerminals(
   store.setTerminals(nextTerminals)
 }
 
-function selectTerminalForProject(
-  existingTerminals: Array<{ id: string; name: string; projectId: string }>,
+function selectTerminalForFolder(
+  existingTerminals: Array<{ id: string; name: string; folderId: string }>,
   layout: PersistedTerminalLayout | null
 ): string | null {
   if (existingTerminals.length === 0) {
@@ -611,7 +611,7 @@ function selectTerminalForProject(
     }
   }
 
-  // Fallback: select first terminal for this project
+  // Fallback: select first terminal for this folder
   if (!terminalIdToSelect) {
     terminalIdToSelect = existingTerminals[0].id
   }
@@ -630,7 +630,7 @@ interface RestoreExecutionResult {
 }
 
 async function restoreFromLayout(
-  projectId: string,
+  folderId: string,
   layout: PersistedTerminalLayout,
   isCancelled: () => boolean
 ): Promise<RestoreExecutionResult> {
@@ -660,17 +660,17 @@ async function restoreFromLayout(
     }
 
     const terminalStore = useTerminalStore.getState()
-    const projectStore = useProjectStore.getState()
-    const project = projectStore.projects.find((p) => p.id === projectId)
+    const folderStore = useFolderStore.getState()
+    const folder = folderStore.folders.find((p) => p.id === folderId)
 
-    // Resolve project env vars for spawn
+    // Resolve folder env vars for spawn
     // TODO: Pass actual system env from backend for variable expansion
-    const { env, hasProjectEnv } = resolveEnvForSpawn(project?.envVars, {})
+    const { env, hasFolderEnv } = resolveEnvForSpawn(folder?.envVars, {})
 
     debugLog('restoreFromLayout', `START [${restoreId}] ACQUIRING LOCK`, {
-      projectId,
+      folderId,
       terminalCount: layout.terminals.length,
-      existingTerminalsCount: terminalStore.terminals.filter((t) => t.projectId === projectId)
+      existingTerminalsCount: terminalStore.terminals.filter((t) => t.folderId === folderId)
         .length,
       allTerminalsCount: terminalStore.terminals.length,
       spawnCallCount: SPAWN_CALL_COUNT
@@ -680,7 +680,7 @@ async function restoreFromLayout(
     const newTerminals: Array<{
       id: string
       name: string
-      projectId: string
+      folderId: string
       shell: string
       cwd?: string
       output: never[]
@@ -724,7 +724,7 @@ async function restoreFromLayout(
         const spawnResult = await terminalApi.spawn({
           shell: normalizedShell,
           cwd: persistedTerminal.cwd,
-          ...(hasProjectEnv ? { env } : {})
+          ...(hasFolderEnv ? { env } : {})
         })
 
         debugLog('restoreFromLayout', `Spawn result [${terminalCallId}]`, {
@@ -757,7 +757,7 @@ async function restoreFromLayout(
         newTerminals.push({
           id: newId,
           name: persistedTerminal.name,
-          projectId,
+          folderId,
           shell: normalizedShell,
           cwd: persistedTerminal.cwd,
           output: [],
@@ -781,11 +781,11 @@ async function restoreFromLayout(
         'restoreFromLayout',
         `NO TERMINALS RESTORED [${restoreId}] - falling back to default terminal`,
         {
-          projectId,
+          folderId,
           persistedCount: layout.terminals.length
         }
       )
-      const fallbackResult = await createDefaultTerminal(projectId, isCancelled)
+      const fallbackResult = await createDefaultTerminal(folderId, isCancelled)
       return {
         ...fallbackResult,
         path: fallbackResult.path
@@ -804,7 +804,7 @@ async function restoreFromLayout(
 
     // Select the active terminal
     if (activeId) {
-      useTerminalPanelStore.getState().setActiveTab(projectId, activeId)
+      useTerminalPanelStore.getState().setActiveTab(folderId, activeId)
     }
 
     // CRITICAL: Get fresh state after mutations for accurate logging
@@ -837,7 +837,7 @@ async function restoreFromLayout(
  * Create a default terminal when no persisted data exists
  */
 async function createDefaultTerminal(
-  projectId: string,
+  folderId: string,
   isCancelled: () => boolean
 ): Promise<RestoreExecutionResult> {
   const defaultId = `default-${Math.random().toString(36).slice(2, 7)}`
@@ -857,24 +857,24 @@ async function createDefaultTerminal(
     }
 
     const terminalStore = useTerminalStore.getState()
-    const projectStore = useProjectStore.getState()
+    const folderStore = useFolderStore.getState()
     const appSettings = useAppSettingsStore.getState()
 
     debugLog('createDefaultTerminal', `START [${defaultId}] ACQUIRING LOCK`, {
-      projectId,
-      existingTerminals: terminalStore.terminals.filter((t) => t.projectId === projectId).length,
+      folderId,
+      existingTerminals: terminalStore.terminals.filter((t) => t.folderId === folderId).length,
       spawnCallCount: SPAWN_CALL_COUNT
     })
 
-    // CRITICAL: Double-check if project already has terminals (including those just added)
+    // CRITICAL: Double-check if folder already has terminals (including those just added)
     // This prevents race conditions where multiple createDefaultTerminal calls happen
-    const existingTerminals = terminalStore.terminals.filter((t) => t.projectId === projectId)
+    const existingTerminals = terminalStore.terminals.filter((t) => t.folderId === folderId)
     if (existingTerminals.length > 0) {
       debugLog('createDefaultTerminal', `SKIPPED [${defaultId}]: terminals already exist`, {
         count: existingTerminals.length,
         terminalIds: existingTerminals.map((t) => t.id)
       })
-      useTerminalPanelStore.getState().setActiveTab(projectId, existingTerminals[0].id)
+      useTerminalPanelStore.getState().setActiveTab(folderId, existingTerminals[0].id)
       return {
         status: 'completed',
         path: 'default-terminal',
@@ -883,10 +883,10 @@ async function createDefaultTerminal(
       }
     }
 
-    // CRITICAL: Also check if a spawn is already in progress for this project
+    // CRITICAL: Also check if a spawn is already in progress for this folder
     // by checking if any terminal in the store is being restored
     const restoringTerminals = terminalStore.terminals.filter(
-      (t) => !t.ptyId && t.projectId === projectId
+      (t) => !t.ptyId && t.folderId === folderId
     )
     if (restoringTerminals.length > 0) {
       debugLog('createDefaultTerminal', `SKIPPED [${defaultId}]: terminals already being created`, {
@@ -895,10 +895,10 @@ async function createDefaultTerminal(
       return { status: 'blocked', path: 'default-terminal' }
     }
 
-    // Get shell from fallback chain: project -> app settings -> system default
+    // Get shell from fallback chain: folder -> app settings -> system default
     // Then resolve shell name to path for backward compatibility
-    const project = projectStore.projects.find((p) => p.id === projectId)
-    const shellSetting = project?.defaultShell || appSettings.settings.defaultShell || ''
+    const folder = folderStore.folders.find((p) => p.id === folderId)
+    const shellSetting = folder?.defaultShell || appSettings.settings.defaultShell || ''
     const resolvedShell = await resolveShellToPath(shellSetting)
     if (isCancelled()) {
       debugLog('createDefaultTerminal', `CANCELLED [${defaultId}] after shell resolution`)
@@ -907,19 +907,19 @@ async function createDefaultTerminal(
 
     const shell = normalizeShellForStartup(resolvedShell)
 
-    // Resolve project env vars for spawn
+    // Resolve folder env vars for spawn
     // TODO: Pass actual system env from backend for variable expansion
-    const { env, hasProjectEnv } = resolveEnvForSpawn(project?.envVars, {})
+    const { env, hasFolderEnv } = resolveEnvForSpawn(folder?.envVars, {})
 
     debugLog('createDefaultTerminal', `Spawning default terminal [${defaultId}]`, {
       shell,
-      cwd: project?.path
+      cwd: folder?.path
     })
 
     const spawnResult = await terminalApi.spawn({
       shell,
-      cwd: project?.path,
-      ...(hasProjectEnv ? { env } : {})
+      cwd: folder?.path,
+      ...(hasFolderEnv ? { env } : {})
     })
 
     debugLog('createDefaultTerminal', `Spawn result [${defaultId}]`, {
@@ -952,11 +952,11 @@ async function createDefaultTerminal(
     SPAWN_CALL_COUNT++
 
     // Create default terminal - addTerminal also sets it as active
-    const newTerminal = terminalStore.addTerminal('Terminal 1', projectId, shell, project?.path)
+    const newTerminal = terminalStore.addTerminal('Terminal 1', folderId, shell, folder?.path)
     terminalStore.setTerminalPtyId(newTerminal.id, spawnResult.data.id)
 
     // Explicitly select to ensure activeTerminalId is set correctly
-    useTerminalPanelStore.getState().setActiveTab(projectId, newTerminal.id)
+    useTerminalPanelStore.getState().setActiveTab(folderId, newTerminal.id)
 
     // CRITICAL: Get fresh state after mutations for accurate logging
     const freshTerminalStore = useTerminalStore.getState()

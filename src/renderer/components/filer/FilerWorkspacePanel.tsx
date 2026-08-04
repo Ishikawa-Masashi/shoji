@@ -11,7 +11,7 @@ type FilerOrientation = 'horizontal' | 'vertical'
 type FilerPaneMode = 'single' | 'dual'
 
 interface FilerWorkspacePanelProps {
-  /** One filer instance per project — the project id doubles as the filer id */
+  /** One filer instance per folder — the folder id doubles as the filer id */
   filerId: string
   isVisible: boolean
 }

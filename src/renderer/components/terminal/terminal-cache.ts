@@ -1,7 +1,7 @@
 /**
  * Terminal Cache
  *
- * Keeps xterm Terminal instances alive across project switches by caching
+ * Keeps xterm Terminal instances alive across folder switches by caching
  * them in memory instead of calling terminal.dispose() on unmount.
  *
  * Without this, terminal.dispose() destroys ALL terminal state (scrollback,

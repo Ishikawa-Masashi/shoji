@@ -121,7 +121,7 @@ describe('keyboard-shortcuts-store', () => {
       // Set custom keys for multiple shortcuts
       updateShortcut('commandPalette', 'ctrl+j')
       updateShortcut('terminalSearch', 'ctrl+g')
-      updateShortcut('newProject', 'ctrl+m')
+      updateShortcut('newFolder', 'ctrl+m')
 
       // Reset all
       resetAllShortcuts()
@@ -129,7 +129,7 @@ describe('keyboard-shortcuts-store', () => {
       const { shortcuts } = useKeyboardShortcutsStore.getState()
       expect(shortcuts.commandPalette.customKey).toBeUndefined()
       expect(shortcuts.terminalSearch.customKey).toBeUndefined()
-      expect(shortcuts.newProject.customKey).toBeUndefined()
+      expect(shortcuts.newFolder.customKey).toBeUndefined()
     })
   })
 
@@ -336,17 +336,17 @@ describe('resolveShortcut', () => {
   })
 
   it('honours a customised key instead of the default', () => {
-    useKeyboardShortcutsStore.getState().updateShortcut('newProject', 'ctrl+shift+m')
+    useKeyboardShortcutsStore.getState().updateShortcut('newFolder', 'ctrl+shift+m')
     const { shortcuts } = useKeyboardShortcutsStore.getState()
 
     expect(resolveShortcut(press('m', { shiftKey: true }), shortcuts)).toEqual({
       type: 'matched',
-      id: 'newProject'
+      id: 'newFolder'
     })
     // The default no longer resolves to it
     expect(resolveShortcut(press('n'), shortcuts)).not.toEqual({
       type: 'matched',
-      id: 'newProject'
+      id: 'newFolder'
     })
   })
 

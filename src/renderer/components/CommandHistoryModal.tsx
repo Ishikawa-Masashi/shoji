@@ -6,7 +6,7 @@ import { CommandHistoryEntry } from '@/stores/command-history-store'
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select'
 import { ConfirmDialog } from '@/components/ConfirmDialog'
 
-type FilterMode = 'this-project' | 'all-projects'
+type FilterMode = 'this-folder' | 'all-folders'
 
 interface CommandHistoryModalProps {
   isOpen: boolean
@@ -27,7 +27,7 @@ export function CommandHistoryModal({
 }: CommandHistoryModalProps): React.JSX.Element {
   const [query, setQuery] = useState('')
   const [selectedIndex, setSelectedIndex] = useState(0)
-  const [filterMode, setFilterMode] = useState<FilterMode>('this-project')
+  const [filterMode, setFilterMode] = useState<FilterMode>('this-folder')
   const [showClearConfirm, setShowClearConfirm] = useState(false)
   const [isClearing, setIsClearing] = useState(false)
   const inputRef = useRef<HTMLInputElement>(null)
@@ -35,7 +35,7 @@ export function CommandHistoryModal({
 
   // Get entries based on filter mode
   const baseEntries = useMemo(() => {
-    return filterMode === 'this-project' ? entries : allEntries
+    return filterMode === 'this-folder' ? entries : allEntries
   }, [filterMode, entries, allEntries])
 
   // Filter entries based on query
@@ -55,7 +55,7 @@ export function CommandHistoryModal({
     if (isOpen) {
       setQuery('')
       setSelectedIndex(0)
-      setFilterMode('this-project')
+      setFilterMode('this-folder')
       // Blur terminal first so xterm doesn't hold focus, then focus the input
       if (document.activeElement instanceof HTMLElement) {
         document.activeElement.blur()
@@ -156,8 +156,8 @@ export function CommandHistoryModal({
                   <SelectValue />
                 </SelectTrigger>
                 <SelectContent>
-                  <SelectItem value="this-project">This Project</SelectItem>
-                  <SelectItem value="all-projects">All Projects</SelectItem>
+                  <SelectItem value="this-folder">This Folder</SelectItem>
+                  <SelectItem value="all-folders">All Folders</SelectItem>
                 </SelectContent>
               </Select>
             </div>
@@ -237,8 +237,8 @@ export function CommandHistoryModal({
               <button
                 onClick={() => setShowClearConfirm(true)}
                 className="flex items-center gap-1 px-2 py-1 rounded hover:bg-secondary/50 text-red-400 hover:text-red-300 transition-colors disabled:opacity-50 disabled:cursor-not-allowed"
-                disabled={entries.length === 0 || filterMode !== 'this-project' || isClearing}
-                title={filterMode === 'all-projects' ? 'Switch to "This Project" to clear history' : undefined}
+                disabled={entries.length === 0 || filterMode !== 'this-folder' || isClearing}
+                title={filterMode === 'all-folders' ? 'Switch to "This Folder" to clear history' : undefined}
               >
                 <Trash2 size={12} />
                 <span>{isClearing ? 'Clearing...' : 'Clear History'}</span>
@@ -252,7 +252,7 @@ export function CommandHistoryModal({
       <ConfirmDialog
         isOpen={showClearConfirm}
         title="Clear Command History"
-        message="Are you sure you want to clear the command history for this project? This action cannot be undone."
+        message="Are you sure you want to clear the command history for this folder? This action cannot be undone."
         confirmLabel="Clear"
         cancelLabel="Cancel"
         variant="danger"

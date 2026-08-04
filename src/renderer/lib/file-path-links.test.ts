@@ -126,7 +126,7 @@ describe('file-path-links resolution', () => {
 
     const result = await resolveFilePathCandidate('src/renderer/App.tsx', {
       cwd: '/repo',
-      projectRoot: '/fallback'
+      folderRoot: '/fallback'
     })
 
     expect(result).toEqual({
@@ -158,14 +158,14 @@ describe('file-path-links resolution', () => {
     expect(result).toEqual({ ok: false, reason: 'not-file' })
   })
 
-  it('returns missing-context when relative path has no cwd or project root', async () => {
+  it('returns missing-context when relative path has no cwd or folder root', async () => {
     const result = await resolveFilePathCandidate('src/App.tsx', {})
 
     expect(result).toEqual({ ok: false, reason: 'missing-context' })
     expect(mocks.getFileInfo).not.toHaveBeenCalled()
   })
 
-  it('falls back to project root for relative paths when cwd resolution fails', async () => {
+  it('falls back to folder root for relative paths when cwd resolution fails', async () => {
     mocks.getFileInfo
       .mockResolvedValueOnce({ success: false, error: 'not found' })
       .mockResolvedValueOnce({
@@ -182,7 +182,7 @@ describe('file-path-links resolution', () => {
 
     const result = await resolveFilePathCandidate('src/App.tsx', {
       cwd: '/tmp/shell',
-      projectRoot: '/repo'
+      folderRoot: '/repo'
     })
 
     expect(result).toEqual({ ok: true, path: '/repo/src/App.tsx' })
@@ -206,7 +206,7 @@ describe('file-path-links resolution', () => {
 
     const result = await resolveFilePathCandidate('src/App.tsx:12:3', {
       cwd: '/repo',
-      projectRoot: '/repo'
+      folderRoot: '/repo'
     })
 
     expect(result).toEqual({ ok: true, path: '/repo/src/App.tsx' })
@@ -229,7 +229,7 @@ describe('file-path-links resolution', () => {
 
     const result = await resolveFilePathCandidate('src/App.tsx', {
       cwd: '/tmp/shell',
-      projectRoot: '/repo'
+      folderRoot: '/repo'
     })
 
     expect(result).toEqual({ ok: true, path: '/tmp/shell/src/App.tsx' })
@@ -241,7 +241,7 @@ describe('file-path-links resolution', () => {
   it('rejects relative paths that escape the allowed roots', async () => {
     const result = await resolveFilePathCandidate('../../outside.ts', {
       cwd: '/repo/apps/shoji',
-      projectRoot: '/repo/apps/shoji'
+      folderRoot: '/repo/apps/shoji'
     })
 
     expect(result).toEqual({ ok: false, reason: 'not-found' })
@@ -251,7 +251,7 @@ describe('file-path-links resolution', () => {
   it('rejects absolute paths outside the allowed roots', async () => {
     const result = await resolveFilePathCandidate('/etc/hosts', {
       cwd: '/repo/apps/shoji',
-      projectRoot: '/repo/apps/shoji'
+      folderRoot: '/repo/apps/shoji'
     })
 
     expect(result).toEqual({ ok: false, reason: 'not-found' })
@@ -273,7 +273,7 @@ describe('file-path-links resolution', () => {
 
     const result = await resolveFilePathCandidate('\\\\server\\share\\workspace\\src\\App.tsx', {
       cwd: '\\\\server\\share\\workspace',
-      projectRoot: '\\\\server\\share\\workspace'
+      folderRoot: '\\\\server\\share\\workspace'
     })
 
     expect(result).toEqual({ ok: true, path: '//server/share/workspace/src/App.tsx' })
@@ -283,7 +283,7 @@ describe('file-path-links resolution', () => {
   it('rejects UNC paths outside the allowed root', async () => {
     const result = await resolveFilePathCandidate('\\\\server\\other-share\\secret.txt', {
       cwd: '\\\\server\\share\\workspace',
-      projectRoot: '\\\\server\\share\\workspace'
+      folderRoot: '\\\\server\\share\\workspace'
     })
 
     expect(result).toEqual({ ok: false, reason: 'not-found' })
@@ -318,7 +318,7 @@ describe('file-path-links resolution', () => {
     mocks.getFileInfo.mockResolvedValue({ success: false, error: 'not found' })
 
     const opened = await openFilePathFromTerminal('missing.ts', {
-      projectRoot: '/repo'
+      folderRoot: '/repo'
     })
 
     expect(opened).toEqual({
@@ -366,7 +366,7 @@ describe('file-path-links resolution', () => {
     expect(opened).toEqual({
       ok: false,
       reason: 'missing-context',
-      message: 'No project or working directory found; set a project/cwd to open paths: src/App.tsx'
+      message: 'No folder or working directory found; set a folder/cwd to open paths: src/App.tsx'
     })
     expect(mocks.getFileInfo).not.toHaveBeenCalled()
     expect(mocks.openFile).not.toHaveBeenCalled()

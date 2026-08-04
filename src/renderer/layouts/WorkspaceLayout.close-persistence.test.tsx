@@ -5,8 +5,8 @@ import { TooltipProvider } from '@/components/ui/tooltip'
 import WorkspaceLayout from './WorkspaceLayout'
 
 const {
-  activeProject,
-  mockProjectActions,
+  activeFolder,
+  mockFolderActions,
   mockTerminalActions,
   mockEditorStoreState,
   mockTerminalStoreState,
@@ -22,22 +22,22 @@ const {
   mockWaitForPendingAppSettingsPersistence,
   mockToastError
 } = vi.hoisted(() => ({
-  activeProject: {
-    id: 'project-1',
-    name: 'Project 1',
+  activeFolder: {
+    id: 'folder-1',
+    name: 'Folder 1',
     color: 'blue',
-    path: '/test/project',
+    path: '/test/folder',
     gitBranch: 'main',
     isActive: true
   },
-  mockProjectActions: {
-    selectProject: vi.fn(),
-    addProject: vi.fn(),
-    updateProject: vi.fn(),
-    deleteProject: vi.fn(),
-    archiveProject: vi.fn(),
-    restoreProject: vi.fn(),
-    reorderProjects: vi.fn()
+  mockFolderActions: {
+    selectFolder: vi.fn(),
+    addFolder: vi.fn(),
+    updateFolder: vi.fn(),
+    deleteFolder: vi.fn(),
+    archiveFolder: vi.fn(),
+    restoreFolder: vi.fn(),
+    reorderFolders: vi.fn()
   },
   mockTerminalActions: {
     addTerminal: vi.fn(),
@@ -82,12 +82,12 @@ const {
   mockToastError: vi.fn()
 }))
 
-vi.mock('@/stores/project-store', () => ({
-  useProjectsLoaded: () => true,
-  useProjects: () => [activeProject],
-  useActiveProject: () => activeProject,
-  useActiveProjectId: () => activeProject.id,
-  useProjectActions: () => mockProjectActions
+vi.mock('@/stores/folder-store', () => ({
+  useFoldersLoaded: () => true,
+  useFolders: () => [activeFolder],
+  useActiveFolder: () => activeFolder,
+  useActiveFolderId: () => activeFolder.id,
+  useFolderActions: () => mockFolderActions
 }))
 
 vi.mock('@/stores/terminal-store', () => ({
@@ -138,7 +138,7 @@ vi.mock('@/stores/keyboard-shortcuts-store', () => ({
       commandPaletteAlt: { customKey: 'Ctrl+Shift+P', defaultKey: 'Ctrl+Shift+P' },
       terminalSearch: { customKey: 'Ctrl+F', defaultKey: 'Ctrl+F' },
       commandHistory: { customKey: 'Ctrl+R', defaultKey: 'Ctrl+R' },
-      newProject: { customKey: 'Ctrl+N', defaultKey: 'Ctrl+N' },
+      newFolder: { customKey: 'Ctrl+N', defaultKey: 'Ctrl+N' },
       newTerminal: { customKey: 'Ctrl+T', defaultKey: 'Ctrl+T' },
       nextTerminal: { customKey: 'Ctrl+PageDown', defaultKey: 'Ctrl+PageDown' },
       prevTerminal: { customKey: 'Ctrl+PageUp', defaultKey: 'Ctrl+PageUp' },
@@ -153,7 +153,7 @@ vi.mock('@/stores/keyboard-shortcuts-store', () => ({
 vi.mock('@/stores/app-settings-store', () => ({
   useTerminalFontSize: () => 14,
   useDefaultShell: () => 'bash',
-  useMaxTerminalsPerProject: () => 10,
+  useMaxTerminalsPerFolder: () => 10,
   useConfirmTerminalClose: () => true,
   useAppSettings: () => ({ fileExplorerVisible: false }),
   useAppSettingsStore: {
@@ -191,8 +191,8 @@ vi.mock('@/hooks/use-editor-persistence', () => ({
   useEditorPersistence: () => undefined
 }))
 
-vi.mock('@/components/ProjectSidebar', () => ({
-  ProjectSidebar: () => <div data-testid="project-sidebar" />
+vi.mock('@/components/FolderSidebar', () => ({
+  FolderSidebar: () => <div data-testid="folder-sidebar" />
 }))
 
 vi.mock('@/components/workspace/PaneRenderer', () => ({
@@ -211,8 +211,8 @@ vi.mock('@/components/TitleBar', () => ({
   TitleBar: () => <div data-testid="title-bar" />
 }))
 
-vi.mock('@/components/NewProjectModal', () => ({
-  NewProjectModal: () => null
+vi.mock('@/components/NewFolderModal', () => ({
+  NewFolderModal: () => null
 }))
 
 vi.mock('@/components/CreateSnapshotModal', () => ({

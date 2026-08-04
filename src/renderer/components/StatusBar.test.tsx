@@ -4,13 +4,13 @@ import { StatusBar } from './StatusBar'
 import { TooltipProvider } from '@/components/ui/tooltip'
 import { useContextBarSettingsStore } from '@/stores/context-bar-settings-store'
 import { DEFAULT_CONTEXT_BAR_SETTINGS } from '@/types/settings'
-import type { Project } from '@/types/project'
+import type { Folder } from '@/types/folder'
 
 // Mock the terminal store
 vi.mock('@/stores/terminal-store', () => ({
   useActiveTerminal: vi.fn(() => ({
     id: 'test-terminal',
-    cwd: '/home/user/project',
+    cwd: '/home/user/folder',
     gitBranch: 'feature-branch',
     gitStatus: {
       hasChanges: true,
@@ -53,10 +53,10 @@ afterEach(() => {
   vi.unstubAllGlobals()
 })
 
-const mockProject: Project = {
-  id: 'test-project',
-  name: 'Test Project',
-  path: '/home/user/test-project',
+const mockFolder: Folder = {
+  id: 'test-folder',
+  name: 'Test Folder',
+  path: '/home/user/test-folder',
   color: 'blue',
   gitBranch: 'main'
 }
@@ -69,7 +69,7 @@ function renderWithProviders(ui: React.ReactElement) {
 describe('StatusBar', () => {
   describe('conditional rendering based on visibility settings', () => {
     it('should render git branch when showGitBranch is true', () => {
-      renderWithProviders(<StatusBar project={mockProject} />)
+      renderWithProviders(<StatusBar folder={mockFolder} />)
 
       expect(screen.getByText('feature-branch')).toBeDefined()
     })
@@ -79,13 +79,13 @@ describe('StatusBar', () => {
         settings: { ...DEFAULT_CONTEXT_BAR_SETTINGS, showGitBranch: false }
       })
 
-      renderWithProviders(<StatusBar project={mockProject} />)
+      renderWithProviders(<StatusBar folder={mockFolder} />)
 
       expect(screen.queryByText('feature-branch')).toBeNull()
     })
 
     it('should render git status when showGitStatus is true and has changes', () => {
-      renderWithProviders(<StatusBar project={mockProject} />)
+      renderWithProviders(<StatusBar folder={mockFolder} />)
 
       // Check for modified count (2)
       expect(screen.getByText('2')).toBeDefined()
@@ -96,16 +96,16 @@ describe('StatusBar', () => {
         settings: { ...DEFAULT_CONTEXT_BAR_SETTINGS, showGitStatus: false }
       })
 
-      renderWithProviders(<StatusBar project={mockProject} />)
+      renderWithProviders(<StatusBar folder={mockFolder} />)
 
       // Should not find the git status numbers
       expect(screen.queryByText('2')).toBeNull()
     })
 
     it('should render working directory when showWorkingDirectory is true', () => {
-      renderWithProviders(<StatusBar project={mockProject} />)
+      renderWithProviders(<StatusBar folder={mockFolder} />)
 
-      expect(screen.getByText('~/project')).toBeDefined()
+      expect(screen.getByText('~/folder')).toBeDefined()
     })
 
     it('should not render working directory when showWorkingDirectory is false', () => {
@@ -113,13 +113,13 @@ describe('StatusBar', () => {
         settings: { ...DEFAULT_CONTEXT_BAR_SETTINGS, showWorkingDirectory: false }
       })
 
-      renderWithProviders(<StatusBar project={mockProject} />)
+      renderWithProviders(<StatusBar folder={mockFolder} />)
 
-      expect(screen.queryByText('~/project')).toBeNull()
+      expect(screen.queryByText('~/folder')).toBeNull()
     })
 
     it('should render exit code when showExitCode is true', () => {
-      renderWithProviders(<StatusBar project={mockProject} />)
+      renderWithProviders(<StatusBar folder={mockFolder} />)
 
       expect(screen.getByText('Exit: 0')).toBeDefined()
     })
@@ -129,7 +129,7 @@ describe('StatusBar', () => {
         settings: { ...DEFAULT_CONTEXT_BAR_SETTINGS, showExitCode: false }
       })
 
-      renderWithProviders(<StatusBar project={mockProject} />)
+      renderWithProviders(<StatusBar folder={mockFolder} />)
 
       expect(screen.queryByText('Exit: 0')).toBeNull()
     })
@@ -144,18 +144,18 @@ describe('StatusBar', () => {
         }
       })
 
-      renderWithProviders(<StatusBar project={mockProject} />)
+      renderWithProviders(<StatusBar folder={mockFolder} />)
 
-      // Only project name should be visible
-      expect(screen.getByText('test-project')).toBeDefined()
+      // Only folder name should be visible
+      expect(screen.getByText('test-folder')).toBeDefined()
       expect(screen.queryByText('feature-branch')).toBeNull()
-      expect(screen.queryByText('~/project')).toBeNull()
+      expect(screen.queryByText('~/folder')).toBeNull()
       expect(screen.queryByText('Exit: 0')).toBeNull()
     })
   })
 
-  describe('project name always visible', () => {
-    it('should always render project name regardless of settings', () => {
+  describe('folder name always visible', () => {
+    it('should always render folder name regardless of settings', () => {
       useContextBarSettingsStore.setState({
         settings: {
           showGitBranch: false,
@@ -165,15 +165,15 @@ describe('StatusBar', () => {
         }
       })
 
-      renderWithProviders(<StatusBar project={mockProject} />)
+      renderWithProviders(<StatusBar folder={mockFolder} />)
 
-      expect(screen.getByText('test-project')).toBeDefined()
+      expect(screen.getByText('test-folder')).toBeDefined()
     })
   })
 
   describe('settings gear icon', () => {
     it('should render the context bar settings popover trigger', () => {
-      renderWithProviders(<StatusBar project={mockProject} />)
+      renderWithProviders(<StatusBar folder={mockFolder} />)
 
       expect(screen.getByLabelText('Context bar settings')).toBeDefined()
     })

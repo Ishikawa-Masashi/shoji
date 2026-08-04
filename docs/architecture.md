@@ -11,7 +11,7 @@ Shoji is a single-repository desktop application built around a **Tauri 2 + Rust
 - the **renderer** owns user interaction, state, layout orchestration, editor/browser/terminal surfaces, and persistence adapters
 - the **native runtime** owns PTY processes, browser child webviews, migration execution, shell detection, window integration, and OS-level operations
 
-The app behaves like a workspace shell rather than a single-purpose terminal view. It combines project switching, pane-based layout management, editor tabs, browser tabs, annotations, snapshots, command history, and updater flows in one desktop window.
+The app behaves like a workspace shell rather than a single-purpose terminal view. It combines folder switching, pane-based layout management, editor tabs, browser tabs, annotations, snapshots, command history, and updater flows in one desktop window.
 
 ## Technology Stack
 
@@ -77,14 +77,14 @@ Core shell files:
 - `WorkspaceLayout.tsx`
 - `TitleBar.tsx`
 - `StatusBar.tsx`
-- route pages such as `ProjectSettings.tsx`, `AppPreferences.tsx`, and `WorkspaceSnapshots.tsx`
+- route pages such as `FolderSettings.tsx`, `AppPreferences.tsx`, and `WorkspaceSnapshots.tsx`
 
 Responsibilities:
 
 - application frame and navigation
 - global keyboard shortcuts
 - modal orchestration
-- project switching
+- folder switching
 - unsaved-change handling
 - pane area + file explorer composition
 
@@ -112,7 +112,7 @@ Each workspace surface is specialized:
 
 Zustand stores define the main state domains:
 
-- project store
+- folder store
 - terminal store
 - workspace store
 - editor store
@@ -130,7 +130,7 @@ This is a strongly store-driven architecture with hooks providing side-effect or
 
 Hooks such as:
 
-- `use-projects-persistence`
+- `use-folders-persistence`
 - `use-terminal-restore`
 - `useTerminalAutoSave`
 - `use-file-watcher`
@@ -283,8 +283,8 @@ hands the history back — otherwise a reopened chat would show messages the
 agent no longer remembers.
 
 **Workspace root.** Supplied by the renderer on `chat.send` from
-`activeProject.path`, never taken from the sidecar's `process.cwd()`. The app is
-multi-project, and a packaged app's cwd can be `/` — which would make the
+`activeFolder.path`, never taken from the sidecar's `process.cwd()`. The app is
+multi-folder, and a packaged app's cwd can be `/` — which would make the
 confinement below meaningless. The sidecar refuses a session without an
 absolute root.
 
@@ -292,7 +292,7 @@ absolute root.
 `write_file` and `run_command`. The file tools are confined to the workspace root by `resolveInsideWorkspace`.
 The agent chooses the paths and everything it reads is sent to a model API, so
 an unscoped read tool is an exfiltration path (`~/.ssh/id_rsa`, `.env` outside
-the project). Confinement is enforced in code, not asked for in the prompt.
+the folder). Confinement is enforced in code, not asked for in the prompt.
 
 `run_command` runs through the user's shell in the workspace root, as a child
 process rather than the app's PTY. Driving the PTY would mean recovering a
@@ -317,8 +317,8 @@ event, including one per streamed token. `sidecar/chat.ts` projects those down
 to `chat.delta` / `chat.tool` / `chat.done` / `chat.error` so a reply does not
 push the whole transcript over the socket on each token.
 
-**Persistence.** `use-agent-persistence.ts` saves transcripts per project under
-`agent-chats/<projectId>`. Alongside the rendered messages it stores the
+**Persistence.** `use-agent-persistence.ts` saves transcripts per folder under
+`agent-chats/<folderId>`. Alongside the rendered messages it stores the
 runtime's *own* transcript verbatim (`chat.history`), which the next
 `chat.send` hands back so `agent.restore()` can rehydrate it — mapping the UI's
 rendering back into model messages would lose tool calls and their results, and
@@ -369,7 +369,7 @@ The renderer uses Tauri plugin-store adapters through versioned persistence APIs
 
 Primary persisted domains include:
 
-- projects
+- folders
 - terminal layouts
 - snapshots
 - command history
@@ -381,7 +381,7 @@ Primary persisted domains include:
 
 `src/shared/types/persistence.types.ts` defines structures like:
 
-- `PersistedProjectData`
+- `PersistedFolderData`
 - `PersistedTerminalLayout`
 - `PersistedSnapshotList`
 - `WindowState`
@@ -396,7 +396,7 @@ Primary persisted domains include:
 ## State Management Patterns
 
 ### Project State
-Tracks projects, active selection, archiving, colors, path, shell, and env vars.
+Tracks folders, active selection, archiving, colors, path, shell, and env vars.
 
 ### Terminal State
 Tracks terminal records, PTY mapping, transcript accumulation, detached output, health, git/cwd/exit info, and hidden-state policies.

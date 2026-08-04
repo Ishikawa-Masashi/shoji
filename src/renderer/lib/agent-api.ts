@@ -68,7 +68,7 @@ export async function getAgentHealth(): Promise<AgentHealth> {
 export async function sendAgentPrompt(
   sessionId: string,
   prompt: string,
-  /** Absolute path the agent's tools are confined to — the active project. */
+  /** Absolute path the agent's tools are confined to — the active folder. */
   workspaceRoot: string,
   /** Chosen in settings; neither is a secret, so both travel with the prompt. */
   provider: string,

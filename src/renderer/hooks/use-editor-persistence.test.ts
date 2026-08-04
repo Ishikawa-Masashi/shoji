@@ -72,7 +72,7 @@ const mockWorkspaceState: {
   syncTerminalTabs: ReturnType<typeof vi.fn>
   clearEditorTabs: ReturnType<typeof vi.fn>
   resetLayout: ReturnType<typeof vi.fn>
-  loadProjectWorkspace: ReturnType<typeof vi.fn>
+  loadFolderWorkspace: ReturnType<typeof vi.fn>
 } = {
   root: {
     type: 'leaf',
@@ -87,13 +87,13 @@ const mockWorkspaceState: {
   syncTerminalTabs: vi.fn(),
   clearEditorTabs: vi.fn(),
   resetLayout: vi.fn(),
-  loadProjectWorkspace: vi.fn()
+  loadFolderWorkspace: vi.fn()
 }
 
-const mockProjectState = {
-  projects: [
-    { id: 'project-a', path: '/projects/a' },
-    { id: 'project-b', path: '/projects/b' }
+const mockFolderState = {
+  folders: [
+    { id: 'folder-a', path: '/folders/a' },
+    { id: 'folder-b', path: '/folders/b' }
   ]
 }
 
@@ -125,9 +125,9 @@ vi.mock('@/stores/workspace-store', async () => {
   }
 })
 
-vi.mock('@/stores/project-store', () => ({
-  useProjectStore: {
-    getState: vi.fn(() => mockProjectState)
+vi.mock('@/stores/folder-store', () => ({
+  useFolderStore: {
+    getState: vi.fn(() => mockFolderState)
   }
 }))
 
@@ -135,7 +135,7 @@ const mockTerminalState = {
   terminals: [] as Array<{
     id: string
     name: string
-    projectId: string
+    folderId: string
     shell: string
     cwd?: string
     ptyId?: string
@@ -194,7 +194,7 @@ beforeEach(() => {
   mockWorkspaceState.syncTerminalTabs.mockReset()
   mockWorkspaceState.clearEditorTabs.mockReset()
   mockWorkspaceState.resetLayout.mockReset()
-  mockWorkspaceState.loadProjectWorkspace.mockReset()
+  mockWorkspaceState.loadFolderWorkspace.mockReset()
 
   mockTerminalState.terminals = []
 })
@@ -204,26 +204,26 @@ afterEach(() => {
 })
 
 describe('useEditorPersistence', () => {
-  it('restores only expanded dirs within active project root', async () => {
+  it('restores only expanded dirs within active folder root', async () => {
     mockPersistenceRead.mockResolvedValue({
       success: true,
       data: {
         openFiles: [],
         activeFilePath: null,
-        expandedDirs: ['/projects/a', '/projects/a/src', '/projects/b/src', '/outside/path'],
+        expandedDirs: ['/folders/a', '/folders/a/src', '/folders/b/src', '/outside/path'],
         activeTabId: null
       }
     })
 
-    renderHook(() => useEditorPersistence('project-a'))
+    renderHook(() => useEditorPersistence('folder-a'))
 
     await waitFor(() => {
       expect(mockExplorerState.setExpandedDirs).toHaveBeenCalledWith(
-        new Set(['/projects/a', '/projects/a/src'])
+        new Set(['/folders/a', '/folders/a/src'])
       )
       expect(mockExplorerState.restoreExpandedDirs).toHaveBeenCalledWith([
-        '/projects/a',
-        '/projects/a/src'
+        '/folders/a',
+        '/folders/a/src'
       ])
     })
   })
@@ -236,29 +236,29 @@ describe('useEditorPersistence', () => {
       data: {
         openFiles: [],
         activeFilePath: null,
-        expandedDirs: ['/projects/a/src'],
+        expandedDirs: ['/folders/a/src'],
         fileExplorerVisible: false,
         activeTabId: null
       }
     })
 
-    renderHook(() => useEditorPersistence('project-a'))
+    renderHook(() => useEditorPersistence('folder-a'))
 
     await waitFor(() => {
-      expect(mockExplorerState.restoreExpandedDirs).toHaveBeenCalledWith(['/projects/a/src'])
+      expect(mockExplorerState.restoreExpandedDirs).toHaveBeenCalledWith(['/folders/a/src'])
     })
 
     expect(mockExplorerState.isVisible).toBe(true)
   })
 
-  it('keeps expanded dir persistence isolated per project', async () => {
+  it('keeps expanded dir persistence isolated per folder', async () => {
     mockPersistenceRead
       .mockResolvedValueOnce({
         success: true,
         data: {
           openFiles: [],
           activeFilePath: null,
-          expandedDirs: ['/projects/a/src'],
+          expandedDirs: ['/folders/a/src'],
           activeTabId: null
         }
       })
@@ -267,31 +267,31 @@ describe('useEditorPersistence', () => {
         data: {
           openFiles: [],
           activeFilePath: null,
-          expandedDirs: ['/projects/b/docs'],
+          expandedDirs: ['/folders/b/docs'],
           activeTabId: null
         }
       })
 
-    const { rerender } = renderHook(({ projectId }) => useEditorPersistence(projectId), {
-      initialProps: { projectId: 'project-a' }
+    const { rerender } = renderHook(({ folderId }) => useEditorPersistence(folderId), {
+      initialProps: { folderId: 'folder-a' }
     })
 
     await waitFor(() => {
-      expect(mockExplorerState.restoreExpandedDirs).toHaveBeenLastCalledWith(['/projects/a/src'])
+      expect(mockExplorerState.restoreExpandedDirs).toHaveBeenLastCalledWith(['/folders/a/src'])
     })
 
-    rerender({ projectId: 'project-b' })
+    rerender({ folderId: 'folder-b' })
 
     await waitFor(() => {
-      expect(mockExplorerState.restoreExpandedDirs).toHaveBeenLastCalledWith(['/projects/b/docs'])
+      expect(mockExplorerState.restoreExpandedDirs).toHaveBeenLastCalledWith(['/folders/b/docs'])
     })
   })
 
   it('persists pane layout tabs', () => {
-    mockEditorState.openFiles.set('/projects/a/src/index.ts', createEditorFileState('/projects/a/src/index.ts'))
-    mockEditorState.openFiles.set('/projects/a/README.md', createEditorFileState('/projects/a/README.md'))
-    mockEditorState.activeFilePath = '/projects/a/src/index.ts'
-    mockExplorerState.expandedDirs = new Set(['/projects/a', '/projects/a/src'])
+    mockEditorState.openFiles.set('/folders/a/src/index.ts', createEditorFileState('/folders/a/src/index.ts'))
+    mockEditorState.openFiles.set('/folders/a/README.md', createEditorFileState('/folders/a/README.md'))
+    mockEditorState.activeFilePath = '/folders/a/src/index.ts'
+    mockExplorerState.expandedDirs = new Set(['/folders/a', '/folders/a/src'])
 
     mockWorkspaceState.root = {
       type: 'split',
@@ -305,12 +305,12 @@ describe('useEditorPersistence', () => {
           tabs: [
             {
               type: 'editor',
-              id: 'edit-/projects/a/src/index.ts',
-              filePath: '/projects/a/src/index.ts',
+              id: 'edit-/folders/a/src/index.ts',
+              filePath: '/folders/a/src/index.ts',
               preview: false
             }
           ],
-          activeTabId: 'edit-/projects/a/src/index.ts'
+          activeTabId: 'edit-/folders/a/src/index.ts'
         },
         {
           type: 'leaf',
@@ -318,22 +318,22 @@ describe('useEditorPersistence', () => {
           tabs: [
             {
               type: 'editor',
-              id: 'edit-/projects/a/README.md',
-              filePath: '/projects/a/README.md',
+              id: 'edit-/folders/a/README.md',
+              filePath: '/folders/a/README.md',
               preview: false
             }
           ],
-          activeTabId: 'edit-/projects/a/README.md'
+          activeTabId: 'edit-/folders/a/README.md'
         }
       ]
     }
     mockWorkspaceState.activePaneId = 'pane-left'
 
-    persistState('project-a')
+    persistState('folder-a')
 
     expect(mockPersistenceWriteDebounced).toHaveBeenCalledTimes(1)
     expect(mockPersistenceWriteDebounced).toHaveBeenCalledWith(
-      'editor-state/project-a',
+      'editor-state/folder-a',
       expect.objectContaining({
         activePaneId: 'pane-left',
         paneLayout: expect.objectContaining({
@@ -347,7 +347,7 @@ describe('useEditorPersistence', () => {
     const payload = mockPersistenceWriteDebounced.mock.calls[0][1]
     const leftLeaf = payload.paneLayout.children[0]
     expect(leftLeaf.tabs).toEqual([
-      { type: 'editor', filePath: '/projects/a/src/index.ts' }
+      { type: 'editor', filePath: '/folders/a/src/index.ts' }
     ])
   })
 
@@ -355,12 +355,12 @@ describe('useEditorPersistence', () => {
     mockWorkspaceState.root = {
       type: 'leaf',
       id: 'pane-root',
-      tabs: [{ type: 'filer', id: 'filer-project-a', filerId: 'project-a' }],
-      activeTabId: 'filer-project-a'
+      tabs: [{ type: 'filer', id: 'filer-folder-a', filerId: 'folder-a' }],
+      activeTabId: 'filer-folder-a'
     }
     mockWorkspaceState.activePaneId = 'pane-root'
 
-    persistState('project-a')
+    persistState('folder-a')
 
     const payload = mockPersistenceWriteDebounced.mock.calls[0][1]
     expect(payload.paneLayout.tabs).toEqual([{ type: 'filer' }])
@@ -375,7 +375,7 @@ describe('useEditorPersistence', () => {
     }
     mockWorkspaceState.activePaneId = 'pane-root'
 
-    persistState('project-a')
+    persistState('folder-a')
 
     const payload = mockPersistenceWriteDebounced.mock.calls[0][1]
     // Otherwise the saved conversation would have no tab that can reopen it
@@ -388,7 +388,7 @@ describe('useEditorPersistence', () => {
       data: {
         openFiles: [
           {
-            filePath: '/projects/a/src/existing.ts',
+            filePath: '/folders/a/src/existing.ts',
             cursorPosition: { line: 1, col: 1 },
             scrollTop: 0,
             viewMode: 'code',
@@ -396,8 +396,8 @@ describe('useEditorPersistence', () => {
             lastModified: 10
           }
         ],
-        activeFilePath: '/projects/a/src/existing.ts',
-        expandedDirs: ['/projects/a/src'],
+        activeFilePath: '/folders/a/src/existing.ts',
+        expandedDirs: ['/folders/a/src'],
         activeTabId: null,
         activePaneId: 'pane-drop',
         paneLayout: {
@@ -411,15 +411,15 @@ describe('useEditorPersistence', () => {
               id: 'pane-keep',
               tabs: [
                 { type: 'terminal', terminalId: 'old-1' },
-                { type: 'editor', filePath: '/projects/a/src/existing.ts' }
+                { type: 'editor', filePath: '/folders/a/src/existing.ts' }
               ],
               activeTabId: 'term-old-1'
             },
             {
               type: 'leaf',
               id: 'pane-drop',
-              tabs: [{ type: 'editor', filePath: '/projects/a/src/missing.ts' }],
-              activeTabId: 'edit-/projects/a/src/missing.ts'
+              tabs: [{ type: 'editor', filePath: '/folders/a/src/missing.ts' }],
+              activeTabId: 'edit-/folders/a/src/missing.ts'
             }
           ]
         }
@@ -430,9 +430,9 @@ describe('useEditorPersistence', () => {
       {
         id: 'live-1',
         name: 'Claude',
-        projectId: 'project-a',
+        folderId: 'folder-a',
         shell: 'bash',
-        cwd: '/projects/a',
+        cwd: '/folders/a',
         ptyId: 'pty-live-1'
       }
     ]
@@ -443,20 +443,20 @@ describe('useEditorPersistence', () => {
           id: 'old-1',
           name: 'Claude',
           shell: 'bash',
-          cwd: '/projects/a',
+          cwd: '/folders/a',
           scrollback: []
         }
       ],
       updatedAt: '2026-03-09T00:00:00.000Z'
     })
 
-    renderHook(() => useEditorPersistence('project-a'))
+    renderHook(() => useEditorPersistence('folder-a'))
 
     await waitFor(() => {
-      expect(mockWorkspaceState.loadProjectWorkspace).toHaveBeenCalled()
+      expect(mockWorkspaceState.loadFolderWorkspace).toHaveBeenCalled()
     })
 
-    const [restoredRootArg, activePaneIdArg] = mockWorkspaceState.loadProjectWorkspace.mock.calls[0]
+    const [restoredRootArg, activePaneIdArg] = mockWorkspaceState.loadFolderWorkspace.mock.calls[0]
 
     expect(activePaneIdArg).toBe('pane-drop')
 
@@ -473,12 +473,12 @@ describe('useEditorPersistence', () => {
     expect(leftLeaf.tabs).toEqual([
       {
         type: 'editor',
-        id: 'edit-/projects/a/src/existing.ts',
-        filePath: '/projects/a/src/existing.ts',
+        id: 'edit-/folders/a/src/existing.ts',
+        filePath: '/folders/a/src/existing.ts',
         preview: false
       }
     ])
-    expect(leftLeaf.activeTabId).toBe('edit-/projects/a/src/existing.ts')
+    expect(leftLeaf.activeTabId).toBe('edit-/folders/a/src/existing.ts')
 
     expect(rightLeaf.type).toBe('leaf')
     expect(rightLeaf.id).toBe('pane-drop')
@@ -491,7 +491,7 @@ describe('useEditorPersistence', () => {
       data: {
         openFiles: [],
         activeFilePath: null,
-        expandedDirs: ['/projects/a'],
+        expandedDirs: ['/folders/a'],
         fileExplorerVisible: true,
         activeTabId: null,
         activePaneId: 'pane-recovery',
@@ -510,20 +510,20 @@ describe('useEditorPersistence', () => {
           id: 'persisted-only',
           name: 'Recovered terminal',
           shell: 'bash',
-          cwd: '/projects/a',
+          cwd: '/folders/a',
           scrollback: []
         }
       ],
       updatedAt: '2026-03-09T00:00:00.000Z'
     })
 
-    renderHook(() => useEditorPersistence('project-a'))
+    renderHook(() => useEditorPersistence('folder-a'))
 
     await waitFor(() => {
-      expect(mockWorkspaceState.loadProjectWorkspace).toHaveBeenCalled()
+      expect(mockWorkspaceState.loadFolderWorkspace).toHaveBeenCalled()
     })
 
-    const [restoredRootArg, activePaneIdArg] = mockWorkspaceState.loadProjectWorkspace.mock.calls[0]
+    const [restoredRootArg, activePaneIdArg] = mockWorkspaceState.loadFolderWorkspace.mock.calls[0]
     expect(activePaneIdArg).toBe('pane-recovery')
     expect(restoredRootArg).toEqual({
       type: 'leaf',
@@ -533,8 +533,8 @@ describe('useEditorPersistence', () => {
     })
   })
 
-  it('ignores stale restore results after switching projects', async () => {
-    const projectARead = {
+  it('ignores stale restore results after switching folders', async () => {
+    const folderARead = {
       resolve:
         undefined as
           | ((value: {
@@ -561,7 +561,7 @@ describe('useEditorPersistence', () => {
       .mockImplementationOnce(
         () =>
           new Promise((resolve) => {
-            projectARead.resolve = resolve
+            folderARead.resolve = resolve
           })
       )
       .mockResolvedValueOnce({ success: true, data: null })
@@ -570,43 +570,43 @@ describe('useEditorPersistence', () => {
         data: {
           openFiles: [],
           activeFilePath: null,
-          expandedDirs: ['/projects/b'],
+          expandedDirs: ['/folders/b'],
           fileExplorerVisible: true,
           activeTabId: null,
           activePaneId: 'pane-b',
           paneLayout: {
             type: 'leaf',
             id: 'pane-b',
-            tabs: [{ type: 'editor', filePath: '/projects/b/src/index.ts' }],
-            activeTabId: 'edit-/projects/b/src/index.ts'
+            tabs: [{ type: 'editor', filePath: '/folders/b/src/index.ts' }],
+            activeTabId: 'edit-/folders/b/src/index.ts'
           }
         }
       })
 
-    const { rerender } = renderHook(({ currentProjectId }) => useEditorPersistence(currentProjectId), {
-      initialProps: { currentProjectId: 'project-a' }
+    const { rerender } = renderHook(({ currentFolderId }) => useEditorPersistence(currentFolderId), {
+      initialProps: { currentFolderId: 'folder-a' }
     })
 
-    rerender({ currentProjectId: 'project-b' })
+    rerender({ currentFolderId: 'folder-b' })
 
     await waitFor(() => {
       expect(mockWorkspaceState.resetLayout).toHaveBeenCalledTimes(1)
     })
 
-    projectARead.resolve?.({
+    folderARead.resolve?.({
       success: true,
       data: {
         openFiles: [],
         activeFilePath: null,
-        expandedDirs: ['/projects/a'],
+        expandedDirs: ['/folders/a'],
         fileExplorerVisible: true,
         activeTabId: null,
         activePaneId: 'pane-a',
         paneLayout: {
           type: 'leaf',
           id: 'pane-a',
-          tabs: [{ type: 'editor', filePath: '/projects/a/src/index.ts' }],
-          activeTabId: 'edit-/projects/a/src/index.ts'
+          tabs: [{ type: 'editor', filePath: '/folders/a/src/index.ts' }],
+          activeTabId: 'edit-/folders/a/src/index.ts'
         }
       }
     })
@@ -615,7 +615,7 @@ describe('useEditorPersistence', () => {
       expect(mockPersistenceRead).toHaveBeenCalledTimes(2)
     })
 
-    expect(mockWorkspaceState.loadProjectWorkspace).not.toHaveBeenCalled()
+    expect(mockWorkspaceState.loadFolderWorkspace).not.toHaveBeenCalled()
   })
 
   it('restores legacy pane layout entries that use editorFilePaths', async () => {
@@ -624,7 +624,7 @@ describe('useEditorPersistence', () => {
       data: {
         openFiles: [
           {
-            filePath: '/projects/a/src/legacy.ts',
+            filePath: '/folders/a/src/legacy.ts',
             cursorPosition: { line: 1, col: 1 },
             scrollTop: 0,
             viewMode: 'code',
@@ -632,26 +632,26 @@ describe('useEditorPersistence', () => {
             lastModified: 10
           }
         ],
-        activeFilePath: '/projects/a/src/legacy.ts',
-        expandedDirs: ['/projects/a/src'],
+        activeFilePath: '/folders/a/src/legacy.ts',
+        expandedDirs: ['/folders/a/src'],
         activeTabId: null,
         activePaneId: 'pane-legacy',
         paneLayout: {
           type: 'leaf',
           id: 'pane-legacy',
-          editorFilePaths: ['/projects/a/src/legacy.ts'],
-          activeTabId: 'edit-/projects/a/src/legacy.ts'
+          editorFilePaths: ['/folders/a/src/legacy.ts'],
+          activeTabId: 'edit-/folders/a/src/legacy.ts'
         }
       }
     })
 
-    renderHook(() => useEditorPersistence('project-a'))
+    renderHook(() => useEditorPersistence('folder-a'))
 
     await waitFor(() => {
-      expect(mockWorkspaceState.loadProjectWorkspace).toHaveBeenCalled()
+      expect(mockWorkspaceState.loadFolderWorkspace).toHaveBeenCalled()
     })
 
-    const [restoredRootArg, activePaneIdArg] = mockWorkspaceState.loadProjectWorkspace.mock.calls[0]
+    const [restoredRootArg, activePaneIdArg] = mockWorkspaceState.loadFolderWorkspace.mock.calls[0]
 
     expect(activePaneIdArg).toBe('pane-legacy')
     expect(restoredRootArg).toEqual({
@@ -660,16 +660,16 @@ describe('useEditorPersistence', () => {
       tabs: [
         {
           type: 'editor',
-          id: 'edit-/projects/a/src/legacy.ts',
-          filePath: '/projects/a/src/legacy.ts',
+          id: 'edit-/folders/a/src/legacy.ts',
+          filePath: '/folders/a/src/legacy.ts',
           preview: false
         }
       ],
-      activeTabId: 'edit-/projects/a/src/legacy.ts'
+      activeTabId: 'edit-/folders/a/src/legacy.ts'
     })
   })
 
-  it('resets pane layout when destination project has no persisted state', async () => {
+  it('resets pane layout when destination folder has no persisted state', async () => {
     mockWorkspaceState.root = {
       type: 'split',
       id: 'split-old',
@@ -682,12 +682,12 @@ describe('useEditorPersistence', () => {
           tabs: [
             {
               type: 'editor',
-              id: 'edit-/projects/a/src/stale.ts',
-              filePath: '/projects/a/src/stale.ts',
+              id: 'edit-/folders/a/src/stale.ts',
+              filePath: '/folders/a/src/stale.ts',
               preview: false
             }
           ],
-          activeTabId: 'edit-/projects/a/src/stale.ts'
+          activeTabId: 'edit-/folders/a/src/stale.ts'
         },
         {
           type: 'leaf',
@@ -695,12 +695,12 @@ describe('useEditorPersistence', () => {
           tabs: [
             {
               type: 'editor',
-              id: 'edit-/projects/a/src/leftover.ts',
-              filePath: '/projects/a/src/leftover.ts',
+              id: 'edit-/folders/a/src/leftover.ts',
+              filePath: '/folders/a/src/leftover.ts',
               preview: false
             }
           ],
-          activeTabId: 'edit-/projects/a/src/leftover.ts'
+          activeTabId: 'edit-/folders/a/src/leftover.ts'
         }
       ]
     }
@@ -711,7 +711,7 @@ describe('useEditorPersistence', () => {
       data: null
     })
 
-    renderHook(() => useEditorPersistence('project-b'))
+    renderHook(() => useEditorPersistence('folder-b'))
 
     await waitFor(() => {
       expect(mockWorkspaceState.resetLayout).toHaveBeenCalledTimes(1)

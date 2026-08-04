@@ -15,7 +15,7 @@ describe('command-history-store', () => {
         command: 'ls -la',
         terminalName: 'Terminal 1',
         terminalId: 'term-1',
-        projectId: 'proj-1',
+        folderId: 'proj-1',
         timestamp: Date.now()
       })
 
@@ -31,7 +31,7 @@ describe('command-history-store', () => {
         command: 'cmd-1',
         terminalName: 'Terminal 1',
         terminalId: 'term-1',
-        projectId: 'proj-1',
+        folderId: 'proj-1',
         timestamp: Date.now()
       })
 
@@ -39,7 +39,7 @@ describe('command-history-store', () => {
         command: 'cmd-2',
         terminalName: 'Terminal 1',
         terminalId: 'term-1',
-        projectId: 'proj-1',
+        folderId: 'proj-1',
         timestamp: Date.now() + 1
       })
 
@@ -55,7 +55,7 @@ describe('command-history-store', () => {
         command: 'cmd-1',
         terminalName: 'Terminal 1',
         terminalId: 'term-1',
-        projectId: 'proj-1',
+        folderId: 'proj-1',
         timestamp: Date.now()
       })
 
@@ -63,7 +63,7 @@ describe('command-history-store', () => {
         command: 'cmd-2',
         terminalName: 'Terminal 1',
         terminalId: 'term-1',
-        projectId: 'proj-1',
+        folderId: 'proj-1',
         timestamp: Date.now()
       })
 
@@ -73,14 +73,14 @@ describe('command-history-store', () => {
   })
 
   describe('clearHistory', () => {
-    it('should clear commands for specified project only', () => {
+    it('should clear commands for specified folder only', () => {
       const { addCommand, clearHistory } = useCommandHistoryStore.getState()
 
       addCommand({
         command: 'cmd-proj1',
         terminalName: 'Terminal 1',
         terminalId: 'term-1',
-        projectId: 'proj-1',
+        folderId: 'proj-1',
         timestamp: Date.now()
       })
 
@@ -88,7 +88,7 @@ describe('command-history-store', () => {
         command: 'cmd-proj2',
         terminalName: 'Terminal 1',
         terminalId: 'term-1',
-        projectId: 'proj-2',
+        folderId: 'proj-2',
         timestamp: Date.now()
       })
 
@@ -96,7 +96,7 @@ describe('command-history-store', () => {
 
       const entries = useCommandHistoryStore.getState().entries
       expect(entries).toHaveLength(1)
-      expect(entries[0].projectId).toBe('proj-2')
+      expect(entries[0].folderId).toBe('proj-2')
     })
   })
 
@@ -110,7 +110,7 @@ describe('command-history-store', () => {
           command: 'test-cmd',
           terminalName: 'Terminal 1',
           terminalId: 'term-1',
-          projectId: 'proj-1',
+          folderId: 'proj-1',
           timestamp: Date.now()
         }
       ]

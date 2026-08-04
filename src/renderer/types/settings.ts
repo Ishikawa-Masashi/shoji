@@ -55,8 +55,8 @@ export interface AppSettings {
 	terminalBufferSize: number; // Scrollback buffer size in lines
 	terminalRenderer: "auto" | "webgl" | "dom";
 	defaultShell: string;
-	defaultProjectColor: string; // Default color for new projects (from PROJECT_COLORS)
-	maxTerminalsPerProject: number; // Maximum terminals allowed per project
+	defaultFolderColor: string; // Default color for new folders (from FOLDER_COLORS)
+	maxTerminalsPerFolder: number; // Maximum terminals allowed per folder
 	orphanDetectionEnabled: boolean; // Enable automatic cleanup of inactive terminals
 	orphanDetectionTimeout: number | null; // Timeout in ms, null = disabled
 	confirmTerminalClose: boolean; // Show a confirmation dialog before closing a terminal
@@ -109,7 +109,7 @@ export const FONT_FAMILY_OPTIONS = [
 	{ value: '"Fira Code", Menlo, monospace', label: "Fira Code" },
 ];
 
-// Max terminals per project options
+// Max terminals per folder options
 export const MAX_TERMINALS_OPTIONS = [
 	{ value: 5, label: "5 terminals" },
 	{ value: 10, label: "10 terminals" },
@@ -151,8 +151,8 @@ export const DEFAULT_APP_SETTINGS: AppSettings = {
 	terminalBufferSize: 10000,
 	terminalRenderer: "auto",
 	defaultShell: "",
-	defaultProjectColor: "blue",
-	maxTerminalsPerProject: 10,
+	defaultFolderColor: "blue",
+	maxTerminalsPerFolder: 10,
 	orphanDetectionEnabled: true,
 	orphanDetectionTimeout: 600000, // 10 minutes
 	confirmTerminalClose: true,
@@ -210,10 +210,10 @@ export const DEFAULT_KEYBOARD_SHORTCUTS: KeyboardShortcutsConfig = {
 		description: "Search command history",
 		defaultKey: "ctrl+r",
 	},
-	newProject: {
-		id: "newProject",
-		label: "New Project",
-		description: "Create a new project",
+	newFolder: {
+		id: "newFolder",
+		label: "New Folder",
+		description: "Create a new folder",
 		defaultKey: "ctrl+n",
 	},
 	newTerminal: {

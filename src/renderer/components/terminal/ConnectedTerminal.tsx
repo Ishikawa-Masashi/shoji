@@ -57,15 +57,15 @@ import { addRendererRef, removeRendererRef } from "@/lib/tauri-terminal-api";
 import { isTerminalPendingPtyAssignment } from "@/hooks/use-terminal-restore";
 import { takeCachedTerminal, cacheTerminal } from "./terminal-cache";
 import {
-	getOrCreateProjectContinuityCorrelation,
+	getOrCreateFolderContinuityCorrelation,
 	recordTerminalContinuityEvent,
 } from "@/lib/terminal-continuity-instrumentation";
-import { useActiveProject } from "@/stores/project-store";
+import { useActiveFolder } from "@/stores/folder-store";
 
 // Common readline/shell Ctrl sequences that pass through to the PTY only when
 // no configured app shortcut claims them. Checking these LAST (after app
 // shortcuts) ensures that app bindings like commandPalette=ctrl+k,
-// commandHistory=ctrl+r, newProject=ctrl+n work from terminal focus.
+// commandHistory=ctrl+r, newFolder=ctrl+n work from terminal focus.
 // On macOS readline Ctrl sequences are already protected by matchesShortcut's
 // isMac guard (Ctrl+key never triggers app shortcuts on macOS).
 const READLINE_PASSTHROUGH_KEYS = new Set([
@@ -157,10 +157,10 @@ export interface ConnectedTerminalProps {
 const PARTIAL_RESTORE_NOTE =
 	"\x1b[33m\r\n[Restore note: alternate-screen or redraw-heavy output may be partially reconstructed from transcript replay]\x1b[0m\r\n";
 
-function getInstrumentationProjectId(
+function getInstrumentationFolderId(
 	spawnOptions?: TerminalSpawnOptions,
 ): string | undefined {
-	const candidate = spawnOptions?.projectId;
+	const candidate = spawnOptions?.folderId;
 	return typeof candidate === "string" ? candidate : undefined;
 }
 
@@ -210,9 +210,9 @@ function ConnectedTerminalComponent({
 	const rendererPreferenceRef = useRef(rendererPreference);
 	rendererPreferenceRef.current = rendererPreference;
 
-	const activeProject = useActiveProject();
-	const activeProjectPathRef = useRef<string | undefined>(activeProject?.path);
-	activeProjectPathRef.current = activeProject?.path;
+	const activeFolder = useActiveFolder();
+	const activeFolderPathRef = useRef<string | undefined>(activeFolder?.path);
+	activeFolderPathRef.current = activeFolder?.path;
 
 	// Get keyboard shortcuts to intercept app shortcuts before xterm handles them
 	const shortcuts = useKeyboardShortcutsStore((state) => state.shortcuts);
@@ -235,8 +235,8 @@ function ConnectedTerminalComponent({
 	onBoundToStoreTerminalRef.current = onBoundToStoreTerminal;
 	// Track current input line for command history
 	const currentLineRef = useRef<string>("");
-	const continuityProjectIdRef = useRef<string | undefined>(
-		getInstrumentationProjectId(spawnOptions),
+	const continuityFolderIdRef = useRef<string | undefined>(
+		getInstrumentationFolderId(spawnOptions),
 	);
 	// Flag: set when tab becomes visible before PTY is ready, to flush fit+resize after spawn
 	const terminalInitializedForRef = useRef<string | undefined>(undefined);
@@ -325,13 +325,13 @@ function ConnectedTerminalComponent({
 		}
 	}, [externalTerminalId]);
 
-	const instrumentationProjectId = getInstrumentationProjectId(spawnOptions);
+	const instrumentationFolderId = getInstrumentationFolderId(spawnOptions);
 
 	useEffect(() => {
-		if (instrumentationProjectId) {
-			continuityProjectIdRef.current = instrumentationProjectId;
+		if (instrumentationFolderId) {
+			continuityFolderIdRef.current = instrumentationFolderId;
 		}
-	}, [instrumentationProjectId]);
+	}, [instrumentationFolderId]);
 
 	useEffect(() => {
 		if (
@@ -536,7 +536,7 @@ function ConnectedTerminalComponent({
 			scrollback: bufferSize,
 		};
 
-		// Check for a cached terminal preserved across project switches.
+		// Check for a cached terminal preserved across folder switches.
 		// If found, reuse it (preserves scrollback, alt buffer, cursor, etc.)
 		// and skip both terminal.open() and transcript replay.
 		const cacheKey = externalTerminalId || undefined;
@@ -573,7 +573,7 @@ function ConnectedTerminalComponent({
 					cwd:
 						useTerminalStore.getState().findTerminalByPtyId(ptyIdRef.current || "")
 							?.cwd,
-					projectRoot: activeProjectPathRef.current,
+					folderRoot: activeFolderPathRef.current,
 				});
 
 				if (!result.ok) {
@@ -916,11 +916,11 @@ function ConnectedTerminalComponent({
 				terminalEventId?: string,
 				ptyId?: string,
 			): void => {
-				const projectId = continuityProjectIdRef.current;
+				const folderId = continuityFolderIdRef.current;
 				recordTerminalContinuityEvent({
 					name,
-					correlationId: getOrCreateProjectContinuityCorrelation(projectId),
-					projectId,
+					correlationId: getOrCreateFolderContinuityCorrelation(folderId),
+					folderId,
 					terminalId: terminalEventId,
 					ptyId,
 					details,
@@ -1082,14 +1082,14 @@ function ConnectedTerminalComponent({
 							console.error("[Terminal Replay Failed]", replayError);
 							if (onError) onError(replayError);
 						}
-						// Write one-time info line if project env vars were applied
+						// Write one-time info line if folder env vars were applied
 						if (
 							memoizedSpawnOptions?.env &&
 							Object.keys(memoizedSpawnOptions.env).length > 0
 						) {
 							const envCount = Object.keys(memoizedSpawnOptions.env).length;
 							terminal.write(
-								`\x1b[36m\r\n[Project env: ${envCount} variable${envCount !== 1 ? "s" : ""} applied]\x1b[0m\r\n`,
+								`\x1b[36m\r\n[Folder env: ${envCount} variable${envCount !== 1 ? "s" : ""} applied]\x1b[0m\r\n`,
 							);
 						}
 						// Restore scroll position if cached from previous pane
@@ -1128,7 +1128,7 @@ function ConnectedTerminalComponent({
 				);
 				// Set ptyIdRef so that resize/recovery operations (performFit, terminalApi.resize)
 				// work for external terminals just like spawned ones. Without this, the TUI app
-				// never receives SIGWINCH on project-switch restore and can't redraw.
+				// never receives SIGWINCH on folder-switch restore and can't redraw.
 				ptyIdRef.current = externalTerminalId;
 				// Renderer-attached tracking is handled by the externalTerminalId effect
 				// above (with proper lifecycle cleanup). The effect also calls
@@ -1232,7 +1232,7 @@ function ConnectedTerminalComponent({
 					console.error("[Terminal Replay Failed]", replayError);
 					if (onError) onError(replayError);
 				}
-				// Write one-time info line if project env vars were applied
+				// Write one-time info line if folder env vars were applied
 				// (env should be passed via spawnOptions by the caller if this terminal was spawned with env vars)
 				if (
 					memoizedSpawnOptions?.env &&
@@ -1240,7 +1240,7 @@ function ConnectedTerminalComponent({
 				) {
 					const envCount = Object.keys(memoizedSpawnOptions.env).length;
 					terminal.write(
-						`\x1b[36m\r\n[Project env: ${envCount} variable${envCount !== 1 ? "s" : ""} applied]\x1b[0m\r\n`,
+						`\x1b[36m\r\n[Folder env: ${envCount} variable${envCount !== 1 ? "s" : ""} applied]\x1b[0m\r\n`,
 					);
 				}
 				// Restore scroll position if cached from previous pane
@@ -1318,7 +1318,7 @@ function ConnectedTerminalComponent({
 				fileLinkProviderDisposableRef.current = null;
 			}
 
-			// Cache the terminal for reuse on project-switch-back instead of
+			// Cache the terminal for reuse on folder-switch-back instead of
 			// disposing it. This preserves all xterm internal state (scrollback,
 			// alt buffer, cursor position). Only cache if the terminal is still
 			// alive in the store (not closed/exited) — otherwise dispose.
@@ -1523,7 +1523,7 @@ function ConnectedTerminalComponent({
 	// (transcript, detachedOutput, pendingScrollback). Removing the write-skip
 	// preserves TUI alt-buffer state and scrollback history across minimize/restore.
 	// The bounded transcript in terminal-store is still used for the detached case
-	// (project switch) where no ConnectedTerminal renderer exists.
+	// (folder switch) where no ConnectedTerminal renderer exists.
 
 	// Handle Select All
 	const handleSelectAll = useCallback((): void => {

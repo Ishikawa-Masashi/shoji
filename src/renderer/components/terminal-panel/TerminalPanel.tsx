@@ -2,7 +2,7 @@ import { useCallback, useEffect, useState } from 'react'
 import { KeepAliveConnectedTerminal } from '@/components/terminal/KeepAliveConnectedTerminal'
 import { TerminalTabBar } from '@/components/TerminalTabBar'
 import { ConfirmDialog } from '@/components/ConfirmDialog'
-import { useActiveProject, useActiveProjectId } from '@/stores/project-store'
+import { useActiveFolder, useActiveFolderId } from '@/stores/folder-store'
 import { useTerminalActions, useTerminals } from '@/stores/terminal-store'
 import { useTerminalPanelStore } from '@/stores/terminal-panel-store'
 import { useConfirmTerminalClose, useDefaultShell } from '@/stores/app-settings-store'
@@ -13,11 +13,11 @@ import { terminalApi } from '@/lib/api'
 /**
  * Bottom-docked terminal panel. This is the only host for terminals — workspace
  * panes carry editor and browser tabs only — so it shows every terminal that
- * belongs to the active project.
+ * belongs to the active folder.
  */
 export function TerminalPanel(): React.JSX.Element {
-  const activeProject = useActiveProject()
-  const activeProjectId = useActiveProjectId()
+  const activeFolder = useActiveFolder()
+  const activeFolderId = useActiveFolderId()
   const appDefaultShell = useDefaultShell()
   const confirmTerminalClose = useConfirmTerminalClose()
   const updateAppSetting = useUpdateAppSetting()
@@ -36,12 +36,12 @@ export function TerminalPanel(): React.JSX.Element {
     (state) => state.requestCloseTerminal
   )
 
-  // Project-filtered subscription so other projects' terminal output does not
+  // Folder-filtered subscription so other folders' terminal output does not
   // re-render the dock
   const panelTerminals = useTerminals()
 
   const activeTabId = useTerminalPanelStore(
-    (state) => state.activeTabByProject[activeProjectId ?? ''] ?? null
+    (state) => state.activeTabByFolder[activeFolderId ?? ''] ?? null
   )
   const setActiveTab = useTerminalPanelStore((state) => state.setActiveTab)
 
@@ -53,14 +53,14 @@ export function TerminalPanel(): React.JSX.Element {
   // Commit that fallback, so the rest of the app (status bar, command routing)
   // follows the terminal the dock actually shows
   useEffect(() => {
-    if (activeProjectId && activeTerminalId && activeTerminalId !== activeTabId) {
-      setActiveTab(activeProjectId, activeTerminalId)
+    if (activeFolderId && activeTerminalId && activeTerminalId !== activeTabId) {
+      setActiveTab(activeFolderId, activeTerminalId)
     }
-  }, [activeProjectId, activeTerminalId, activeTabId, setActiveTab])
+  }, [activeFolderId, activeTerminalId, activeTabId, setActiveTab])
 
   const handleClose = useCallback(
     async (id: string): Promise<void> => {
-      if (!activeProjectId) return
+      if (!activeFolderId) return
       setClosingTerminalIds((current) => [...current, id])
       try {
         const terminal = panelTerminals.find((t) => t.id === id)
@@ -72,14 +72,14 @@ export function TerminalPanel(): React.JSX.Element {
         // Move selection off the closing terminal before it disappears.
         if (activeTabId === id) {
           const nextActive = panelTerminals.find((t) => t.id !== id)
-          setActiveTab(activeProjectId, nextActive?.id ?? null)
+          setActiveTab(activeFolderId, nextActive?.id ?? null)
         }
-        closeTerminal(id, activeProjectId)
+        closeTerminal(id, activeFolderId)
       } finally {
         setClosingTerminalIds((current) => current.filter((closingId) => closingId !== id))
       }
     },
-    [activeProjectId, panelTerminals, activeTabId, closeTerminal, setActiveTab]
+    [activeFolderId, panelTerminals, activeTabId, closeTerminal, setActiveTab]
   )
 
   // Closing is confirmed unless the user opted out — the panel owns this flow for
@@ -129,22 +129,22 @@ export function TerminalPanel(): React.JSX.Element {
 
   const handleSelect = useCallback(
     (id: string): void => {
-      if (activeProjectId) setActiveTab(activeProjectId, id)
+      if (activeFolderId) setActiveTab(activeFolderId, id)
     },
-    [activeProjectId, setActiveTab]
+    [activeFolderId, setActiveTab]
   )
 
   const handleReorder = useCallback(
     (orderedIds: string[]): void => {
-      if (activeProjectId) reorderTerminals(activeProjectId, orderedIds)
+      if (activeFolderId) reorderTerminals(activeFolderId, orderedIds)
     },
-    [activeProjectId, reorderTerminals]
+    [activeFolderId, reorderTerminals]
   )
 
-  if (!activeProject) {
+  if (!activeFolder) {
     return (
       <div className="h-full flex items-center justify-center text-xs text-muted-foreground">
-        No active project
+        No active folder
       </div>
     )
   }
@@ -160,7 +160,7 @@ export function TerminalPanel(): React.JSX.Element {
         onNewTerminalWithShell={(shell) => void createTerminal(shell.path)}
         onRenameTerminal={renameTerminal}
         onReorderTerminals={handleReorder}
-        defaultShell={activeProject?.defaultShell || appDefaultShell}
+        defaultShell={activeFolder?.defaultShell || appDefaultShell}
       />
 
       <div className="flex-1 min-h-0 relative">

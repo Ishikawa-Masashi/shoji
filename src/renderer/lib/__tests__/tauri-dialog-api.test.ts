@@ -34,7 +34,7 @@ describe('tauriDialogApi', () => {
 
   describe('selectDirectory', () => {
     it('should successfully select a directory', async () => {
-      const testPath = '/home/user/projects'
+      const testPath = '/home/user/folders'
       mockOpen.mockResolvedValue(testPath)
 
       const result = await tauriDialogApi.selectDirectory()
@@ -42,7 +42,7 @@ describe('tauriDialogApi', () => {
       expect(mockOpen).toHaveBeenCalledWith({
         directory: true,
         multiple: false,
-        title: 'Pilih Folder Project'
+        title: 'Pilih Folder Folder'
       })
       expect(result).toEqual({
         success: true,

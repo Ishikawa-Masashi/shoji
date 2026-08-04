@@ -2,8 +2,8 @@ import { describe, it, expect, vi, beforeEach } from 'vitest'
 import type { DirectoryEntry } from '@shared/types/filesystem.types'
 
 const mockEntries: DirectoryEntry[] = [
-  { name: 'src', path: '/project/src', type: 'directory', extension: null, size: 0, modifiedAt: 1000 },
-  { name: 'index.ts', path: '/project/index.ts', type: 'file', extension: '.ts', size: 100, modifiedAt: 1000 }
+  { name: 'src', path: '/folder/src', type: 'directory', extension: null, size: 0, modifiedAt: 1000 },
+  { name: 'index.ts', path: '/folder/index.ts', type: 'file', extension: '.ts', size: 100, modifiedAt: 1000 }
 ]
 
 const { mockApi } = vi.hoisted(() => ({
@@ -43,10 +43,10 @@ describe('file-explorer-store', () => {
   describe('setRootPath', () => {
     it('should set root path and reset state', () => {
       const store = useFileExplorerStore.getState()
-      store.setRootPath('/project')
+      store.setRootPath('/folder')
 
       const state = useFileExplorerStore.getState()
-      expect(state.rootPath).toBe('/project')
+      expect(state.rootPath).toBe('/folder')
       expect(state.expandedDirs.size).toBe(0)
       expect(state.directoryContents.size).toBe(0)
       expect(state.selectedPaths.size).toBe(0)
@@ -55,9 +55,9 @@ describe('file-explorer-store', () => {
 
     it('should normalize backslashes in rootPath', () => {
       const store = useFileExplorerStore.getState()
-      store.setRootPath('C:\\Users\\test\\project')
+      store.setRootPath('C:\\Users\\test\\folder')
 
-      expect(useFileExplorerStore.getState().rootPath).toBe('C:/Users/test/project')
+      expect(useFileExplorerStore.getState().rootPath).toBe('C:/Users/test/folder')
     })
 
     it('should set rootPath to null', () => {
@@ -70,41 +70,41 @@ describe('file-explorer-store', () => {
 
     it('should unwatch previously expanded directories', () => {
       useFileExplorerStore.setState({
-        expandedDirs: new Set(['/project', '/project/src'])
+        expandedDirs: new Set(['/folder', '/folder/src'])
       })
 
       useFileExplorerStore.getState().setRootPath('/other')
 
-      expect(mockApi.filesystem.unwatchDirectory).toHaveBeenCalledWith('/project')
-      expect(mockApi.filesystem.unwatchDirectory).toHaveBeenCalledWith('/project/src')
+      expect(mockApi.filesystem.unwatchDirectory).toHaveBeenCalledWith('/folder')
+      expect(mockApi.filesystem.unwatchDirectory).toHaveBeenCalledWith('/folder/src')
     })
   })
 
   describe('toggleDirectory - expand', () => {
     it('should expand a directory and store its contents', async () => {
-      await useFileExplorerStore.getState().toggleDirectory('/project')
+      await useFileExplorerStore.getState().toggleDirectory('/folder')
 
       const state = useFileExplorerStore.getState()
-      expect(state.expandedDirs.has('/project')).toBe(true)
-      expect(state.directoryContents.get('/project')).toEqual(mockEntries)
+      expect(state.expandedDirs.has('/folder')).toBe(true)
+      expect(state.directoryContents.get('/folder')).toEqual(mockEntries)
     })
 
     it('should call readDirectory and watchDirectory on expand', async () => {
-      await useFileExplorerStore.getState().toggleDirectory('/project')
+      await useFileExplorerStore.getState().toggleDirectory('/folder')
 
-      expect(mockApi.filesystem.readDirectory).toHaveBeenCalledWith('/project')
-      expect(mockApi.filesystem.watchDirectory).toHaveBeenCalledWith('/project')
+      expect(mockApi.filesystem.readDirectory).toHaveBeenCalledWith('/folder')
+      expect(mockApi.filesystem.watchDirectory).toHaveBeenCalledWith('/folder')
     })
 
     it('should normalize backslash paths on expand', async () => {
-      await useFileExplorerStore.getState().toggleDirectory('C:\\Users\\project')
+      await useFileExplorerStore.getState().toggleDirectory('C:\\Users\\folder')
 
-      expect(mockApi.filesystem.readDirectory).toHaveBeenCalledWith('C:/Users/project')
-      expect(useFileExplorerStore.getState().expandedDirs.has('C:/Users/project')).toBe(true)
+      expect(mockApi.filesystem.readDirectory).toHaveBeenCalledWith('C:/Users/folder')
+      expect(useFileExplorerStore.getState().expandedDirs.has('C:/Users/folder')).toBe(true)
     })
 
     it('should clear loadingDirs after expand completes', async () => {
-      await useFileExplorerStore.getState().toggleDirectory('/project')
+      await useFileExplorerStore.getState().toggleDirectory('/folder')
 
       expect(useFileExplorerStore.getState().loadingDirs.size).toBe(0)
     })
@@ -113,7 +113,7 @@ describe('file-explorer-store', () => {
       mockApi.filesystem.readDirectory.mockRejectedValueOnce(new Error('fail'))
 
       try {
-        await useFileExplorerStore.getState().toggleDirectory('/project')
+        await useFileExplorerStore.getState().toggleDirectory('/folder')
       } catch {
         // Expected to throw
       }
@@ -123,10 +123,10 @@ describe('file-explorer-store', () => {
 
     it('should not expand if already loading', async () => {
       useFileExplorerStore.setState({
-        loadingDirs: new Set(['/project'])
+        loadingDirs: new Set(['/folder'])
       })
 
-      await useFileExplorerStore.getState().toggleDirectory('/project')
+      await useFileExplorerStore.getState().toggleDirectory('/folder')
 
       expect(mockApi.filesystem.readDirectory).not.toHaveBeenCalled()
     })
@@ -138,21 +138,21 @@ describe('file-explorer-store', () => {
         code: 'PATH_INVALID'
       })
 
-      await useFileExplorerStore.getState().toggleDirectory('/project')
+      await useFileExplorerStore.getState().toggleDirectory('/folder')
 
       expect(mockApi.filesystem.watchDirectory).not.toHaveBeenCalled()
       expect(useFileExplorerStore.getState().expandedDirs.size).toBe(0)
     })
 
     it('should set rootLoadError for root failure when readDirectory returns success: false', async () => {
-      useFileExplorerStore.getState().setRootPath('/project')
+      useFileExplorerStore.getState().setRootPath('/folder')
       mockApi.filesystem.readDirectory.mockResolvedValueOnce({
         success: false,
         error: 'denied',
         code: 'PATH_INVALID'
       })
 
-      await useFileExplorerStore.getState().toggleDirectory('/project')
+      await useFileExplorerStore.getState().toggleDirectory('/folder')
 
       expect(useFileExplorerStore.getState().rootLoadError).toEqual({
         message: 'denied',
@@ -161,10 +161,10 @@ describe('file-explorer-store', () => {
     })
 
     it('should set rootLoadError for root failure when readDirectory throws', async () => {
-      useFileExplorerStore.getState().setRootPath('/project')
+      useFileExplorerStore.getState().setRootPath('/folder')
       mockApi.filesystem.readDirectory.mockRejectedValueOnce(new Error('boom'))
 
-      await useFileExplorerStore.getState().toggleDirectory('/project')
+      await useFileExplorerStore.getState().toggleDirectory('/folder')
 
       expect(useFileExplorerStore.getState().rootLoadError).toEqual({
         message: 'boom',
@@ -174,29 +174,29 @@ describe('file-explorer-store', () => {
 
     it('should clear rootLoadError after successful root reload', async () => {
       useFileExplorerStore.setState({
-        rootPath: '/project',
+        rootPath: '/folder',
         rootLoadError: { message: 'failed', code: 'UNKNOWN_ERROR' }
       })
 
-      await useFileExplorerStore.getState().toggleDirectory('/project')
+      await useFileExplorerStore.getState().toggleDirectory('/folder')
 
       expect(useFileExplorerStore.getState().rootLoadError).toBeNull()
-      expect(useFileExplorerStore.getState().directoryContents.get('/project')).toEqual(mockEntries)
+      expect(useFileExplorerStore.getState().directoryContents.get('/folder')).toEqual(mockEntries)
     })
   })
 
   describe('toggleDirectory - collapse', () => {
     beforeEach(async () => {
       // Expand root and a child so we have nested state
-      await useFileExplorerStore.getState().toggleDirectory('/project')
+      await useFileExplorerStore.getState().toggleDirectory('/folder')
       vi.clearAllMocks()
 
       // Manually add a child expanded dir
       const state = useFileExplorerStore.getState()
       const newExpanded = new Set(state.expandedDirs)
-      newExpanded.add('/project/src')
+      newExpanded.add('/folder/src')
       const newContents = new Map(state.directoryContents)
-      newContents.set('/project/src', [])
+      newContents.set('/folder/src', [])
       useFileExplorerStore.setState({
         expandedDirs: newExpanded,
         directoryContents: newContents
@@ -204,90 +204,90 @@ describe('file-explorer-store', () => {
     })
 
     it('should collapse a directory and remove its contents', async () => {
-      await useFileExplorerStore.getState().toggleDirectory('/project')
+      await useFileExplorerStore.getState().toggleDirectory('/folder')
 
       const state = useFileExplorerStore.getState()
-      expect(state.expandedDirs.has('/project')).toBe(false)
-      expect(state.directoryContents.has('/project')).toBe(false)
+      expect(state.expandedDirs.has('/folder')).toBe(false)
+      expect(state.directoryContents.has('/folder')).toBe(false)
     })
 
     it('should also collapse child directories', async () => {
-      await useFileExplorerStore.getState().toggleDirectory('/project')
+      await useFileExplorerStore.getState().toggleDirectory('/folder')
 
       const state = useFileExplorerStore.getState()
-      expect(state.expandedDirs.has('/project/src')).toBe(false)
-      expect(state.directoryContents.has('/project/src')).toBe(false)
+      expect(state.expandedDirs.has('/folder/src')).toBe(false)
+      expect(state.directoryContents.has('/folder/src')).toBe(false)
     })
 
     it('should unwatch collapsed directory and its children', async () => {
-      await useFileExplorerStore.getState().toggleDirectory('/project')
+      await useFileExplorerStore.getState().toggleDirectory('/folder')
 
-      expect(mockApi.filesystem.unwatchDirectory).toHaveBeenCalledWith('/project')
-      expect(mockApi.filesystem.unwatchDirectory).toHaveBeenCalledWith('/project/src')
+      expect(mockApi.filesystem.unwatchDirectory).toHaveBeenCalledWith('/folder')
+      expect(mockApi.filesystem.unwatchDirectory).toHaveBeenCalledWith('/folder/src')
     })
 
     it('should match child directories with normalized paths on Windows', async () => {
       // Set up state with Windows-style paths (already normalized by store)
       useFileExplorerStore.setState({
-        expandedDirs: new Set(['C:/Users/project', 'C:/Users/project/src']),
+        expandedDirs: new Set(['C:/Users/folder', 'C:/Users/folder/src']),
         directoryContents: new Map([
-          ['C:/Users/project', mockEntries],
-          ['C:/Users/project/src', []]
+          ['C:/Users/folder', mockEntries],
+          ['C:/Users/folder/src', []]
         ])
       })
 
       // Collapse using backslash path — should normalize and match children
-      await useFileExplorerStore.getState().toggleDirectory('C:\\Users\\project')
+      await useFileExplorerStore.getState().toggleDirectory('C:\\Users\\folder')
 
       const state = useFileExplorerStore.getState()
-      expect(state.expandedDirs.has('C:/Users/project')).toBe(false)
-      expect(state.expandedDirs.has('C:/Users/project/src')).toBe(false)
+      expect(state.expandedDirs.has('C:/Users/folder')).toBe(false)
+      expect(state.expandedDirs.has('C:/Users/folder/src')).toBe(false)
     })
   })
 
   describe('refreshDirectory', () => {
     it('should update contents for a directory', async () => {
       const newEntries: DirectoryEntry[] = [
-        { name: 'new.ts', path: '/project/new.ts', type: 'file', extension: '.ts', size: 50, modifiedAt: 2000 }
+        { name: 'new.ts', path: '/folder/new.ts', type: 'file', extension: '.ts', size: 50, modifiedAt: 2000 }
       ]
       mockApi.filesystem.readDirectory.mockResolvedValueOnce({ success: true, data: newEntries })
 
       useFileExplorerStore.setState({
         directoryContents: new Map([
-          ['/project', mockEntries]
+          ['/folder', mockEntries]
         ])
       })
 
-      await useFileExplorerStore.getState().refreshDirectory('/project')
+      await useFileExplorerStore.getState().refreshDirectory('/folder')
 
-      expect(useFileExplorerStore.getState().directoryContents.get('/project')).toEqual(newEntries)
+      expect(useFileExplorerStore.getState().directoryContents.get('/folder')).toEqual(newEntries)
     })
 
     it('should normalize path before refresh', async () => {
-      await useFileExplorerStore.getState().refreshDirectory('C:\\Users\\project')
+      await useFileExplorerStore.getState().refreshDirectory('C:\\Users\\folder')
 
-      expect(mockApi.filesystem.readDirectory).toHaveBeenCalledWith('C:/Users/project')
+      expect(mockApi.filesystem.readDirectory).toHaveBeenCalledWith('C:/Users/folder')
     })
 
     it('should not throw when refresh fails', async () => {
       mockApi.filesystem.readDirectory.mockRejectedValueOnce(new Error('fail'))
 
       await expect(
-        useFileExplorerStore.getState().refreshDirectory('/project')
+        useFileExplorerStore.getState().refreshDirectory('/folder')
       ).resolves.not.toThrow()
     })
   })
 
   describe('restoreExpandedDirs', () => {
     it('should restore only directories within root and skip missing paths', async () => {
-      useFileExplorerStore.getState().setRootPath('/project')
+      useFileExplorerStore.getState().setRootPath('/folder')
 
       mockApi.filesystem.readDirectory.mockImplementation(async (path: string) => {
-        if (path === '/project/src') {
+        if (path === '/folder/src') {
           return { success: true, data: [] }
         }
 
-        if (path === '/project/missing') {
+        if (path === '/folder/missing') {
           throw new Error('missing')
         }
 
@@ -295,17 +295,17 @@ describe('file-explorer-store', () => {
       })
 
       await useFileExplorerStore.getState().restoreExpandedDirs([
-        '/project',
-        '/project/src',
-        '/project/missing',
+        '/folder',
+        '/folder/src',
+        '/folder/missing',
         '/other/src'
       ])
 
       const state = useFileExplorerStore.getState()
-      expect(state.expandedDirs.has('/project/src')).toBe(true)
+      expect(state.expandedDirs.has('/folder/src')).toBe(true)
       expect(state.expandedDirs.has('/other/src')).toBe(false)
-      expect(mockApi.filesystem.readDirectory).toHaveBeenCalledWith('/project/src')
-      expect(mockApi.filesystem.readDirectory).toHaveBeenCalledWith('/project/missing')
+      expect(mockApi.filesystem.readDirectory).toHaveBeenCalledWith('/folder/src')
+      expect(mockApi.filesystem.readDirectory).toHaveBeenCalledWith('/folder/missing')
     })
   })
 
@@ -313,12 +313,12 @@ describe('file-explorer-store', () => {
     it('should collapse everything except root', async () => {
       // Set up expanded tree
       useFileExplorerStore.setState({
-        rootPath: '/project',
-        expandedDirs: new Set(['/project', '/project/src', '/project/src/lib']),
+        rootPath: '/folder',
+        expandedDirs: new Set(['/folder', '/folder/src', '/folder/src/lib']),
         directoryContents: new Map([
-          ['/project', mockEntries],
-          ['/project/src', []],
-          ['/project/src/lib', []]
+          ['/folder', mockEntries],
+          ['/folder/src', []],
+          ['/folder/src/lib', []]
         ])
       })
 
@@ -326,32 +326,32 @@ describe('file-explorer-store', () => {
 
       const state = useFileExplorerStore.getState()
       expect(state.expandedDirs.size).toBe(1)
-      expect(state.expandedDirs.has('/project')).toBe(true)
+      expect(state.expandedDirs.has('/folder')).toBe(true)
       expect(state.directoryContents.size).toBe(1)
-      expect(state.directoryContents.has('/project')).toBe(true)
+      expect(state.directoryContents.has('/folder')).toBe(true)
     })
 
     it('should unwatch non-root directories', () => {
       useFileExplorerStore.setState({
-        rootPath: '/project',
-        expandedDirs: new Set(['/project', '/project/src'])
+        rootPath: '/folder',
+        expandedDirs: new Set(['/folder', '/folder/src'])
       })
 
       useFileExplorerStore.getState().collapseAll()
 
-      expect(mockApi.filesystem.unwatchDirectory).toHaveBeenCalledWith('/project/src')
-      expect(mockApi.filesystem.unwatchDirectory).not.toHaveBeenCalledWith('/project')
+      expect(mockApi.filesystem.unwatchDirectory).toHaveBeenCalledWith('/folder/src')
+      expect(mockApi.filesystem.unwatchDirectory).not.toHaveBeenCalledWith('/folder')
     })
   })
 
   describe('selectPath', () => {
     it('should set selected path', () => {
-      useFileExplorerStore.getState().selectPath('/project/file.ts')
-      expect(useFileExplorerStore.getState().selectedPaths.has('/project/file.ts')).toBe(true)
+      useFileExplorerStore.getState().selectPath('/folder/file.ts')
+      expect(useFileExplorerStore.getState().selectedPaths.has('/folder/file.ts')).toBe(true)
     })
 
     it('should clear selected path with null', () => {
-      useFileExplorerStore.getState().selectPath('/project/file.ts')
+      useFileExplorerStore.getState().selectPath('/folder/file.ts')
       useFileExplorerStore.getState().selectPath(null)
       expect(useFileExplorerStore.getState().selectedPaths.size).toBe(0)
     })

@@ -40,14 +40,14 @@ export const useTerminalFontSize = () =>
 	useAppSettingsStore((state) => state.settings.terminalFontSize);
 export const useDefaultShell = () =>
 	useAppSettingsStore((state) => state.settings.defaultShell);
-export const useDefaultProjectColor = () =>
-	useAppSettingsStore((state) => state.settings.defaultProjectColor);
+export const useDefaultFolderColor = () =>
+	useAppSettingsStore((state) => state.settings.defaultFolderColor);
 export const useTerminalBufferSize = () =>
 	useAppSettingsStore((state) => state.settings.terminalBufferSize);
 export const useTerminalRenderer = () =>
 	useAppSettingsStore((state) => state.settings.terminalRenderer);
-export const useMaxTerminalsPerProject = () =>
-	useAppSettingsStore((state) => state.settings.maxTerminalsPerProject);
+export const useMaxTerminalsPerFolder = () =>
+	useAppSettingsStore((state) => state.settings.maxTerminalsPerFolder);
 export const useOrphanDetectionEnabled = () =>
 	useAppSettingsStore((state) => state.settings.orphanDetectionEnabled);
 export const useOrphanDetectionTimeout = () =>

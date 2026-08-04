@@ -29,7 +29,7 @@ export type WorkspaceTab =
        */
       type: 'filer'
       id: string
-      /** One filer instance per project; the project id doubles as the filer id. */
+      /** One filer instance per folder; the folder id doubles as the filer id. */
       filerId: string
     }
   | {
@@ -198,7 +198,7 @@ export interface WorkspaceState {
   getActivePaneLeaf: () => LeafNode | null
   clearEditorTabs: () => void
   resetLayout: () => void
-  loadProjectWorkspace: (root: PaneNode, activePaneId?: string | null) => void
+  loadFolderWorkspace: (root: PaneNode, activePaneId?: string | null) => void
   syncEditorTabs: (filePaths: string[], activeTabId?: string | null) => void
 
   // New tab helpers
@@ -212,7 +212,7 @@ export interface WorkspaceState {
   /** Clear a tab's preview flag, so nothing replaces it any more. */
   pinTab: (tabId: string) => void
   addBrowserTab: (browserTabId: string, targetPaneId?: string) => void
-  /** Open (or focus) the project's dual-pane filer as a workspace tab. */
+  /** Open (or focus) the folder's dual-pane filer as a workspace tab. */
   addFilerTab: (filerId: string, targetPaneId?: string) => void
   /** Open a new agent chat. Unlike the filer, several can coexist. */
   addAgentTab: (targetPaneId?: string) => void
@@ -814,7 +814,7 @@ export const useWorkspaceStore = create<WorkspaceState>((set, get) => {
       set({ root: leaf, activePaneId: leaf.id, fullscreenPaneId: null })
     },
 
-    loadProjectWorkspace: (root: PaneNode, activePaneId?: string | null): void => {
+    loadFolderWorkspace: (root: PaneNode, activePaneId?: string | null): void => {
       const normalizedRoot = normalizePaneTree(root)
       const leaves = getAllLeafPanes(normalizedRoot)
       const resolvedActivePaneId =

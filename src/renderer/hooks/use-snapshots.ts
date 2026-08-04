@@ -2,43 +2,43 @@ import { useEffect, useCallback } from 'react'
 import { useSnapshotActions, useSnapshots } from '@/stores/snapshot-store'
 import { persistenceApi, terminalApi } from '@/lib/api'
 import { useTerminalStore } from '@/stores/terminal-store'
-import { useProjectStore } from '@/stores/project-store'
+import { useFolderStore } from '@/stores/folder-store'
 import { getTerminal } from '@/utils/terminal-registry'
 import { resolveEnvForSpawn } from '@/lib/env-parser'
 import type { PersistedTerminal, PersistedSnapshot } from '../../shared/types/persistence.types'
 import { DEFAULT_SCROLLBACK_LIMIT } from '../../shared/types/persistence.types'
-import type { Snapshot } from '@/types/project'
+import type { Snapshot } from '@/types/folder'
 
-// Hook to load snapshots when project changes
+// Hook to load snapshots when folder changes
 export function useSnapshotLoader(): void {
-  const activeProjectId = useProjectStore((state) => state.activeProjectId)
+  const activeFolderId = useFolderStore((state) => state.activeFolderId)
   const { loadSnapshots } = useSnapshotActions()
 
   useEffect(() => {
-    if (activeProjectId) {
-      loadSnapshots(activeProjectId)
+    if (activeFolderId) {
+      loadSnapshots(activeFolderId)
     }
-  }, [activeProjectId, loadSnapshots])
+  }, [activeFolderId, loadSnapshots])
 }
 
 // Hook to create a snapshot of current workspace
 export function useCreateSnapshot(): (name: string, description?: string) => Promise<Snapshot> {
-  const activeProjectId = useProjectStore((state) => state.activeProjectId)
+  const activeFolderId = useFolderStore((state) => state.activeFolderId)
   const terminals = useTerminalStore((state) => state.terminals)
   const activeTerminalId = useTerminalStore((state) => state.activeTerminalId)
   const { createSnapshot } = useSnapshotActions()
 
   return useCallback(
     async (name: string, description?: string): Promise<Snapshot> => {
-      if (!activeProjectId) {
-        throw new Error('No active project')
+      if (!activeFolderId) {
+        throw new Error('No active folder')
       }
 
-      // Get terminals for the active project
-      const projectTerminals = terminals.filter((t) => t.projectId === activeProjectId)
+      // Get terminals for the active folder
+      const folderTerminals = terminals.filter((t) => t.folderId === activeFolderId)
 
       // Serialize terminals for persistence
-      const persistedTerminals: PersistedTerminal[] = projectTerminals.map((terminal) => {
+      const persistedTerminals: PersistedTerminal[] = folderTerminals.map((terminal) => {
         // Get scrollback from terminal registry if available
         const xtermInstance = getTerminal(terminal.id)
         let scrollback: string[] = []
@@ -71,24 +71,24 @@ export function useCreateSnapshot(): (name: string, description?: string) => Pro
       return createSnapshot(
         name,
         description,
-        activeProjectId,
+        activeFolderId,
         persistedTerminals,
         activeTerminalId || null
       )
     },
-    [activeProjectId, terminals, activeTerminalId, createSnapshot]
+    [activeFolderId, terminals, activeTerminalId, createSnapshot]
   )
 }
 
 // Hook to restore workspace from a snapshot
 export function useRestoreSnapshot(): (snapshotId: string) => Promise<void> {
-  const activeProjectId = useProjectStore((state) => state.activeProjectId)
+  const activeFolderId = useFolderStore((state) => state.activeFolderId)
   const { getSnapshot } = useSnapshotActions()
 
   return useCallback(
     async (snapshotId: string): Promise<void> => {
-      if (!activeProjectId) {
-        throw new Error('No active project')
+      if (!activeFolderId) {
+        throw new Error('No active folder')
       }
 
       // Get full snapshot data from persistence
@@ -98,9 +98,9 @@ export function useRestoreSnapshot(): (snapshotId: string) => Promise<void> {
       }
 
       // Restore terminals from snapshot
-      await restoreFromSnapshot(activeProjectId, snapshot)
+      await restoreFromSnapshot(activeFolderId, snapshot)
     },
-    [activeProjectId, getSnapshot]
+    [activeFolderId, getSnapshot]
   )
 }
 
@@ -108,18 +108,18 @@ export function useRestoreSnapshot(): (snapshotId: string) => Promise<void> {
  * Restore terminals from a persisted snapshot
  * Follows the pattern from use-terminal-restore.ts
  */
-async function restoreFromSnapshot(projectId: string, snapshot: PersistedSnapshot): Promise<void> {
+async function restoreFromSnapshot(folderId: string, snapshot: PersistedSnapshot): Promise<void> {
   const terminalStore = useTerminalStore.getState()
-  const projectStore = useProjectStore.getState()
-  const project = projectStore.projects.find((p) => p.id === projectId)
+  const folderStore = useFolderStore.getState()
+  const folder = folderStore.folders.find((p) => p.id === folderId)
 
-  // Resolve project env vars for spawn
+  // Resolve folder env vars for spawn
   // TODO: Pass actual system env from backend for variable expansion
-  const { env, hasProjectEnv } = resolveEnvForSpawn(project?.envVars, {})
+  const { env, hasFolderEnv } = resolveEnvForSpawn(folder?.envVars, {})
 
-  // Close all existing terminals for this project
+  // Close all existing terminals for this folder
   // CRITICAL: Kill PTYs before removing from store to prevent orphaned processes
-  const existingTerminals = terminalStore.terminals.filter((t) => t.projectId === projectId)
+  const existingTerminals = terminalStore.terminals.filter((t) => t.folderId === folderId)
   for (const terminal of existingTerminals) {
     if (terminal.ptyId) {
       try {
@@ -128,7 +128,7 @@ async function restoreFromSnapshot(projectId: string, snapshot: PersistedSnapsho
         // Continue with close even if kill fails
       }
     }
-    terminalStore.closeTerminal(terminal.id, projectId)
+    terminalStore.closeTerminal(terminal.id, folderId)
   }
 
   // Create terminals from snapshot and track the active one
@@ -139,7 +139,7 @@ async function restoreFromSnapshot(projectId: string, snapshot: PersistedSnapsho
     const spawnResult = await terminalApi.spawn({
       shell: persistedTerminal.shell as 'powershell' | 'cmd' | 'bash' | 'zsh' | 'fish' | undefined,
       cwd: persistedTerminal.cwd,
-      ...(hasProjectEnv ? { env } : {})
+      ...(hasFolderEnv ? { env } : {})
     })
 
     if (!spawnResult.success) {
@@ -148,7 +148,7 @@ async function restoreFromSnapshot(projectId: string, snapshot: PersistedSnapsho
 
     const created = terminalStore.addTerminal(
       persistedTerminal.name,
-      projectId,
+      folderId,
       persistedTerminal.shell as 'powershell' | 'cmd' | 'bash' | 'zsh' | 'fish' | undefined,
       persistedTerminal.cwd,
       persistedTerminal.scrollback

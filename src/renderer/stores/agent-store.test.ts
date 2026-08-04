@@ -29,7 +29,7 @@ vi.mock('@/lib/agent-api', () => ({
 const { useAgentStore } = await import('./agent-store')
 
 const SESSION = 'session-1'
-const ROOT = '/workspace/project'
+const ROOT = '/workspace/folder'
 const PROVIDER = 'anthropic'
 const MODEL = 'claude-sonnet-4-6'
 

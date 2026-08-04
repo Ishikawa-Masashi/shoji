@@ -23,7 +23,7 @@ import { useContextBarSettings } from './hooks/use-context-bar-settings'
 import { useAppSettingsLoader } from './hooks/use-app-settings'
 import { useSyncLanguage } from './hooks/use-language'
 import { useKeyboardShortcutsLoader } from './hooks/use-keyboard-shortcuts'
-import { useProjectsLoader, useProjectsAutoSave } from './hooks/use-projects-persistence'
+import { useFoldersLoader, useFoldersAutoSave } from './hooks/use-folders-persistence'
 import { useMenuUpdaterListener } from './hooks/use-menu-updater-listener'
 import { useUpdateCheck } from './hooks/use-updater'
 import { useUpdateToast } from './components/UpdateAvailableToast'
@@ -45,8 +45,8 @@ function AppEffects(): null {
   useAppSettingsLoader()
   useSyncLanguage()
   useKeyboardShortcutsLoader()
-  useProjectsLoader()
-  useProjectsAutoSave()
+  useFoldersLoader()
+  useFoldersAutoSave()
   useMenuUpdaterListener()
   useUpdateCheck()
   useUpdateToast()

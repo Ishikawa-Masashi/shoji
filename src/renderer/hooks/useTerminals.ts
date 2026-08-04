@@ -2,7 +2,7 @@
  * @deprecated Use the Zustand store instead: import { useTerminals, useActiveTerminal, useTerminalActions } from '@/stores/terminal-store'
  */
 import { useState } from 'react'
-import type { Terminal, TerminalLine } from '@/types/project'
+import type { Terminal, TerminalLine } from '@/types/folder'
 
 const mockOutput: TerminalLine[] = [
   { type: 'output', content: 'Windows PowerShell' },
@@ -35,20 +35,20 @@ const initialTerminals: Terminal[] = [
   {
     id: '1',
     name: 'Dev Server',
-    projectId: '1',
+    folderId: '1',
     shell: 'powershell',
     isActive: true,
     output: mockOutput
   },
-  { id: '2', name: 'Build Check', projectId: '1', shell: 'powershell', output: [] }
+  { id: '2', name: 'Build Check', folderId: '1', shell: 'powershell', output: [] }
 ]
 
-export function useTerminals(projectId: string) {
+export function useTerminals(folderId: string) {
   const [terminals, setTerminals] = useState<Terminal[]>(initialTerminals)
   const [activeTerminalId, setActiveTerminalId] = useState<string>('1')
 
-  const projectTerminals = terminals.filter((t) => t.projectId === projectId)
-  const activeTerminal = projectTerminals.find((t) => t.id === activeTerminalId)
+  const folderTerminals = terminals.filter((t) => t.folderId === folderId)
+  const activeTerminal = folderTerminals.find((t) => t.id === activeTerminalId)
 
   const selectTerminal = (id: string) => {
     setActiveTerminalId(id)
@@ -59,7 +59,7 @@ export function useTerminals(projectId: string) {
     const newTerminal: Terminal = {
       id: Date.now().toString(),
       name,
-      projectId,
+      folderId,
       shell,
       output: []
     }
@@ -71,13 +71,13 @@ export function useTerminals(projectId: string) {
   const closeTerminal = (id: string) => {
     setTerminals((prev) => prev.filter((t) => t.id !== id))
     if (activeTerminalId === id) {
-      const remaining = projectTerminals.filter((t) => t.id !== id)
+      const remaining = folderTerminals.filter((t) => t.id !== id)
       setActiveTerminalId(remaining[0]?.id || '')
     }
   }
 
   return {
-    terminals: projectTerminals,
+    terminals: folderTerminals,
     activeTerminal,
     activeTerminalId,
     selectTerminal,

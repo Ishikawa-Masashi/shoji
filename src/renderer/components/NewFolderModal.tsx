@@ -1,24 +1,24 @@
 import { useState, useCallback, useEffect, KeyboardEvent } from 'react'
 import { X, ChevronDown } from 'lucide-react'
 import { motion, AnimatePresence } from 'framer-motion'
-import type { ProjectColor } from '@/types/project'
+import type { FolderColor } from '@/types/folder'
 import type { DetectedShells } from '@shared/types/ipc.types'
 import { availableColors, getColorClasses } from '@/lib/colors'
 import { cn } from '@/lib/utils'
-import { useDefaultProjectColor } from '@/stores/app-settings-store'
+import { useDefaultFolderColor } from '@/stores/app-settings-store'
 import { Skeleton } from '@/components/ui/skeleton'
 import { dialogApi, shellApi } from '@/lib/api'
 
-interface NewProjectModalProps {
+interface NewFolderModalProps {
   isOpen: boolean
   onClose: () => void
-  onCreateProject: (name: string, color: ProjectColor, path?: string, defaultShell?: string) => void
+  onCreateFolder: (name: string, color: FolderColor, path?: string, defaultShell?: string) => void
 }
 
-export function NewProjectModal({ isOpen, onClose, onCreateProject }: NewProjectModalProps) {
-  const defaultColor = useDefaultProjectColor() as ProjectColor
+export function NewFolderModal({ isOpen, onClose, onCreateFolder }: NewFolderModalProps) {
+  const defaultColor = useDefaultFolderColor() as FolderColor
   const [name, setName] = useState('')
-  const [selectedColor, setSelectedColor] = useState<ProjectColor>(defaultColor || 'blue')
+  const [selectedColor, setSelectedColor] = useState<FolderColor>(defaultColor || 'blue')
   const [path, setPath] = useState('')
   const [shells, setShells] = useState<DetectedShells | null>(null)
   const [selectedShell, setSelectedShell] = useState<string>('')
@@ -79,10 +79,10 @@ export function NewProjectModal({ isOpen, onClose, onCreateProject }: NewProject
     if (name.trim()) {
       // Use selected shell or fallback
       const shellToUse = selectedShell || fallbackShell
-      onCreateProject(name.trim(), selectedColor, path || undefined, shellToUse)
+      onCreateFolder(name.trim(), selectedColor, path || undefined, shellToUse)
       onClose()
     }
-  }, [name, selectedColor, path, selectedShell, fallbackShell, onCreateProject, onClose])
+  }, [name, selectedColor, path, selectedShell, fallbackShell, onCreateFolder, onClose])
 
   const handleBrowse = useCallback(async () => {
     const result = await dialogApi.selectDirectory()
@@ -125,7 +125,7 @@ export function NewProjectModal({ isOpen, onClose, onCreateProject }: NewProject
           >
             {/* Header */}
             <div className="px-4 py-3 border-b border-border flex justify-between items-center bg-secondary/50">
-              <h3 className="text-sm font-semibold text-foreground">Create New Project</h3>
+              <h3 className="text-sm font-semibold text-foreground">Create New Folder</h3>
               <button
                 onClick={onClose}
                 className="text-muted-foreground hover:text-foreground transition-colors"
@@ -138,13 +138,13 @@ export function NewProjectModal({ isOpen, onClose, onCreateProject }: NewProject
             <div className="p-4 space-y-4">
               <div>
                 <label className="block text-xs font-medium text-muted-foreground mb-1">
-                  Project Name
+                  Folder Name
                 </label>
                 <input
                   type="text"
                   value={name}
                   onChange={(e) => setName(e.target.value)}
-                  placeholder="My Project"
+                  placeholder="My Folder"
                   className="w-full bg-secondary border border-border rounded px-3 py-1.5 text-sm text-foreground focus:ring-1 focus:ring-primary focus:border-primary outline-none placeholder-muted-foreground"
                   autoFocus
                 />

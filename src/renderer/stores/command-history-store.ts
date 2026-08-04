@@ -5,14 +5,14 @@ export interface CommandHistoryEntry {
   command: string
   terminalName: string
   terminalId: string
-  projectId: string
+  folderId: string
   timestamp: number
 }
 
 interface CommandHistoryState {
   entries: CommandHistoryEntry[]
   addCommand: (entry: Omit<CommandHistoryEntry, 'id'>) => void
-  clearHistory: (projectId: string) => void
+  clearHistory: (folderId: string) => void
   setHistory: (entries: CommandHistoryEntry[]) => void
 }
 
@@ -28,17 +28,17 @@ export const useCommandHistoryStore = create<CommandHistoryState>((set) => ({
         id: `${Date.now()}-${Math.random().toString(36).substr(2, 9)}`
       }
       // Add to front, limit total entries
-      const filtered = state.entries.filter((e) => e.projectId === entry.projectId)
-      const otherProjects = state.entries.filter((e) => e.projectId !== entry.projectId)
-      const projectEntries = [newEntry, ...filtered].slice(0, MAX_HISTORY_ENTRIES)
+      const filtered = state.entries.filter((e) => e.folderId === entry.folderId)
+      const otherFolders = state.entries.filter((e) => e.folderId !== entry.folderId)
+      const folderEntries = [newEntry, ...filtered].slice(0, MAX_HISTORY_ENTRIES)
       return {
-        entries: [...projectEntries, ...otherProjects]
+        entries: [...folderEntries, ...otherFolders]
       }
     }),
 
-  clearHistory: (projectId) =>
+  clearHistory: (folderId) =>
     set((state) => ({
-      entries: state.entries.filter((e) => e.projectId !== projectId)
+      entries: state.entries.filter((e) => e.folderId !== folderId)
     })),
 
   setHistory: (entries) => set({ entries })

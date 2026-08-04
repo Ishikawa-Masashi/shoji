@@ -1,25 +1,25 @@
 import { useState, useCallback } from 'react'
 import { Camera, Clock, Cpu, Grid3X3, Edit2, Trash2, RotateCcw } from 'lucide-react'
 import { useNavigate } from 'react-router-dom'
-import { NewProjectModal } from '@/components/NewProjectModal'
+import { NewFolderModal } from '@/components/NewFolderModal'
 import { CreateSnapshotModal } from '@/components/CreateSnapshotModal'
 import { RestoreSnapshotModal } from '@/components/RestoreSnapshotModal'
 import { DeleteSnapshotModal } from '@/components/DeleteSnapshotModal'
 import {
-  useActiveProject,
-  useActiveProjectId,
-  useProjectActions,
-  useProjectsLoaded
-} from '@/stores/project-store'
+  useActiveFolder,
+  useActiveFolderId,
+  useFolderActions,
+  useFoldersLoaded
+} from '@/stores/folder-store'
 import { useSnapshots, useSnapshotLoader, useCreateSnapshot, useRestoreSnapshot, useSnapshotActions } from '@/hooks/use-snapshots'
 import { useTerminalStore } from '@/stores/terminal-store'
 import { getColorClasses } from '@/lib/colors'
-import type { Snapshot } from '@/types/project'
+import type { Snapshot } from '@/types/folder'
 import { cn } from '@/lib/utils'
 
 export default function WorkspaceSnapshots(): React.JSX.Element {
   const navigate = useNavigate()
-  const [isNewProjectModalOpen, setIsNewProjectModalOpen] = useState(false)
+  const [isNewFolderModalOpen, setIsNewFolderModalOpen] = useState(false)
   const [isCreateSnapshotModalOpen, setIsCreateSnapshotModalOpen] = useState(false)
   const [isRestoreModalOpen, setIsRestoreModalOpen] = useState(false)
   const [snapshotToRestore, setSnapshotToRestore] = useState<Snapshot | null>(null)
@@ -28,25 +28,25 @@ export default function WorkspaceSnapshots(): React.JSX.Element {
   const [snapshotToDelete, setSnapshotToDelete] = useState<Snapshot | null>(null)
   const [isDeleting, setIsDeleting] = useState(false)
 
-  const isLoaded = useProjectsLoaded()
-  const activeProject = useActiveProject()
-  const activeProjectId = useActiveProjectId()
+  const isLoaded = useFoldersLoaded()
+  const activeFolder = useActiveFolder()
+  const activeFolderId = useActiveFolderId()
   const {
-    addProject
-  } = useProjectActions()
+    addFolder
+  } = useFolderActions()
 
-  // Load snapshots when project changes
+  // Load snapshots when folder changes
   useSnapshotLoader()
 
-  // Get snapshots for current project
+  // Get snapshots for current folder
   const snapshots = useSnapshots()
   const createSnapshot = useCreateSnapshot()
   const restoreSnapshot = useRestoreSnapshot()
   const { deleteSnapshot } = useSnapshotActions()
   const terminals = useTerminalStore((state) => state.terminals)
 
-  // Check if current project has terminals (running processes)
-  const hasRunningProcesses = terminals.filter((t) => t.projectId === activeProjectId).length > 0
+  // Check if current folder has terminals (running processes)
+  const hasRunningProcesses = terminals.filter((t) => t.folderId === activeFolderId).length > 0
 
   const handleCreateSnapshot = useCallback(
     async (name: string, description?: string) => {
@@ -111,7 +111,7 @@ export default function WorkspaceSnapshots(): React.JSX.Element {
     }
   }, [snapshotToDelete, deleteSnapshot])
 
-  const colors = activeProject ? getColorClasses(activeProject.color) : getColorClasses('blue')
+  const colors = activeFolder ? getColorClasses(activeFolder.color) : getColorClasses('blue')
 
   const formatTime = (date: Date) => {
     const now = new Date()
@@ -125,7 +125,7 @@ export default function WorkspaceSnapshots(): React.JSX.Element {
     return `${diffDays} days ago`
   }
 
-  // Show loading state while projects are being loaded
+  // Show loading state while folders are being loaded
   if (!isLoaded) {
     return (
       <div className="h-screen flex items-center justify-center bg-background">
@@ -142,7 +142,7 @@ export default function WorkspaceSnapshots(): React.JSX.Element {
           <div className="flex items-center">
             <h1 className="text-lg font-semibold text-foreground flex items-center gap-2">
               <span className={cn('w-3 h-3 rounded-full shadow-sm', colors.bg, colors.shadow)} />
-              {activeProject?.name}
+              {activeFolder?.name}
               <span className="text-border text-lg mx-1">/</span>
               <span className="text-secondary-foreground font-normal">Workspace Snapshots</span>
             </h1>
@@ -189,10 +189,10 @@ export default function WorkspaceSnapshots(): React.JSX.Element {
         </div>
       </main>
 
-      <NewProjectModal
-        isOpen={isNewProjectModalOpen}
-        onClose={() => setIsNewProjectModalOpen(false)}
-        onCreateProject={addProject}
+      <NewFolderModal
+        isOpen={isNewFolderModalOpen}
+        onClose={() => setIsNewFolderModalOpen(false)}
+        onCreateFolder={addFolder}
       />
 
       <CreateSnapshotModal

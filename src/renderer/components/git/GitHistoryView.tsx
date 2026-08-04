@@ -13,10 +13,10 @@ import {
 import { COMMIT_PAGE_SIZE, useGitActions, useGitStore } from '@/stores/git-store'
 
 interface GitHistoryViewProps {
-  projectPath: string
+  folderPath: string
 }
 
-export function GitHistoryView({ projectPath }: GitHistoryViewProps): React.JSX.Element {
+export function GitHistoryView({ folderPath }: GitHistoryViewProps): React.JSX.Element {
   const { t } = useTranslation('git')
   const commits = useGitStore((state) => state.commits)
   const hasMoreCommits = useGitStore((state) => state.hasMoreCommits)
@@ -28,9 +28,9 @@ export function GitHistoryView({ projectPath }: GitHistoryViewProps): React.JSX.
   // Load the first page when the tab is opened for a repository
   useEffect(() => {
     if (commits.length === 0) {
-      void loadCommits(projectPath)
+      void loadCommits(folderPath)
     }
-  }, [projectPath, commits.length, loadCommits])
+  }, [folderPath, commits.length, loadCommits])
 
   // Every row reserves the same width so the dots line up in a column
   const laneCount = useMemo(
@@ -60,7 +60,7 @@ export function GitHistoryView({ projectPath }: GitHistoryViewProps): React.JSX.
                 )}
                 style={{ height: ROW_HEIGHT }}
                 onClick={() =>
-                  void selectCommit(projectPath, isSelected ? null : commit.id)
+                  void selectCommit(folderPath, isSelected ? null : commit.id)
                 }
                 title={commit.message}
               >
@@ -142,7 +142,7 @@ export function GitHistoryView({ projectPath }: GitHistoryViewProps): React.JSX.
       {hasMoreCommits && (
         <button
           type="button"
-          onClick={() => void loadCommits(projectPath, commits.length + COMMIT_PAGE_SIZE)}
+          onClick={() => void loadCommits(folderPath, commits.length + COMMIT_PAGE_SIZE)}
           disabled={loading}
           className="shrink-0 h-6 border-t border-border text-[10px] text-muted-foreground hover:text-foreground hover:bg-secondary/60 transition-colors disabled:opacity-50"
         >

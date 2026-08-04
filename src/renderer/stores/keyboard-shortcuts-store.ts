@@ -245,7 +245,7 @@ export const SHORTCUT_PRIORITY: readonly string[] = [
   'commandPalette',
   'commandPaletteAlt',
   'commandHistory',
-  'newProject',
+  'newFolder',
   'newTerminal',
   'newBrowserTab',
   'nextTerminal',

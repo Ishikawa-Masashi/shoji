@@ -1,6 +1,6 @@
 import { describe, it, expect } from 'vitest'
 import { parseEnvFile, mergeEnvVars, resolveEnvForSpawn } from './env-parser'
-import type { EnvVariable } from '@/types/project'
+import type { EnvVariable } from '@/types/folder'
 
 describe('env-parser', () => {
   describe('parseEnvFile', () => {
@@ -148,18 +148,18 @@ describe('env-parser', () => {
   })
 
   describe('resolveEnvForSpawn', () => {
-    it('should return empty env for undefined project env vars', () => {
+    it('should return empty env for undefined folder env vars', () => {
       const result = resolveEnvForSpawn(undefined, {})
 
       expect(result.env).toEqual({})
-      expect(result.hasProjectEnv).toBe(false)
+      expect(result.hasFolderEnv).toBe(false)
     })
 
-    it('should return empty env for empty project env vars', () => {
+    it('should return empty env for empty folder env vars', () => {
       const result = resolveEnvForSpawn([], {})
 
       expect(result.env).toEqual({})
-      expect(result.hasProjectEnv).toBe(false)
+      expect(result.hasFolderEnv).toBe(false)
     })
 
     it('should convert env vars to record', () => {
@@ -174,7 +174,7 @@ describe('env-parser', () => {
         NODE_ENV: 'production',
         PORT: '3000'
       })
-      expect(result.hasProjectEnv).toBe(true)
+      expect(result.hasFolderEnv).toBe(true)
     })
 
     it('should skip empty keys', () => {
@@ -191,13 +191,13 @@ describe('env-parser', () => {
 
     it('should expand $VAR references against inherited env', () => {
       const envVars: EnvVariable[] = [
-        { key: 'PATH_PREFIX', value: '$HOME/projects' }
+        { key: 'PATH_PREFIX', value: '$HOME/folders' }
       ]
       const inheritedEnv = { HOME: '/Users/test' }
 
       const result = resolveEnvForSpawn(envVars, inheritedEnv)
 
-      expect(result.env.PATH_PREFIX).toBe('/Users/test/projects')
+      expect(result.env.PATH_PREFIX).toBe('/Users/test/folders')
     })
 
     it('should expand ${VAR} references', () => {
@@ -232,7 +232,7 @@ describe('env-parser', () => {
       expect(result.env.PATH).toBe('/path')
     })
 
-    it('should NOT expand references against other project vars', () => {
+    it('should NOT expand references against other folder vars', () => {
       const envVars: EnvVariable[] = [
         { key: 'BASE', value: '/app' },
         { key: 'FULL', value: '$BASE/data' }
@@ -240,7 +240,7 @@ describe('env-parser', () => {
 
       const result = resolveEnvForSpawn(envVars, {})
 
-      // $BASE should not be expanded because BASE is a project var, not inherited
+      // $BASE should not be expanded because BASE is a folder var, not inherited
       expect(result.env.BASE).toBe('/app')
       expect(result.env.FULL).toBe('/data') // $BASE resolves to empty
     })

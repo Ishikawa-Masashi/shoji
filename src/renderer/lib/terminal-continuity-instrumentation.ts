@@ -1,5 +1,5 @@
 export type TerminalContinuityEventName =
-  | 'project-switch-start'
+  | 'folder-switch-start'
   | 'transcript-persistence-evaluated'
   | 'restore-path-selected'
   | 'restore-replay-attempted'
@@ -17,7 +17,7 @@ export interface TerminalContinuityEvent {
   name: TerminalContinuityEventName
   timestamp: string
   correlationId?: string
-  projectId?: string
+  folderId?: string
   terminalId?: string
   ptyId?: string
   details?: Record<string, unknown>
@@ -30,11 +30,11 @@ interface TerminalContinuityDebugApi {
 
 const MAX_CONTINUITY_EVENTS = 500
 const continuityEvents: TerminalContinuityEvent[] = []
-const projectCorrelationIds = new Map<string, string>()
+const folderCorrelationIds = new Map<string, string>()
 
-function nextCorrelationId(projectId: string): string {
+function nextCorrelationId(folderId: string): string {
   const suffix = Math.random().toString(36).slice(2, 8)
-  return `continuity-${projectId}-${Date.now()}-${suffix}`
+  return `continuity-${folderId}-${Date.now()}-${suffix}`
 }
 
 function getDebugApiTarget(): Record<string, unknown> | null {
@@ -57,27 +57,27 @@ function updateDebugApi(): void {
   } satisfies TerminalContinuityDebugApi
 }
 
-export function beginProjectContinuityCorrelation(projectId: string): string {
-  const correlationId = nextCorrelationId(projectId)
-  projectCorrelationIds.set(projectId, correlationId)
+export function beginFolderContinuityCorrelation(folderId: string): string {
+  const correlationId = nextCorrelationId(folderId)
+  folderCorrelationIds.set(folderId, correlationId)
   updateDebugApi()
   return correlationId
 }
 
-export function getProjectContinuityCorrelation(projectId?: string): string | undefined {
-  if (!projectId) {
+export function getFolderContinuityCorrelation(folderId?: string): string | undefined {
+  if (!folderId) {
     return undefined
   }
 
-  return projectCorrelationIds.get(projectId)
+  return folderCorrelationIds.get(folderId)
 }
 
-export function getOrCreateProjectContinuityCorrelation(projectId?: string): string | undefined {
-  if (!projectId) {
+export function getOrCreateFolderContinuityCorrelation(folderId?: string): string | undefined {
+  if (!folderId) {
     return undefined
   }
 
-  return getProjectContinuityCorrelation(projectId) ?? beginProjectContinuityCorrelation(projectId)
+  return getFolderContinuityCorrelation(folderId) ?? beginFolderContinuityCorrelation(folderId)
 }
 
 export function recordTerminalContinuityEvent(
@@ -108,7 +108,7 @@ export function getTerminalContinuityEvents(): TerminalContinuityEvent[] {
 
 export function clearTerminalContinuityEvents(): void {
   continuityEvents.length = 0
-  projectCorrelationIds.clear()
+  folderCorrelationIds.clear()
   updateDebugApi()
 }
 

@@ -53,12 +53,12 @@ describe('formatPath', () => {
   })
 
   test('replaces home directory with ~ on Unix', () => {
-    expect(formatPath('/home/user/projects/test', '/home/user')).toBe('~/projects/test')
+    expect(formatPath('/home/user/folders/test', '/home/user')).toBe('~/folders/test')
   })
 
   test('replaces home directory with ~ on Windows', () => {
-    expect(formatPath('C:\\Users\\John\\Documents\\project', 'C:\\Users\\John')).toBe(
-      '~/Documents/project'
+    expect(formatPath('C:\\Users\\John\\Documents\\folder', 'C:\\Users\\John')).toBe(
+      '~/Documents/folder'
     )
   })
 
@@ -87,7 +87,7 @@ describe('formatPath', () => {
   })
 
   test('does not replace partial home dir matches', () => {
-    expect(formatPath('/home/username/projects', '/home/user')).toBe('/home/username/projects')
+    expect(formatPath('/home/username/folders', '/home/user')).toBe('/home/username/folders')
   })
 
   test('handles exact home dir path', () => {

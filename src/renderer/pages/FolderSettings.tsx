@@ -1,24 +1,24 @@
 import { useState, useEffect } from 'react'
 import { Save, Info, Plus, X, ChevronDown, Upload } from 'lucide-react'
-import { NewProjectModal } from '@/components/NewProjectModal'
+import { NewFolderModal } from '@/components/NewFolderModal'
 import {
-  useProjects,
-  useActiveProject,
-  useActiveProjectId,
-  useProjectActions
-} from '@/stores/project-store'
+  useFolders,
+  useActiveFolder,
+  useActiveFolderId,
+  useFolderActions
+} from '@/stores/folder-store'
 import { availableColors, getColorClasses } from '@/lib/colors'
-import type { ProjectColor, EnvVariable } from '@/types/project'
+import type { FolderColor, EnvVariable } from '@/types/folder'
 import type { DetectedShells } from '@shared/types/ipc.types'
 import { cn } from '@/lib/utils'
 import { Skeleton } from '@/components/ui/skeleton'
 import { dialogApi, shellApi, filesystemApi } from '@/lib/api'
 import { parseEnvFile, mergeEnvVars } from '@/lib/env-parser'
-import type { ProjectSettingsSection } from './settings/settings-categories'
+import type { FolderSettingsSection } from './settings/settings-categories'
 
-interface ProjectSettingsProps {
+interface FolderSettingsProps {
   /** The section to show, or null while an app-scoped category is selected. */
-  activeSection: ProjectSettingsSection | null
+  activeSection: FolderSettingsSection | null
   /**
    * Lets the settings shell block navigation while edits are pending — this
    * page saves explicitly, unlike the app-scoped one which writes on change.
@@ -26,23 +26,23 @@ interface ProjectSettingsProps {
   onDirtyChange?: (isDirty: boolean) => void
 }
 
-export default function ProjectSettings({
+export default function FolderSettings({
   activeSection,
   onDirtyChange
-}: ProjectSettingsProps) {
-  const [isNewProjectModalOpen, setIsNewProjectModalOpen] = useState(false)
-  const activeProject = useActiveProject()
-  const activeProjectId = useActiveProjectId()
+}: FolderSettingsProps) {
+  const [isNewFolderModalOpen, setIsNewFolderModalOpen] = useState(false)
+  const activeFolder = useActiveFolder()
+  const activeFolderId = useActiveFolderId()
   const {
-    addProject,
-    updateProject
-  } = useProjectActions()
+    addFolder,
+    updateFolder
+  } = useFolderActions()
 
-  const [projectName, setProjectName] = useState(activeProject?.name || '')
-  const [selectedColor, setSelectedColor] = useState<ProjectColor>(activeProject?.color || 'blue')
-  const [rootPath, setRootPath] = useState(activeProject?.path || '')
-  const [envVars, setEnvVars] = useState<EnvVariable[]>(activeProject?.envVars || [])
-  const [shell, setShell] = useState(activeProject?.defaultShell || '')
+  const [folderName, setFolderName] = useState(activeFolder?.name || '')
+  const [selectedColor, setSelectedColor] = useState<FolderColor>(activeFolder?.color || 'blue')
+  const [rootPath, setRootPath] = useState(activeFolder?.path || '')
+  const [envVars, setEnvVars] = useState<EnvVariable[]>(activeFolder?.envVars || [])
+  const [shell, setShell] = useState(activeFolder?.defaultShell || '')
   const [startupCommand, setStartupCommand] = useState('')
   const [hasChanges, setHasChanges] = useState(false)
   const [availableShells, setAvailableShells] = useState<DetectedShells | null>(null)
@@ -71,20 +71,20 @@ export default function ProjectSettings({
     fetchShells()
   }, [])
 
-  // Sync state when activeProject changes
+  // Sync state when activeFolder changes
   useEffect(() => {
-    if (activeProject) {
-      setProjectName(activeProject.name)
-      setSelectedColor(activeProject.color)
-      setRootPath(activeProject.path || '')
-      setEnvVars(activeProject.envVars || [])
-      setShell(activeProject.defaultShell || availableShells?.default?.name || fallbackShell)
+    if (activeFolder) {
+      setFolderName(activeFolder.name)
+      setSelectedColor(activeFolder.color)
+      setRootPath(activeFolder.path || '')
+      setEnvVars(activeFolder.envVars || [])
+      setShell(activeFolder.defaultShell || availableShells?.default?.name || fallbackShell)
       setHasChanges(false)
     }
-  }, [activeProject, availableShells?.default?.name, fallbackShell])
+  }, [activeFolder, availableShells?.default?.name, fallbackShell])
 
   const handleSave = () => {
-    if (activeProject) {
+    if (activeFolder) {
       const normalizedEnvVars = envVars
         .map((envVar) => ({
           ...envVar,
@@ -92,8 +92,8 @@ export default function ProjectSettings({
         }))
         .filter((envVar) => envVar.key !== '')
 
-      updateProject(activeProject.id, {
-        name: projectName,
+      updateFolder(activeFolder.id, {
+        name: folderName,
         color: selectedColor,
         path: rootPath,
         envVars: normalizedEnvVars,
@@ -115,8 +115,8 @@ export default function ProjectSettings({
   }
 
   const handleImportEnvFile = async () => {
-    // Capture the current project ID to detect concurrent project switches
-    const projectIdAtStart = activeProjectId
+    // Capture the current folder ID to detect concurrent folder switches
+    const folderIdAtStart = activeFolderId
 
     setImportError(null)
     setImportWarnings(null)
@@ -126,8 +126,8 @@ export default function ProjectSettings({
       title: 'Select .env File'
     })
 
-    // Check if project switched during dialog
-    if (projectIdAtStart !== activeProjectId) {
+    // Check if folder switched during dialog
+    if (folderIdAtStart !== activeFolderId) {
       return
     }
 
@@ -138,8 +138,8 @@ export default function ProjectSettings({
 
     const readResult = await filesystemApi.readFile(fileResult.data)
 
-    // Check if project switched during file read
-    if (projectIdAtStart !== activeProjectId) {
+    // Check if folder switched during file read
+    if (folderIdAtStart !== activeFolderId) {
       return
     }
 
@@ -191,19 +191,19 @@ export default function ProjectSettings({
                 <div className="w-1/3 pt-1">
                   <h2 className="text-lg font-medium text-foreground">General</h2>
                   <p className="text-sm text-muted-foreground mt-1">
-                    Basic project identification and location.
+                    Basic folder identification and location.
                   </p>
                 </div>
                 <div className="w-2/3 space-y-6">
                   <div>
                     <label className="block text-sm font-medium text-secondary-foreground mb-2">
-                      Project Name
+                      Folder Name
                     </label>
                     <input
                       type="text"
-                      value={projectName}
+                      value={folderName}
                       onChange={(e) => {
-                        setProjectName(e.target.value)
+                        setFolderName(e.target.value)
                         setHasChanges(true)
                       }}
                       className="w-full bg-secondary/50 border border-border rounded-md px-3 py-2 text-sm text-foreground focus:ring-2 focus:ring-primary focus:border-transparent outline-none transition-shadow"
@@ -458,10 +458,10 @@ export default function ProjectSettings({
         )}
       </main>
 
-      <NewProjectModal
-        isOpen={isNewProjectModalOpen}
-        onClose={() => setIsNewProjectModalOpen(false)}
-        onCreateProject={addProject}
+      <NewFolderModal
+        isOpen={isNewFolderModalOpen}
+        onClose={() => setIsNewFolderModalOpen(false)}
+        onCreateFolder={addFolder}
       />
 
     </>

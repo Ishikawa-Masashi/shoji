@@ -5,24 +5,24 @@ import {
   TRUNCATED_BUFFER_SIZE,
   useTerminalStore
 } from './terminal-store'
-import { useProjectStore } from './project-store'
+import { useFolderStore } from './folder-store'
 
 describe('terminal-store', () => {
   beforeEach(() => {
     // Reset stores to initial state before each test
-    useProjectStore.setState({
-      projects: [
-        { id: '1', name: 'Project 1', color: 'blue', isActive: true },
-        { id: '2', name: 'Project 2', color: 'green' }
+    useFolderStore.setState({
+      folders: [
+        { id: '1', name: 'Folder 1', color: 'blue', isActive: true },
+        { id: '2', name: 'Folder 2', color: 'green' }
       ],
-      activeProjectId: '1'
+      activeFolderId: '1'
     })
 
     useTerminalStore.setState({
       terminals: [
-        { id: 't1', name: 'Terminal 1', projectId: '1', shell: 'powershell', output: [] },
-        { id: 't2', name: 'Terminal 2', projectId: '1', shell: 'powershell', output: [] },
-        { id: 't3', name: 'Terminal 3', projectId: '2', shell: 'bash', output: [] }
+        { id: 't1', name: 'Terminal 1', folderId: '1', shell: 'powershell', output: [] },
+        { id: 't2', name: 'Terminal 2', folderId: '1', shell: 'powershell', output: [] },
+        { id: 't3', name: 'Terminal 3', folderId: '2', shell: 'bash', output: [] }
       ],
       activeTerminalId: 't1'
     })
@@ -82,7 +82,7 @@ describe('terminal-store', () => {
       const newTerminal = addTerminal('Test Terminal', '1', 'bash')
 
       expect(newTerminal.name).toBe('Test Terminal')
-      expect(newTerminal.projectId).toBe('1')
+      expect(newTerminal.folderId).toBe('1')
       expect(newTerminal.shell).toBe('bash')
       expect(newTerminal.id).toBeTruthy()
     })
@@ -104,9 +104,9 @@ describe('terminal-store', () => {
 
     it('should store cwd when provided', () => {
       const { addTerminal } = useTerminalStore.getState()
-      const newTerminal = addTerminal('Test', '1', 'bash', '/home/user/project')
+      const newTerminal = addTerminal('Test', '1', 'bash', '/home/user/folder')
 
-      expect(newTerminal.cwd).toBe('/home/user/project')
+      expect(newTerminal.cwd).toBe('/home/user/folder')
     })
 
     it('should have undefined cwd when not provided', () => {
@@ -145,8 +145,8 @@ describe('terminal-store', () => {
       expect(activeTerminalId).toBe('t1')
     })
 
-    it('should set empty activeTerminalId when closing last terminal for project', () => {
-      // Close all terminals for project 2
+    it('should set empty activeTerminalId when closing last terminal for folder', () => {
+      // Close all terminals for folder 2
       const { closeTerminal } = useTerminalStore.getState()
       useTerminalStore.setState({ activeTerminalId: 't3' })
 
@@ -170,26 +170,26 @@ describe('terminal-store', () => {
   })
 
   describe('reorderTerminals', () => {
-    it('should reorder terminals for a project', () => {
+    it('should reorder terminals for a folder', () => {
       const { reorderTerminals } = useTerminalStore.getState()
       reorderTerminals('1', ['t2', 't1'])
 
       const { terminals } = useTerminalStore.getState()
-      const projectTerminals = terminals.filter((t) => t.projectId === '1')
+      const folderTerminals = terminals.filter((t) => t.folderId === '1')
 
-      expect(projectTerminals[0].id).toBe('t2')
-      expect(projectTerminals[1].id).toBe('t1')
+      expect(folderTerminals[0].id).toBe('t2')
+      expect(folderTerminals[1].id).toBe('t1')
     })
 
-    it('should not affect terminals from other projects', () => {
+    it('should not affect terminals from other folders', () => {
       const { reorderTerminals } = useTerminalStore.getState()
       reorderTerminals('1', ['t2', 't1'])
 
       const { terminals } = useTerminalStore.getState()
-      const project2Terminals = terminals.filter((t) => t.projectId === '2')
+      const folder2Terminals = terminals.filter((t) => t.folderId === '2')
 
-      expect(project2Terminals.length).toBe(1)
-      expect(project2Terminals[0].id).toBe('t3')
+      expect(folder2Terminals.length).toBe(1)
+      expect(folder2Terminals[0].id).toBe('t3')
     })
   })
 
@@ -197,7 +197,7 @@ describe('terminal-store', () => {
     it('should replace all terminals', () => {
       const { setTerminals } = useTerminalStore.getState()
       const newTerminals = [
-        { id: 'new', name: 'New', projectId: '1', shell: 'bash' as const, output: [] }
+        { id: 'new', name: 'New', folderId: '1', shell: 'bash' as const, output: [] }
       ]
 
       setTerminals(newTerminals)
@@ -693,80 +693,80 @@ describe('terminal-store', () => {
     })
   })
 
-  // ========== Multi-Project Terminal Preservation Tests ==========
+  // ========== Multi-Folder Terminal Preservation Tests ==========
   // These tests verify AC1, AC3, AC6 from the tech spec:
-  // - AC1: Terminals are NOT killed when switching projects
-  // - AC3: Terminals with live PTY reconnect when returning to project
-  // - AC6: Workspace tabs remain stable across project switches
+  // - AC1: Terminals are NOT killed when switching folders
+  // - AC3: Terminals with live PTY reconnect when returning to folder
+  // - AC6: Workspace tabs remain stable across folder switches
 
-  describe('multi-project terminal preservation', () => {
-    it('should preserve terminals from project A when project B becomes active', () => {
-      // Setup: Terminals exist for both projects
+  describe('multi-folder terminal preservation', () => {
+    it('should preserve terminals from folder A when folder B becomes active', () => {
+      // Setup: Terminals exist for both folders
       const { setTerminalPtyId } = useTerminalStore.getState()
-      setTerminalPtyId('t1', 'pty-project-1-a')
-      setTerminalPtyId('t2', 'pty-project-1-b')
-      setTerminalPtyId('t3', 'pty-project-2')
+      setTerminalPtyId('t1', 'pty-folder-1-a')
+      setTerminalPtyId('t2', 'pty-folder-1-b')
+      setTerminalPtyId('t3', 'pty-folder-2')
 
-      // Simulate switching to project 2
-      useProjectStore.setState({ activeProjectId: '2' })
+      // Simulate switching to folder 2
+      useFolderStore.setState({ activeFolderId: '2' })
 
       // Verify: All terminals still exist
       const { terminals } = useTerminalStore.getState()
-      const project1Terminals = terminals.filter((t) => t.projectId === '1')
-      const project2Terminals = terminals.filter((t) => t.projectId === '2')
+      const folder1Terminals = terminals.filter((t) => t.folderId === '1')
+      const folder2Terminals = terminals.filter((t) => t.folderId === '2')
 
-      // AC1: Terminals from project 1 should NOT be removed
-      expect(project1Terminals.length).toBe(2)
-      expect(project2Terminals.length).toBe(1)
+      // AC1: Terminals from folder 1 should NOT be removed
+      expect(folder1Terminals.length).toBe(2)
+      expect(folder2Terminals.length).toBe(1)
 
       // AC3: ptyId bindings should be preserved
-      expect(project1Terminals[0].ptyId).toBe('pty-project-1-a')
-      expect(project1Terminals[1].ptyId).toBe('pty-project-1-b')
+      expect(folder1Terminals[0].ptyId).toBe('pty-folder-1-a')
+      expect(folder1Terminals[1].ptyId).toBe('pty-folder-1-b')
     })
 
-    it('should find terminals by ptyId across multiple projects', () => {
-      // Setup: Terminals with ptyIds across projects
+    it('should find terminals by ptyId across multiple folders', () => {
+      // Setup: Terminals with ptyIds across folders
       const { setTerminalPtyId, findTerminalByPtyId } = useTerminalStore.getState()
-      setTerminalPtyId('t1', 'pty-cross-project-1')
-      setTerminalPtyId('t3', 'pty-cross-project-2')
+      setTerminalPtyId('t1', 'pty-cross-folder-1')
+      setTerminalPtyId('t3', 'pty-cross-folder-2')
 
-      // Test: findTerminalByPtyId should work regardless of which project is active
-      const terminal1 = findTerminalByPtyId('pty-cross-project-1')
-      const terminal2 = findTerminalByPtyId('pty-cross-project-2')
+      // Test: findTerminalByPtyId should work regardless of which folder is active
+      const terminal1 = findTerminalByPtyId('pty-cross-folder-1')
+      const terminal2 = findTerminalByPtyId('pty-cross-folder-2')
 
-      expect(terminal1?.projectId).toBe('1')
-      expect(terminal2?.projectId).toBe('2')
+      expect(terminal1?.folderId).toBe('1')
+      expect(terminal2?.folderId).toBe('2')
     })
 
-    it('should maintain ptyIdIndex across project switches', () => {
+    it('should maintain ptyIdIndex across folder switches', () => {
       // Setup: Assign ptyIds
       const { setTerminalPtyId, findTerminalByPtyId } = useTerminalStore.getState()
       setTerminalPtyId('t1', 'pty-index-test-1')
       setTerminalPtyId('t3', 'pty-index-test-2')
 
-      // Switch to project 2
-      useProjectStore.setState({ activeProjectId: '2' })
+      // Switch to folder 2
+      useFolderStore.setState({ activeFolderId: '2' })
 
       // The ptyIdIndex should still work for lookups
       const terminal = findTerminalByPtyId('pty-index-test-1')
       expect(terminal).toBeDefined()
-      expect(terminal?.projectId).toBe('1')
+      expect(terminal?.folderId).toBe('1')
     })
 
-    it('should allow re-selecting terminals when returning to a project', () => {
-      // Setup: Terminals exist for project 1 with ptyIds
+    it('should allow re-selecting terminals when returning to a folder', () => {
+      // Setup: Terminals exist for folder 1 with ptyIds
       const { setTerminalPtyId, selectTerminal } = useTerminalStore.getState()
       setTerminalPtyId('t1', 'pty-return-test')
       setTerminalPtyId('t2', 'pty-return-test-2')
 
-      // Switch to project 2
-      useProjectStore.setState({ activeProjectId: '2' })
+      // Switch to folder 2
+      useFolderStore.setState({ activeFolderId: '2' })
       useTerminalStore.setState({ activeTerminalId: 't3' })
 
-      // Switch back to project 1
-      useProjectStore.setState({ activeProjectId: '1' })
+      // Switch back to folder 1
+      useFolderStore.setState({ activeFolderId: '1' })
 
-      // Select a terminal from project 1
+      // Select a terminal from folder 1
       selectTerminal('t2')
 
       const { activeTerminalId, terminals } = useTerminalStore.getState()
@@ -777,18 +777,18 @@ describe('terminal-store', () => {
       expect(terminal?.ptyId).toBe('pty-return-test-2')
     })
 
-    it('should maintain separate terminal lists per project', () => {
+    it('should maintain separate terminal lists per folder', () => {
       const { terminals } = useTerminalStore.getState()
 
-      // Verify terminals are properly associated with their projects
-      const project1Ids = terminals.filter((t) => t.projectId === '1').map((t) => t.id)
-      const project2Ids = terminals.filter((t) => t.projectId === '2').map((t) => t.id)
+      // Verify terminals are properly associated with their folders
+      const folder1Ids = terminals.filter((t) => t.folderId === '1').map((t) => t.id)
+      const folder2Ids = terminals.filter((t) => t.folderId === '2').map((t) => t.id)
 
-      expect(project1Ids).toEqual(expect.arrayContaining(['t1', 't2']))
-      expect(project2Ids).toEqual(['t3'])
+      expect(folder1Ids).toEqual(expect.arrayContaining(['t1', 't2']))
+      expect(folder2Ids).toEqual(['t3'])
 
-      // No overlap between projects
-      const overlap = project1Ids.filter((id) => project2Ids.includes(id))
+      // No overlap between folders
+      const overlap = folder1Ids.filter((id) => folder2Ids.includes(id))
       expect(overlap).toHaveLength(0)
     })
   })

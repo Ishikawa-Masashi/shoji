@@ -23,20 +23,20 @@ vi.mock('@/lib/api', () => ({
   terminalApi: { spawn: mockTerminalSpawn }
 }))
 
-const mockProject = {
-  id: 'project-a',
-  path: '/projects/a',
+const mockFolder = {
+  id: 'folder-a',
+  path: '/folders/a',
   defaultShell: 'zsh',
   envVars: undefined
 }
 
-vi.mock('@/stores/project-store', () => ({
-  useActiveProject: () => mockProject,
-  useActiveProjectId: () => 'project-a'
+vi.mock('@/stores/folder-store', () => ({
+  useActiveFolder: () => mockFolder,
+  useActiveFolderId: () => 'folder-a'
 }))
 
 const mockTerminalStoreState = {
-  terminals: [] as Array<{ id: string; projectId: string }>
+  terminals: [] as Array<{ id: string; folderId: string }>
 }
 
 vi.mock('@/stores/terminal-store', () => ({
@@ -52,11 +52,11 @@ vi.mock('@/stores/terminal-panel-store', () => ({
     selector({ setActiveTab: mockSetActiveTab })
 }))
 
-const mockSettings = { defaultShell: 'bash', maxTerminalsPerProject: 10 }
+const mockSettings = { defaultShell: 'bash', maxTerminalsPerFolder: 10 }
 
 vi.mock('@/stores/app-settings-store', () => ({
   useDefaultShell: () => mockSettings.defaultShell,
-  useMaxTerminalsPerProject: () => mockSettings.maxTerminalsPerProject
+  useMaxTerminalsPerFolder: () => mockSettings.maxTerminalsPerFolder
 }))
 
 vi.mock('@/hooks/use-app-settings', () => ({
@@ -68,7 +68,7 @@ import { useCreatePanelTerminal } from './use-panel-terminal'
 beforeEach(() => {
   vi.clearAllMocks()
   mockTerminalStoreState.terminals = []
-  mockSettings.maxTerminalsPerProject = 10
+  mockSettings.maxTerminalsPerFolder = 10
   mockTerminalSpawn.mockResolvedValue({ success: true, data: { id: 'pty-1' } })
   mockAddTerminal.mockReturnValue({ id: 'terminal-1' })
   mockUpdatePanelVisibility.mockResolvedValue(undefined)
@@ -80,33 +80,33 @@ describe('useCreatePanelTerminal', () => {
 
     await result.current()
 
-    expect(mockTerminalSpawn).toHaveBeenCalledWith({ shell: 'zsh', cwd: '/projects/a' })
-    expect(mockAddTerminal).toHaveBeenCalledWith('Terminal 1', 'project-a', 'zsh', '/projects/a')
+    expect(mockTerminalSpawn).toHaveBeenCalledWith({ shell: 'zsh', cwd: '/folders/a' })
+    expect(mockAddTerminal).toHaveBeenCalledWith('Terminal 1', 'folder-a', 'zsh', '/folders/a')
     expect(mockSetTerminalPtyId).toHaveBeenCalledWith('terminal-1', 'pty-1')
-    expect(mockSetActiveTab).toHaveBeenCalledWith('project-a', 'terminal-1')
+    expect(mockSetActiveTab).toHaveBeenCalledWith('folder-a', 'terminal-1')
     expect(mockUpdatePanelVisibility).toHaveBeenCalledWith('terminalPanelVisible', true)
   })
 
-  it('uses the requested shell over the project default', async () => {
+  it('uses the requested shell over the folder default', async () => {
     const { result } = renderHook(() => useCreatePanelTerminal())
 
     await result.current('/bin/fish')
 
     expect(mockTerminalSpawn).toHaveBeenCalledWith({
       shell: '/bin/fish',
-      cwd: '/projects/a'
+      cwd: '/folders/a'
     })
   })
 
-  it('refuses to exceed the per-project terminal limit', async () => {
-    mockSettings.maxTerminalsPerProject = 1
-    mockTerminalStoreState.terminals = [{ id: 'existing', projectId: 'project-a' }]
+  it('refuses to exceed the per-folder terminal limit', async () => {
+    mockSettings.maxTerminalsPerFolder = 1
+    mockTerminalStoreState.terminals = [{ id: 'existing', folderId: 'folder-a' }]
 
     const { result } = renderHook(() => useCreatePanelTerminal())
     await result.current()
 
     expect(mockTerminalSpawn).not.toHaveBeenCalled()
-    expect(mockToastError).toHaveBeenCalledWith('Maximum 1 terminals per project')
+    expect(mockToastError).toHaveBeenCalledWith('Maximum 1 terminals per folder')
   })
 
   it('does not add a store record when the spawn fails', async () => {

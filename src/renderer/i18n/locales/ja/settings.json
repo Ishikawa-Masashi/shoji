@@ -7,7 +7,7 @@
   "title": "設定",
   "close": "閉じる",
   "scopes": {
-    "project": "プロジェクト",
+    "folder": "プロジェクト",
     "app": "アプリケーション"
   },
   "categories": {
@@ -18,14 +18,14 @@
     "terminalAppearance": "ターミナルの外観",
     "defaultShell": "既定のシェル",
     "terminalBehavior": "ターミナルの動作",
-    "projectDefaults": "新規プロジェクトの既定値",
+    "folderDefaults": "新規プロジェクトの既定値",
     "shortcuts": "キーボードショートカット",
     "updates": "アップデート",
     "reset": "設定のリセット",
     "agent": "エージェント"
   },
   "subtitle": {
-    "project": "対象:",
+    "folder": "対象:",
     "app": "すべてのプロジェクトに適用される設定"
   }
 }

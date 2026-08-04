@@ -28,7 +28,7 @@ vi.mock('./pages/WorkspaceDashboard', () => ({
   default: () => null
 }))
 
-vi.mock('./pages/ProjectSettings', () => ({
+vi.mock('./pages/FolderSettings', () => ({
   default: () => null
 }))
 
@@ -80,9 +80,9 @@ vi.mock('./hooks/use-keyboard-shortcuts', () => ({
   useKeyboardShortcutsLoader: () => undefined
 }))
 
-vi.mock('./hooks/use-projects-persistence', () => ({
-  useProjectsLoader: () => undefined,
-  useProjectsAutoSave: () => undefined
+vi.mock('./hooks/use-folders-persistence', () => ({
+  useFoldersLoader: () => undefined,
+  useFoldersAutoSave: () => undefined
 }))
 
 vi.mock('./hooks/use-menu-updater-listener', () => ({

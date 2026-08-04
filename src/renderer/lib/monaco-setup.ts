@@ -67,7 +67,7 @@ export function setupMonaco(): void {
     }
   }
 
-  // The editor opens files one at a time with no project graph behind them, so
+  // The editor opens files one at a time with no folder graph behind them, so
   // cross-file resolution would only produce phantom "cannot find module"
   // errors. Syntax errors are still reported.
   for (const defaults of [

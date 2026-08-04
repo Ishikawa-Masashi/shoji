@@ -7,7 +7,7 @@
  *
  * Usage:
  *   import { gitApi } from '@/lib/api'
- *   const result = await gitApi.getStatus(project.path)
+ *   const result = await gitApi.getStatus(folder.path)
  */
 
 import { createTauriGitApi } from './tauri-git-api'

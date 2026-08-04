@@ -2,10 +2,10 @@ import { filesystemApi } from '@/lib/api'
 import { useEditorStore } from '@/stores/editor-store'
 import { useWorkspaceStore } from '@/stores/workspace-store'
 
-/** Resolves relative terminal paths against the terminal cwd and active project root. */
+/** Resolves relative terminal paths against the terminal cwd and active folder root. */
 export interface FilePathResolutionContext {
   cwd?: string
-  projectRoot?: string
+  folderRoot?: string
 }
 
 /** The result of resolving a terminal path candidate to an openable file. */
@@ -206,7 +206,7 @@ function isPathWithinRoot(path: string, root: string): boolean {
 }
 
 function getAllowedRoots(context: FilePathResolutionContext): string[] {
-  const roots = [context.cwd, context.projectRoot]
+  const roots = [context.cwd, context.folderRoot]
     .map((value) => (value ? canonicalizeAbsolutePath(value) : null))
     .filter((value): value is string => Boolean(value))
 
@@ -282,7 +282,7 @@ export function extractPathCandidate(value: string): string {
   return stripLineColumnSuffix(trimWrappedPath(value))
 }
 
-/** Resolves a terminal path token to an existing file using terminal and project context. */
+/** Resolves a terminal path token to an existing file using terminal and folder context. */
 export async function resolveFilePathCandidate(
   rawCandidate: string,
   context: FilePathResolutionContext
@@ -340,7 +340,7 @@ function getErrorMessage(
 
   switch (reason) {
     case 'missing-context':
-      return `No project or working directory found; set a project/cwd to open paths: ${candidate}`
+      return `No folder or working directory found; set a folder/cwd to open paths: ${candidate}`
     case 'not-file':
       return `Path is a directory, not a file: ${candidate}`
     case 'not-found':

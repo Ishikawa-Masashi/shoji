@@ -8,13 +8,13 @@ import { RightSidebar } from "@/components/sidebar/RightSidebar";
 import { PaneRenderer } from "@/components/workspace/PaneRenderer";
 import { PaneDndProvider } from "@/hooks/use-pane-dnd";
 import { StatusBar } from "@/components/StatusBar";
-import { NewProjectModal } from "@/components/NewProjectModal";
+import { NewFolderModal } from "@/components/NewFolderModal";
 import { CreateSnapshotModal } from "@/components/CreateSnapshotModal";
 import { CommandPalette } from "@/components/CommandPalette";
 import { CommandHistoryModal } from "@/components/CommandHistoryModal";
 import { ConfirmDialog } from "@/components/ConfirmDialog";
 import { useSidebarView } from "@/hooks/use-sidebar-view";
-import { hasProjectPath } from "@/sidebar-views";
+import { hasFolderPath } from "@/sidebar-views";
 import { settingsPath } from "@/pages/settings/settings-categories";
 import type { SidebarViewId } from "@/types/settings";
 import {
@@ -23,12 +23,12 @@ import {
 	ResizableHandle,
 } from "@/components/ui/resizable";
 import {
-	useProjects,
-	useActiveProject,
-	useActiveProjectId,
-	useProjectActions,
-	useProjectsLoaded,
-} from "@/stores/project-store";
+	useFolders,
+	useActiveFolder,
+	useActiveFolderId,
+	useFolderActions,
+	useFoldersLoaded,
+} from "@/stores/folder-store";
 import {
 	useActiveTerminal,
 	useActiveTerminalId,
@@ -116,7 +116,7 @@ function getShortcutTargetContext(target: EventTarget | null): {
 export default function WorkspaceLayout(): React.JSX.Element {
 	const location = useLocation();
 	const navigate = useNavigate();
-	const [isNewProjectModalOpen, setIsNewProjectModalOpen] = useState(false);
+	const [isNewFolderModalOpen, setIsNewFolderModalOpen] = useState(false);
 	const [isCommandPaletteOpen, setIsCommandPaletteOpen] = useState(false);
 	const [isShortcutMenuOpen, setIsShortcutMenuOpen] = useState(false);
 	const [isCreateSnapshotModalOpen, setIsCreateSnapshotModalOpen] =
@@ -128,19 +128,19 @@ export default function WorkspaceLayout(): React.JSX.Element {
 	const [isAppCloseDialogOpen, setIsAppCloseDialogOpen] = useState(false);
 	const [appCloseDirtyCount, setAppCloseDirtyCount] = useState(0);
 
-	const isLoaded = useProjectsLoaded();
-	const projects = useProjects();
-	const activeProject = useActiveProject();
-	const activeProjectId = useActiveProjectId();
+	const isLoaded = useFoldersLoaded();
+	const folders = useFolders();
+	const activeFolder = useActiveFolder();
+	const activeFolderId = useActiveFolderId();
 	const {
-		selectProject,
-		addProject,
-		updateProject,
-		deleteProject,
-		archiveProject,
-		restoreProject,
-		reorderProjects,
-	} = useProjectActions();
+		selectFolder,
+		addFolder,
+		updateFolder,
+		deleteFolder,
+		archiveFolder,
+		restoreFolder,
+		reorderFolders,
+	} = useFolderActions();
 
 	const activeTerminal = useActiveTerminal();
 	const activeTerminalId = useActiveTerminalId();
@@ -155,10 +155,10 @@ export default function WorkspaceLayout(): React.JSX.Element {
 		selectView: selectSidebarView,
 		toggleSidebar,
 	} = useSidebarView();
-	// Tool views are scoped to a directory on disk, so a project without a path
+	// Tool views are scoped to a directory on disk, so a folder without a path
 	// shows no sidebar — the activity bar must not claim otherwise.
 	const isSidebarShowing =
-		isSidebarVisible && !!activeProject && hasProjectPath(activeProject);
+		isSidebarVisible && !!activeFolder && hasFolderPath(activeFolder);
 	const isRightSidebarVisible = useAppSettings().rightSidebarVisible;
 	const isTerminalPanelVisible = useTerminalPanelVisible();
 	const terminalPanelHeight = useTerminalPanelStore((state) => state.height);
@@ -207,48 +207,48 @@ export default function WorkspaceLayout(): React.JSX.Element {
 		const pane = findPaneById(paneRoot, fullscreenPaneId);
 		return pane?.type === "leaf" ? pane : null;
 	}, [fullscreenPaneId, paneRoot]);
-	const prevProjectIdRef = useRef<string>("");
+	const prevFolderIdRef = useRef<string>("");
 	const watchedRootPathRef = useRef<string | null>(null);
-	const projectSwitchRequestIdRef = useRef(0);
+	const folderSwitchRequestIdRef = useRef(0);
 
 	// File watcher hook
 	useFileWatcher();
 
-	// Sync file explorer root path and register project root watcher when project changes
+	// Sync file explorer root path and register folder root watcher when folder changes
 	useEffect(() => {
-		const nextRootPathCandidate = activeProject?.path;
+		const nextRootPathCandidate = activeFolder?.path;
 		if (
-			!activeProject ||
+			!activeFolder ||
 			typeof nextRootPathCandidate !== "string" ||
 			nextRootPathCandidate === ""
 		) {
-			// Project removed or has no path — clear explorer root and unwatch
+			// Folder removed or has no path — clear explorer root and unwatch
 			useFileExplorerStore.getState().setRootPath("");
 			if (watchedRootPathRef.current) {
 				filesystemApi.unwatchDirectory(watchedRootPathRef.current);
 				watchedRootPathRef.current = null;
 			}
-			prevProjectIdRef.current = activeProjectId;
+			prevFolderIdRef.current = activeFolderId;
 			return;
 		}
-		if (activeProjectId === prevProjectIdRef.current) {
+		if (activeFolderId === prevFolderIdRef.current) {
 			return;
 		}
 
 		const nextRootPath = nextRootPathCandidate;
 
-		const switchRequestId = ++projectSwitchRequestIdRef.current;
+		const switchRequestId = ++folderSwitchRequestIdRef.current;
 		const previousWatchedRoot = watchedRootPathRef.current;
 
 		let cancelled = false;
 
-		async function applyProjectSwitch(): Promise<void> {
+		async function applyFolderSwitch(): Promise<void> {
 			try {
 				const watchResult = await filesystemApi.watchDirectory(nextRootPath);
 
 				if (
 					cancelled ||
-					switchRequestId !== projectSwitchRequestIdRef.current
+					switchRequestId !== folderSwitchRequestIdRef.current
 				) {
 					filesystemApi.unwatchDirectory(nextRootPath);
 					return;
@@ -270,11 +270,11 @@ export default function WorkspaceLayout(): React.JSX.Element {
 				}
 
 				watchedRootPathRef.current = nextRootPath;
-				prevProjectIdRef.current = activeProjectId;
+				prevFolderIdRef.current = activeFolderId;
 			} catch (error) {
 				if (
 					cancelled ||
-					switchRequestId !== projectSwitchRequestIdRef.current
+					switchRequestId !== folderSwitchRequestIdRef.current
 				) {
 					return;
 				}
@@ -282,7 +282,7 @@ export default function WorkspaceLayout(): React.JSX.Element {
 				const message =
 					error instanceof Error
 						? error.message
-						: "Failed to watch project directory";
+						: "Failed to watch folder directory";
 				useFileExplorerStore.getState().setRootPath(nextRootPath);
 				useFileExplorerStore.getState().setRootLoadError({
 					message,
@@ -291,17 +291,17 @@ export default function WorkspaceLayout(): React.JSX.Element {
 			}
 		}
 
-		void applyProjectSwitch();
+		void applyFolderSwitch();
 
 		return () => {
 			cancelled = true;
 		};
-		// eslint-disable-next-line react-hooks/exhaustive-deps -- activeProject?.path covers the only property used
-	}, [activeProject?.path, activeProjectId]);
+		// eslint-disable-next-line react-hooks/exhaustive-deps -- activeFolder?.path covers the only property used
+	}, [activeFolder?.path, activeFolderId]);
 
 	// Editor state persistence
-	useEditorPersistence(activeProjectId);
-	useAgentPersistence(activeProjectId);
+	useEditorPersistence(activeFolderId);
+	useAgentPersistence(activeFolderId);
 
 	useEffect(() => {
 		return () => {
@@ -377,14 +377,14 @@ export default function WorkspaceLayout(): React.JSX.Element {
 		});
 	}, [closeAppWithPersistenceFlush]);
 
-	// Load snapshots when project changes
+	// Load snapshots when folder changes
 	useSnapshotLoader();
 	// Load recent commands for command palette
 	useRecentCommandsLoader();
-	// Load command history for current project
-	useCommandHistoryLoader(activeProjectId);
+	// Load command history for current folder
+	useCommandHistoryLoader(activeFolderId);
 	const addCommand = useAddCommand();
-	const commandHistory = useCommandHistory(activeProjectId);
+	const commandHistory = useCommandHistory(activeFolderId);
 	const allCommandHistory = useAllCommandHistory();
 	const createSnapshot = useCreateSnapshot();
 
@@ -402,7 +402,7 @@ export default function WorkspaceLayout(): React.JSX.Element {
 
 	// Both land on the one settings screen, differing only in which category it
 	// opens on — the scope is now a section of a single page.
-	const handleOpenProjectSettings = useCallback(() => {
+	const handleOpenFolderSettings = useCallback(() => {
 		setIsCommandPaletteOpen(false);
 		navigate(settingsPath("general"));
 	}, [navigate]);
@@ -445,7 +445,7 @@ export default function WorkspaceLayout(): React.JSX.Element {
 		[getActiveKey],
 	);
 
-	const getProjectShortcutLabel = useCallback((index: number): string | undefined => {
+	const getFolderShortcutLabel = useCallback((index: number): string | undefined => {
 		if (index < 0 || index > 8) return undefined;
 		return formatKeyForDisplay(`ctrl+${index + 1}`);
 	}, []);
@@ -482,10 +482,10 @@ export default function WorkspaceLayout(): React.JSX.Element {
 
 	const handleOpenFiler = useCallback(() => {
 		setIsCommandPaletteOpen(false);
-		if (activeProjectId) {
-			useWorkspaceStore.getState().addFilerTab(activeProjectId);
+		if (activeFolderId) {
+			useWorkspaceStore.getState().addFilerTab(activeFolderId);
 		}
-	}, [activeProjectId]);
+	}, [activeFolderId]);
 
 	const handleNewBrowserTab = useCallback((paneId?: string) => {
 		const resolvedPaneId = paneId ?? useWorkspaceStore.getState().activePaneId;
@@ -663,7 +663,7 @@ export default function WorkspaceLayout(): React.JSX.Element {
 				case "commandHistory":
 					e.preventDefault();
 					e.stopPropagation();
-					if (activeProjectId) {
+					if (activeFolderId) {
 						if (document.activeElement instanceof HTMLElement) {
 							document.activeElement.blur();
 						}
@@ -671,13 +671,13 @@ export default function WorkspaceLayout(): React.JSX.Element {
 					}
 					return;
 
-				case "newProject":
+				case "newFolder":
 					e.preventDefault();
 					e.stopPropagation();
 					if (document.activeElement instanceof HTMLElement) {
 						document.activeElement.blur();
 					}
-					setIsNewProjectModalOpen(true);
+					setIsNewFolderModalOpen(true);
 					return;
 
 				// Opens in the terminal dock, workspace only
@@ -763,7 +763,7 @@ export default function WorkspaceLayout(): React.JSX.Element {
 				return;
 			}
 
-			// Project switching is positional rather than a registered shortcut.
+			// Folder switching is positional rather than a registered shortcut.
 			if (
 				(e.metaKey || e.ctrlKey) &&
 				!e.shiftKey &&
@@ -772,7 +772,7 @@ export default function WorkspaceLayout(): React.JSX.Element {
 			) {
 				e.preventDefault();
 				const index = parseInt(e.key) - 1;
-				if (projects[index]) selectProject(projects[index].id);
+				if (folders[index]) selectFolder(folders[index].id);
 				return;
 			}
 		};
@@ -780,9 +780,9 @@ export default function WorkspaceLayout(): React.JSX.Element {
 		window.addEventListener("keydown", handleKeyDown);
 		return () => window.removeEventListener("keydown", handleKeyDown);
 	}, [
-		projects,
-		selectProject,
-		activeProjectId,
+		folders,
+		selectFolder,
+		activeFolderId,
 		activeTerminalId,
 		shortcuts,
 		fontSize,
@@ -930,10 +930,10 @@ export default function WorkspaceLayout(): React.JSX.Element {
 	);
 
 	const handleClearCommandHistory = useCallback(async () => {
-		if (!activeProjectId) return;
+		if (!activeFolderId) return;
 		// Persist empty array first, then clear in-memory on success
 		const result = await persistenceApi.write(
-			`projects/${activeProjectId}/command-history`,
+			`folders/${activeFolderId}/command-history`,
 			[],
 		);
 		if (!result.success) {
@@ -942,10 +942,10 @@ export default function WorkspaceLayout(): React.JSX.Element {
 		}
 		// Only clear in-memory state after successful persistence
 		const { clearHistory } = useCommandHistoryStore.getState();
-		clearHistory(activeProjectId);
-	}, [activeProjectId]);
+		clearHistory(activeFolderId);
+	}, [activeFolderId]);
 
-	// Show loading state while projects are being loaded
+	// Show loading state while folders are being loaded
 	if (!isLoaded) {
 		return (
 			<div className="h-screen flex flex-col overflow-hidden bg-background">
@@ -987,19 +987,19 @@ export default function WorkspaceLayout(): React.JSX.Element {
 
 				<PaneDndProvider>
 					<div className="flex-1 flex min-h-0 h-full gap-0 overflow-hidden min-w-0">
-						{/* The one sidebar: projects on top, the active tool view below */}
-						{isSidebarShowing && hasProjectPath(activeProject) && (
+						{/* The one sidebar: folders on top, the active tool view below */}
+						{isSidebarShowing && hasFolderPath(activeFolder) && (
 								<SidebarShell
 									view={activeSidebarView}
-									project={activeProject}
-									onNewProject={() => setIsNewProjectModalOpen(true)}
+									folder={activeFolder}
+									onNewFolder={() => setIsNewFolderModalOpen(true)}
 								/>
 							)}
 
 						{/* Main Content Area */}
 						<main className="flex-1 flex flex-col min-w-0 rounded-xl bg-card overflow-hidden">
-							{projects.length === 0 ? (
-								/* No Projects Empty State */
+							{folders.length === 0 ? (
+								/* No Folders Empty State */
 								<div className="flex-1 flex flex-col items-center justify-center bg-background px-6 rounded-xl">
 									<motion.div
 										initial={{ opacity: 0, scale: 0.9 }}
@@ -1011,17 +1011,17 @@ export default function WorkspaceLayout(): React.JSX.Element {
 											<FolderKanban className="w-24 h-24 text-muted-foreground/50" />
 										</div>
 										<h2 className="text-xl font-semibold text-foreground mb-2">
-											No Projects Yet
+											No Folders Yet
 										</h2>
 										<p className="text-muted-foreground text-sm mb-6 leading-relaxed">
-											Create your first project to organize your terminals,
+											Create your first folder to organize your terminals,
 											snapshots, and commands
 										</p>
 										<button
-											onClick={() => setIsNewProjectModalOpen(true)}
+											onClick={() => setIsNewFolderModalOpen(true)}
 											className="px-6 py-2.5 bg-primary text-primary-foreground rounded-xl hover:bg-primary/90 transition-colors text-sm font-medium shadow-sm hover:shadow"
 										>
-											Create Your First Project
+											Create Your First Folder
 										</button>
 									</motion.div>
 								</div>
@@ -1068,7 +1068,7 @@ export default function WorkspaceLayout(): React.JSX.Element {
 									)}
 
 									{/* Status Bar */}
-									<StatusBar project={activeProject} />
+									<StatusBar folder={activeFolder} />
 								</>
 							)}
 						</main>
@@ -1094,29 +1094,29 @@ export default function WorkspaceLayout(): React.JSX.Element {
 			</div>
 
 			{/* Modals */}
-			<NewProjectModal
-				isOpen={isNewProjectModalOpen}
-				onClose={() => setIsNewProjectModalOpen(false)}
-				onCreateProject={addProject}
+			<NewFolderModal
+				isOpen={isNewFolderModalOpen}
+				onClose={() => setIsNewFolderModalOpen(false)}
+				onCreateFolder={addFolder}
 			/>
 
 			<CommandPalette
 				isOpen={isCommandPaletteOpen}
 				onClose={() => setIsCommandPaletteOpen(false)}
-				projects={projects}
-				onSwitchProject={selectProject}
+				folders={folders}
+				onSwitchFolder={selectFolder}
 				onAddTerminal={() => void createPanelTerminal()}
 				onNewBrowserTab={handleNewBrowserTab}
-				onOpenFiler={activeProjectId ? handleOpenFiler : undefined}
+				onOpenFiler={activeFolderId ? handleOpenFiler : undefined}
 				onOpenAgent={handleOpenAgent}
 				onOpenAgentTab={handleOpenAgentTab}
 				onSaveSnapshot={handleOpenSnapshotModal}
-				onOpenProjectSettings={handleOpenProjectSettings}
+				onOpenFolderSettings={handleOpenFolderSettings}
 				onOpenAppPreferences={handleOpenAppPreferences}
-				onOpenCommandHistory={activeProjectId ? handleOpenCommandHistory : undefined}
+				onOpenCommandHistory={activeFolderId ? handleOpenCommandHistory : undefined}
 				onOpenShortcutMenu={handleOpenShortcutMenu}
 				getShortcutLabel={getShortcutLabel}
-				getProjectShortcutLabel={getProjectShortcutLabel}
+				getFolderShortcutLabel={getFolderShortcutLabel}
 			/>
 
 			<CreateSnapshotModal

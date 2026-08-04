@@ -1,13 +1,13 @@
 import { useEffect, useRef } from 'react'
-import type { ProjectColor } from '@/types/project'
+import type { FolderColor } from '@/types/folder'
 import { availableColors, getColorClasses } from '@/lib/colors'
 import { cn } from '@/lib/utils'
 
 interface ColorPickerPopoverProps {
   x: number
   y: number
-  currentColor: ProjectColor
-  onSelectColor: (color: ProjectColor) => void
+  currentColor: FolderColor
+  onSelectColor: (color: FolderColor) => void
   onClose: () => void
 }
 

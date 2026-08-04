@@ -28,7 +28,7 @@ export interface GitState {
 
   /** Working tree root, or null before the first successful load. */
   rootPath: string | null
-  /** False when the active project is not inside a git working tree. */
+  /** False when the active folder is not inside a git working tree. */
   isRepository: boolean
   head: GitHead | null
   files: GitFileStatus[]
@@ -49,17 +49,17 @@ export interface GitState {
   committing: boolean
   error: string | null
 
-  refresh: (projectPath: string) => Promise<void>
+  refresh: (folderPath: string) => Promise<void>
   setActiveTab: (tab: GitTab) => void
   select: (selection: GitSelection | null) => void
-  stage: (projectPath: string, filePath: string) => Promise<void>
-  unstage: (projectPath: string, filePath: string) => Promise<void>
-  discard: (projectPath: string, filePath: string) => Promise<void>
-  stageAll: (projectPath: string) => Promise<void>
-  unstageAll: (projectPath: string) => Promise<void>
-  commit: (projectPath: string, message: string, amend: boolean) => Promise<boolean>
-  loadCommits: (projectPath: string, limit?: number) => Promise<void>
-  selectCommit: (projectPath: string, commitId: string | null) => Promise<void>
+  stage: (folderPath: string, filePath: string) => Promise<void>
+  unstage: (folderPath: string, filePath: string) => Promise<void>
+  discard: (folderPath: string, filePath: string) => Promise<void>
+  stageAll: (folderPath: string) => Promise<void>
+  unstageAll: (folderPath: string) => Promise<void>
+  commit: (folderPath: string, message: string, amend: boolean) => Promise<boolean>
+  loadCommits: (folderPath: string, limit?: number) => Promise<void>
+  selectCommit: (folderPath: string, commitId: string | null) => Promise<void>
   reset: () => void
 }
 
@@ -108,7 +108,7 @@ export const useGitStore = create<GitState>((set, get) => {
    * refreshing afterwards so the two lists reflect the new index state.
    */
   async function mutate(
-    projectPath: string,
+    folderPath: string,
     paths: string[],
     run: () => Promise<{ success: boolean; error?: string }>
   ): Promise<void> {
@@ -121,7 +121,7 @@ export const useGitStore = create<GitState>((set, get) => {
         set({ error: result.error ?? 'Git operation failed' })
         return
       }
-      await get().refresh(projectPath)
+      await get().refresh(folderPath)
     } finally {
       set((state) => ({
         pendingPaths: state.pendingPaths.filter((path) => !paths.includes(path))
@@ -140,11 +140,11 @@ export const useGitStore = create<GitState>((set, get) => {
     ...INITIAL_STATE,
 
 
-    refresh: async (projectPath: string): Promise<void> => {
+    refresh: async (folderPath: string): Promise<void> => {
       set({ loading: true })
       let result: IpcResult<GitRepoStatus>
       try {
-        result = await gitApi.getStatus(projectPath)
+        result = await gitApi.getStatus(folderPath)
       } catch (error) {
         set({
           loading: false,
@@ -154,7 +154,7 @@ export const useGitStore = create<GitState>((set, get) => {
       }
 
       if (!result.success) {
-        // A project outside a working tree is a state, not an error to report
+        // A folder outside a working tree is a state, not an error to report
         const notARepository = result.code === GitErrorCodes.NOT_A_REPOSITORY
         set({
           ...INITIAL_STATE,
@@ -190,38 +190,38 @@ export const useGitStore = create<GitState>((set, get) => {
       set({ selection })
     },
 
-    stage: (projectPath: string, filePath: string): Promise<void> =>
-      mutate(projectPath, [filePath], () => gitApi.stageFiles(projectPath, [filePath])),
+    stage: (folderPath: string, filePath: string): Promise<void> =>
+      mutate(folderPath, [filePath], () => gitApi.stageFiles(folderPath, [filePath])),
 
-    unstage: (projectPath: string, filePath: string): Promise<void> =>
-      mutate(projectPath, [filePath], () => gitApi.unstageFiles(projectPath, [filePath])),
+    unstage: (folderPath: string, filePath: string): Promise<void> =>
+      mutate(folderPath, [filePath], () => gitApi.unstageFiles(folderPath, [filePath])),
 
-    discard: (projectPath: string, filePath: string): Promise<void> =>
-      mutate(projectPath, [filePath], () => gitApi.discardFile(projectPath, filePath)),
+    discard: (folderPath: string, filePath: string): Promise<void> =>
+      mutate(folderPath, [filePath], () => gitApi.discardFile(folderPath, filePath)),
 
-    stageAll: (projectPath: string): Promise<void> => {
+    stageAll: (folderPath: string): Promise<void> => {
       const paths = pathsOnSide(false)
-      return mutate(projectPath, paths, () => gitApi.stageFiles(projectPath, paths))
+      return mutate(folderPath, paths, () => gitApi.stageFiles(folderPath, paths))
     },
 
-    unstageAll: (projectPath: string): Promise<void> => {
+    unstageAll: (folderPath: string): Promise<void> => {
       const paths = pathsOnSide(true)
-      return mutate(projectPath, paths, () => gitApi.unstageFiles(projectPath, paths))
+      return mutate(folderPath, paths, () => gitApi.unstageFiles(folderPath, paths))
     },
 
     /** Resolves true when the commit was created. */
-    commit: async (projectPath: string, message: string, amend: boolean): Promise<boolean> => {
+    commit: async (folderPath: string, message: string, amend: boolean): Promise<boolean> => {
       set({ committing: true, error: null })
       try {
-        const result = await gitApi.commit(projectPath, message, amend)
+        const result = await gitApi.commit(folderPath, message, amend)
         if (!result.success) {
           set({ error: result.error })
           return false
         }
-        await get().refresh(projectPath)
+        await get().refresh(folderPath)
         // Keep the history tab honest about the commit that just landed
         if (get().commits.length > 0) {
-          await get().loadCommits(projectPath, get().commits.length)
+          await get().loadCommits(folderPath, get().commits.length)
         }
         return true
       } finally {
@@ -229,9 +229,9 @@ export const useGitStore = create<GitState>((set, get) => {
       }
     },
 
-    loadCommits: async (projectPath: string, limit = COMMIT_PAGE_SIZE): Promise<void> => {
+    loadCommits: async (folderPath: string, limit = COMMIT_PAGE_SIZE): Promise<void> => {
       set({ loading: true })
-      const result = await gitApi.getCommits(projectPath, limit)
+      const result = await gitApi.getCommits(folderPath, limit)
       if (!result.success) {
         set({ loading: false, error: result.error })
         return
@@ -245,11 +245,11 @@ export const useGitStore = create<GitState>((set, get) => {
       })
     },
 
-    selectCommit: async (projectPath: string, commitId: string | null): Promise<void> => {
+    selectCommit: async (folderPath: string, commitId: string | null): Promise<void> => {
       set({ selectedCommitId: commitId, commitFiles: null })
       if (!commitId) return
 
-      const result = await gitApi.getCommitDiff(projectPath, commitId)
+      const result = await gitApi.getCommitDiff(folderPath, commitId)
       // Ignore a response for a commit the user has already navigated away from
       if (get().selectedCommitId !== commitId) return
       set(

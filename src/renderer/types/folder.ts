@@ -5,7 +5,7 @@ import type { GitStatus } from '@shared/types/ipc.types'
 // Re-export for convenience
 export type { GitStatus }
 
-export type ProjectColor =
+export type FolderColor =
   | 'blue'
   | 'purple'
   | 'green'
@@ -16,10 +16,10 @@ export type ProjectColor =
   | 'orange'
   | 'gray'
 
-export interface Project {
+export interface Folder {
   id: string
   name: string
-  color: ProjectColor
+  color: FolderColor
   path?: string
   isActive?: boolean
   isArchived?: boolean
@@ -35,7 +35,7 @@ export interface Terminal {
   id: string
   ptyId?: string
   name: string
-  projectId: string
+  folderId: string
   shell: string
   cwd?: string
   gitBranch?: string | null
@@ -63,7 +63,7 @@ export interface TerminalLine {
 
 export interface Snapshot {
   id: string
-  projectId: string
+  folderId: string
   name: string
   description?: string
   createdAt: Date

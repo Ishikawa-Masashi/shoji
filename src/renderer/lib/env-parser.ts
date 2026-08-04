@@ -1,4 +1,4 @@
-import type { EnvVariable } from '@/types/project'
+import type { EnvVariable } from '@/types/folder'
 
 /**
  * Result of parsing a .env file
@@ -107,26 +107,26 @@ export function mergeEnvVars(
 }
 
 /**
- * Result of resolving project env vars for spawn
+ * Result of resolving folder env vars for spawn
  */
 export interface ResolvedEnvResult {
   /** Resolved environment map for spawn */
   env: Record<string, string>
-  /** Whether any project env vars were applied */
-  hasProjectEnv: boolean
+  /** Whether any folder env vars were applied */
+  hasFolderEnv: boolean
 }
 
 /**
- * Resolve project environment variables for terminal spawn.
+ * Resolve folder environment variables for terminal spawn.
  *
  * Expands variable references against inherited system/process environment only.
- * Does NOT expand against other project-defined vars.
+ * Does NOT expand against other folder-defined vars.
  *
  * Supported reference formats:
  * - Unix: $VAR, ${VAR}
  * - Windows: %VAR%
  *
- * @param projectEnvVars - Project's saved environment variables
+ * @param folderEnvVars - Folder's saved environment variables
  * @param inheritedEnv - Inherited system/process environment. IMPORTANT: In the renderer
  *   context, this should be fetched from the backend via a system API. Passing an empty
  *   object will cause $VAR references to resolve to empty strings. TODO: Add a system
@@ -134,16 +134,16 @@ export interface ResolvedEnvResult {
  * @returns Resolved environment map and metadata
  */
 export function resolveEnvForSpawn(
-  projectEnvVars: EnvVariable[] | undefined,
+  folderEnvVars: EnvVariable[] | undefined,
   inheritedEnv: Record<string, string>
 ): ResolvedEnvResult {
-  if (!projectEnvVars || projectEnvVars.length === 0) {
-    return { env: {}, hasProjectEnv: false }
+  if (!folderEnvVars || folderEnvVars.length === 0) {
+    return { env: {}, hasFolderEnv: false }
   }
 
   const resolved: Record<string, string> = {}
 
-  for (const envVar of projectEnvVars) {
+  for (const envVar of folderEnvVars) {
     if (!envVar.key || envVar.key.trim() === '') {
       continue
     }
@@ -155,7 +155,7 @@ export function resolveEnvForSpawn(
 
   return {
     env: resolved,
-    hasProjectEnv: Object.keys(resolved).length > 0
+    hasFolderEnv: Object.keys(resolved).length > 0
   }
 }
 

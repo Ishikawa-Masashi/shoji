@@ -8,7 +8,7 @@ import type { GitFileStatus } from '@shared/types/git.types'
 
 interface GitChangesViewProps {
   /** Any path inside the working tree — the backend discovers the repo from it */
-  projectPath: string
+  folderPath: string
 }
 
 interface SectionProps {
@@ -59,7 +59,7 @@ function Section({
   )
 }
 
-export function GitChangesView({ projectPath }: GitChangesViewProps): React.JSX.Element {
+export function GitChangesView({ folderPath }: GitChangesViewProps): React.JSX.Element {
   const { t } = useTranslation('git')
   const staged = useGitStaged()
   const unstaged = useGitUnstaged()
@@ -72,12 +72,12 @@ export function GitChangesView({ projectPath }: GitChangesViewProps): React.JSX.
   const [amend, setAmend] = useState(false)
 
   const handleCommit = useCallback(async (): Promise<void> => {
-    const didCommit = await commit(projectPath, message, amend)
+    const didCommit = await commit(folderPath, message, amend)
     if (didCommit) {
       setMessage('')
       setAmend(false)
     }
-  }, [amend, commit, message, projectPath])
+  }, [amend, commit, message, folderPath])
 
   const renderRow = (file: GitFileStatus): React.JSX.Element => (
     <GitFileRow
@@ -90,15 +90,15 @@ export function GitChangesView({ projectPath }: GitChangesViewProps): React.JSX.
         // Single click previews in the editor area; the next one replaces it
         useWorkspaceStore
           .getState()
-          .addDiffTab(projectPath, file.path, file.staged, { preview: true })
+          .addDiffTab(folderPath, file.path, file.staged, { preview: true })
       }}
       onOpenDiff={() =>
-        useWorkspaceStore.getState().addDiffTab(projectPath, file.path, file.staged)
+        useWorkspaceStore.getState().addDiffTab(folderPath, file.path, file.staged)
       }
       onToggleStage={() =>
-        void (file.staged ? unstage(projectPath, file.path) : stage(projectPath, file.path))
+        void (file.staged ? unstage(folderPath, file.path) : stage(folderPath, file.path))
       }
-      onDiscard={file.staged ? undefined : () => void discard(projectPath, file.path)}
+      onDiscard={file.staged ? undefined : () => void discard(folderPath, file.path)}
     />
   )
 
@@ -156,7 +156,7 @@ export function GitChangesView({ projectPath }: GitChangesViewProps): React.JSX.
                 files={staged}
                 actionLabel={t('actions.unstageAll')}
                 actionIcon={<Minus size={11} />}
-                onAction={() => void unstageAll(projectPath)}
+                onAction={() => void unstageAll(folderPath)}
               >
                 {staged.map(renderRow)}
               </Section>
@@ -167,7 +167,7 @@ export function GitChangesView({ projectPath }: GitChangesViewProps): React.JSX.
                 files={unstaged}
                 actionLabel={t('actions.stageAll')}
                 actionIcon={<Plus size={11} />}
-                onAction={() => void stageAll(projectPath)}
+                onAction={() => void stageAll(folderPath)}
               >
                 {unstaged.map(renderRow)}
               </Section>

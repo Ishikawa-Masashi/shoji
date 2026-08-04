@@ -29,7 +29,7 @@ import { useSyncLanguage } from './hooks/use-language'
 // See _bmad-output/implementation-artifacts/spec-gh133-xterm-6-1-upgrade-memory-leak-fix.md.
 
 import { useKeyboardShortcutsLoader } from './hooks/use-keyboard-shortcuts'
-import { useProjectsLoader, useProjectsAutoSave } from './hooks/use-projects-persistence'
+import { useFoldersLoader, useFoldersAutoSave } from './hooks/use-folders-persistence'
 import { useMenuUpdaterListener } from './hooks/use-menu-updater-listener'
 import { useUpdateCheck } from './hooks/use-updater'
 import { useUpdateToast } from './components/UpdateAvailableToast'
@@ -89,8 +89,8 @@ function AppEffects(): null {
   useAppSettingsLoader()
   useSyncLanguage()
   useKeyboardShortcutsLoader()
-  useProjectsLoader()
-  useProjectsAutoSave()
+  useFoldersLoader()
+  useFoldersAutoSave()
   useMenuUpdaterListener()
   useUpdateCheck()
   useUpdateToast()

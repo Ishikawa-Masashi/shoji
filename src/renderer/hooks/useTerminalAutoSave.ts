@@ -1,8 +1,8 @@
 import { useEffect, useRef } from 'react'
 import { useTerminalStore } from '../stores/terminal-store'
 import { persistenceApi } from '@/lib/api'
-import { useProjectStore } from '../stores/project-store'
-import type { Terminal } from '@/types/project'
+import { useFolderStore } from '../stores/folder-store'
+import type { Terminal } from '@/types/folder'
 import type {
   PersistedTerminal,
   PersistedTerminalLayout
@@ -75,33 +75,33 @@ function toPersistedTerminalSnapshot(terminal: Terminal): PersistedTerminalSnaps
 
 export interface SaveTerminalLayoutOptions {
   correlationId?: string
-  reason?: 'project-switch' | 'manual-save' | 'auto-save'
-  targetProjectId?: string
+  reason?: 'folder-switch' | 'manual-save' | 'auto-save'
+  targetFolderId?: string
 }
 
-const terminalRestoreProjectsInProgress = new Map<string, string>()
+const terminalRestoreFoldersInProgress = new Map<string, string>()
 
 export function setTerminalRestoreInProgress(
-  projectId: string,
+  folderId: string,
   isRestoring: boolean,
   ownerId: string
 ): void {
-  if (!projectId || !ownerId) {
+  if (!folderId || !ownerId) {
     return
   }
 
   if (isRestoring) {
-    terminalRestoreProjectsInProgress.set(projectId, ownerId)
+    terminalRestoreFoldersInProgress.set(folderId, ownerId)
     return
   }
 
-  if (terminalRestoreProjectsInProgress.get(projectId) === ownerId) {
-    terminalRestoreProjectsInProgress.delete(projectId)
+  if (terminalRestoreFoldersInProgress.get(folderId) === ownerId) {
+    terminalRestoreFoldersInProgress.delete(folderId)
   }
 }
 
 export function isTerminalRestoreInProgress(): boolean {
-  return terminalRestoreProjectsInProgress.size > 0
+  return terminalRestoreFoldersInProgress.size > 0
 }
 
 /**
@@ -122,35 +122,35 @@ export function syncScrollbackToStore(terminals: PersistedTerminal[]): void {
  * Serialize terminal store state for persistence
  * Includes scrollback extraction from terminal registry
  */
-export function serializeTerminalsForProject(
+export function serializeTerminalsForFolder(
   terminals: Terminal[],
-  projectId: string,
+  folderId: string,
   activeTerminalId: string
 ): PersistedTerminalLayout {
-  const projectTerminals = terminals.filter((t) => t.projectId === projectId)
+  const folderTerminals = terminals.filter((t) => t.folderId === folderId)
 
-  const terminalSnapshots = projectTerminals.map((terminal) =>
+  const terminalSnapshots = folderTerminals.map((terminal) =>
     toPersistedTerminalSnapshot(terminal)
   )
 
   return {
-    activeTerminalId: projectTerminals.find((t) => t.id === activeTerminalId)?.id ?? null,
+    activeTerminalId: folderTerminals.find((t) => t.id === activeTerminalId)?.id ?? null,
     terminals: terminalSnapshots.map(({ persistedTerminal }) => persistedTerminal),
     updatedAt: new Date().toISOString()
   }
 }
 
 /**
- * Hook to auto-save terminal layout for the active project
+ * Hook to auto-save terminal layout for the active folder
  * Subscribes to terminal store changes and triggers debounced writes
  */
 export function useTerminalAutoSave(): void {
   const hasInitialized = useRef(false)
-  const activeProjectIdRef = useRef<string>('')
-  const activeProjectId = useProjectStore((state) => state.activeProjectId)
+  const activeFolderIdRef = useRef<string>('')
+  const activeFolderId = useFolderStore((state) => state.activeFolderId)
 
-  // Keep ref in sync with current activeProjectId
-  activeProjectIdRef.current = activeProjectId
+  // Keep ref in sync with current activeFolderId
+  activeFolderIdRef.current = activeFolderId
 
   useEffect(() => {
     // Subscribe to terminal store changes
@@ -181,7 +181,7 @@ export function useTerminalAutoSave(): void {
               t.name !== prev.name ||
               t.shell !== prev.shell ||
               t.cwd !== prev.cwd ||
-              t.projectId !== prev.projectId ||
+              t.folderId !== prev.folderId ||
               t.isAppHidden !== prev.isAppHidden ||
               t.appHiddenSince !== prev.appHiddenSince
             )
@@ -196,26 +196,26 @@ export function useTerminalAutoSave(): void {
         return
       }
 
-      // Only save if we have an active project (use ref to avoid stale closure)
-      const projectId = activeProjectIdRef.current
-      if (!projectId) {
+      // Only save if we have an active folder (use ref to avoid stale closure)
+      const folderId = activeFolderIdRef.current
+      if (!folderId) {
         return
       }
 
-      const layout = serializeTerminalsForProject(
+      const layout = serializeTerminalsForFolder(
         state.terminals,
-        projectId,
+        folderId,
         state.activeTerminalId
       )
 
       // Sync layout.terminals scrollback to the in-memory store's pendingScrollback.
-      // This ensures extractScrollback() values survive xterm disposal during project switches,
+      // This ensures extractScrollback() values survive xterm disposal during folder switches,
       // preserving scrollback in memory so it can be restored when switching back.
       syncScrollbackToStore(layout.terminals)
 
       // Use debounced write via API
       persistenceApi
-        .writeDebounced(PersistenceKeys.terminals(projectId), layout)
+        .writeDebounced(PersistenceKeys.terminals(folderId), layout)
         .catch((err: unknown) => {
           console.error('Failed to auto-save terminal layout:', err)
         })
@@ -228,21 +228,21 @@ export function useTerminalAutoSave(): void {
 }
 
 /**
- * Load persisted terminals for a project
+ * Load persisted terminals for a folder
  * Returns null if no persisted data exists
  */
 export async function loadPersistedTerminals(
-  projectId: string
+  folderId: string
 ): Promise<PersistedTerminalLayout | null> {
   const result = await persistenceApi.read<PersistedTerminalLayout>(
-    PersistenceKeys.terminals(projectId)
+    PersistenceKeys.terminals(folderId)
   )
 
   if (result.success) {
     return result.data
   }
 
-  // FILE_NOT_FOUND is expected for new projects
+  // FILE_NOT_FOUND is expected for new folders
   if (result.code === 'FILE_NOT_FOUND') {
     return null
   }
@@ -256,32 +256,32 @@ export async function loadPersistedTerminals(
  * Useful for ensuring save before app quit
  */
 export async function saveTerminalLayout(
-  projectId: string,
+  folderId: string,
   options?: SaveTerminalLayoutOptions
 ): Promise<void> {
   const state = useTerminalStore.getState()
-  const projectTerminals = state.terminals.filter((terminal) => terminal.projectId === projectId)
-  const terminalSnapshots = projectTerminals.map((terminal) => ({
+  const folderTerminals = state.terminals.filter((terminal) => terminal.folderId === folderId)
+  const terminalSnapshots = folderTerminals.map((terminal) => ({
     terminal,
     snapshot: toPersistedTerminalSnapshot(terminal)
   }))
   const layout: PersistedTerminalLayout = {
-    activeTerminalId: projectTerminals.find((terminal) => terminal.id === state.activeTerminalId)?.id ?? null,
+    activeTerminalId: folderTerminals.find((terminal) => terminal.id === state.activeTerminalId)?.id ?? null,
     terminals: terminalSnapshots.map(({ snapshot }) => snapshot.persistedTerminal),
     updatedAt: new Date().toISOString()
   }
 
-  if (options?.reason === 'project-switch') {
+  if (options?.reason === 'folder-switch') {
     for (const { terminal, snapshot } of terminalSnapshots) {
       recordTerminalContinuityEvent({
         name: 'transcript-persistence-evaluated',
         correlationId: options.correlationId,
-        projectId,
+        folderId,
         terminalId: terminal.id,
         ptyId: terminal.ptyId,
         details: {
           reason: options.reason,
-          targetProjectId: options.targetProjectId,
+          targetFolderId: options.targetFolderId,
           transcriptLength: terminal.transcript?.length ?? 0,
           scrollbackExtractionAvailable: snapshot.scrollbackExtractionAvailable,
           extractedScrollbackLineCount: snapshot.extractedScrollbackLineCount,
@@ -292,11 +292,11 @@ export async function saveTerminalLayout(
   }
 
   // Sync layout.terminals scrollback to the in-memory store's pendingScrollback.
-  // This preserves scrollback across project switches by updating the store before
-  // the xterm instance is disposed, avoiding state loss when switching projects.
+  // This preserves scrollback across folder switches by updating the store before
+  // the xterm instance is disposed, avoiding state loss when switching folders.
   syncScrollbackToStore(layout.terminals)
 
-  const result = await persistenceApi.write(PersistenceKeys.terminals(projectId), layout)
+  const result = await persistenceApi.write(PersistenceKeys.terminals(folderId), layout)
 
   if (!result.success) {
     console.error('Failed to save terminal layout:', result.error)

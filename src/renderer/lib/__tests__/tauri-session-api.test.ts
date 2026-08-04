@@ -62,14 +62,14 @@ describe('tauriSessionApi', () => {
       {
         id: 'terminal-456',
         shell: 'zsh',
-        cwd: '/home/user/projects',
+        cwd: '/home/user/folders',
         history: [],
         env: undefined
       }
     ],
     workspaces: [
       {
-        projectId: 'project-abc',
+        folderId: 'folder-abc',
         activeTerminalId: 'terminal-123',
         terminals: [
           { id: 'terminal-123', shell: 'bash', cwd: '/home/user', history: [] }
@@ -193,7 +193,7 @@ describe('tauriSessionApi', () => {
         terminals: [],
         workspaces: [
           {
-            projectId: '', // Invalid: empty projectId
+            folderId: '', // Invalid: empty folderId
             activeTerminalId: null,
             terminals: []
           }
@@ -563,14 +563,14 @@ describe('tauriSessionApi', () => {
         ],
         workspaces: [
           {
-            projectId: 'proj-1',
+            folderId: 'proj-1',
             activeTerminalId: 'term-1',
             terminals: [
               { id: 'term-1', shell: 'bash', cwd: '/home/user', history: [] }
             ]
           },
           {
-            projectId: 'proj-2',
+            folderId: 'proj-2',
             activeTerminalId: null,
             terminals: []
           }

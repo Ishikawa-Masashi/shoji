@@ -23,7 +23,7 @@ import {
   useGitStore
 } from './git-store'
 
-const PROJECT = '/projects/a'
+const FOLDER = '/folders/a'
 
 const files: GitFileStatus[] = [
   { path: 'src/b.ts', status: 'modified', staged: false },
@@ -33,7 +33,7 @@ const files: GitFileStatus[] = [
 
 function repoStatus(overrides: Partial<GitRepoStatus> = {}): GitRepoStatus {
   return {
-    rootPath: '/projects/a',
+    rootPath: '/folders/a',
     head: { branch: 'main', detached: false, upstream: null, ahead: 0, behind: 0 },
     files,
     ...overrides
@@ -81,11 +81,11 @@ describe('selectors', () => {
 describe('git-store', () => {
   describe('refresh', () => {
     it('loads head and files', async () => {
-      await useGitStore.getState().refresh(PROJECT)
+      await useGitStore.getState().refresh(FOLDER)
 
       const state = useGitStore.getState()
       expect(state.isRepository).toBe(true)
-      expect(state.rootPath).toBe('/projects/a')
+      expect(state.rootPath).toBe('/folders/a')
       expect(state.head?.branch).toBe('main')
       expect(state.files).toHaveLength(3)
       expect(state.loading).toBe(false)
@@ -99,7 +99,7 @@ describe('git-store', () => {
         code: GitErrorCodes.NOT_A_REPOSITORY
       })
 
-      await useGitStore.getState().refresh(PROJECT)
+      await useGitStore.getState().refresh(FOLDER)
 
       const state = useGitStore.getState()
       expect(state.isRepository).toBe(false)
@@ -114,17 +114,17 @@ describe('git-store', () => {
         code: 'GIT_STATUS_FAILED'
       })
 
-      await useGitStore.getState().refresh(PROJECT)
+      await useGitStore.getState().refresh(FOLDER)
 
       expect(useGitStore.getState().error).toBe('index is locked')
     })
 
     it('drops a selection whose file no longer has changes', async () => {
-      await useGitStore.getState().refresh(PROJECT)
+      await useGitStore.getState().refresh(FOLDER)
       useGitStore.getState().select({ path: 'src/b.ts', staged: false })
 
       mockGitApi.getStatus.mockResolvedValue({ success: true, data: repoStatus({ files: [] }) })
-      await useGitStore.getState().refresh(PROJECT)
+      await useGitStore.getState().refresh(FOLDER)
 
       expect(useGitStore.getState().selection).toBeNull()
     })
@@ -148,9 +148,9 @@ describe('git-store', () => {
 
   describe('staging', () => {
     it('stages a file and refreshes', async () => {
-      await useGitStore.getState().stage(PROJECT, 'src/b.ts')
+      await useGitStore.getState().stage(FOLDER, 'src/b.ts')
 
-      expect(mockGitApi.stageFiles).toHaveBeenCalledWith(PROJECT, ['src/b.ts'])
+      expect(mockGitApi.stageFiles).toHaveBeenCalledWith(FOLDER, ['src/b.ts'])
       expect(mockGitApi.getStatus).toHaveBeenCalled()
       expect(useGitStore.getState().pendingPaths).toEqual([])
     })
@@ -162,7 +162,7 @@ describe('git-store', () => {
         code: GitErrorCodes.STAGE_FAILED
       })
 
-      await useGitStore.getState().stage(PROJECT, 'src/b.ts')
+      await useGitStore.getState().stage(FOLDER, 'src/b.ts')
 
       expect(useGitStore.getState().error).toBe('permission denied')
       expect(mockGitApi.getStatus).not.toHaveBeenCalled()
@@ -170,30 +170,30 @@ describe('git-store', () => {
     })
 
     it('stageAll stages every unstaged file in one call', async () => {
-      await useGitStore.getState().refresh(PROJECT)
+      await useGitStore.getState().refresh(FOLDER)
       mockGitApi.getStatus.mockClear()
 
-      await useGitStore.getState().stageAll(PROJECT)
+      await useGitStore.getState().stageAll(FOLDER)
 
       // One IPC round trip, so the index is written once for the whole batch
       expect(mockGitApi.stageFiles).toHaveBeenCalledTimes(1)
-      expect(mockGitApi.stageFiles).toHaveBeenCalledWith(PROJECT, ['src/b.ts', 'README.md'])
+      expect(mockGitApi.stageFiles).toHaveBeenCalledWith(FOLDER, ['src/b.ts', 'README.md'])
     })
 
     it('unstageAll unstages every staged file in one call', async () => {
-      await useGitStore.getState().refresh(PROJECT)
+      await useGitStore.getState().refresh(FOLDER)
 
-      await useGitStore.getState().unstageAll(PROJECT)
+      await useGitStore.getState().unstageAll(FOLDER)
 
       expect(mockGitApi.unstageFiles).toHaveBeenCalledTimes(1)
-      expect(mockGitApi.unstageFiles).toHaveBeenCalledWith(PROJECT, ['src/a.ts'])
+      expect(mockGitApi.unstageFiles).toHaveBeenCalledWith(FOLDER, ['src/a.ts'])
     })
 
     it('skips the round trip when there is nothing on that side', async () => {
       mockGitApi.getStatus.mockResolvedValue({ success: true, data: repoStatus({ files: [] }) })
-      await useGitStore.getState().refresh(PROJECT)
+      await useGitStore.getState().refresh(FOLDER)
 
-      await useGitStore.getState().stageAll(PROJECT)
+      await useGitStore.getState().stageAll(FOLDER)
 
       expect(mockGitApi.stageFiles).not.toHaveBeenCalled()
     })
@@ -201,10 +201,10 @@ describe('git-store', () => {
 
   describe('commit', () => {
     it('commits and refreshes on success', async () => {
-      const didCommit = await useGitStore.getState().commit(PROJECT, 'a message', false)
+      const didCommit = await useGitStore.getState().commit(FOLDER, 'a message', false)
 
       expect(didCommit).toBe(true)
-      expect(mockGitApi.commit).toHaveBeenCalledWith(PROJECT, 'a message', false)
+      expect(mockGitApi.commit).toHaveBeenCalledWith(FOLDER, 'a message', false)
       expect(mockGitApi.getStatus).toHaveBeenCalled()
       expect(useGitStore.getState().committing).toBe(false)
     })
@@ -216,7 +216,7 @@ describe('git-store', () => {
         code: 'GIT_COMMIT_FAILED'
       })
 
-      const didCommit = await useGitStore.getState().commit(PROJECT, 'a message', false)
+      const didCommit = await useGitStore.getState().commit(FOLDER, 'a message', false)
 
       expect(didCommit).toBe(false)
       expect(useGitStore.getState().error).toBe('user.email is not set')
@@ -225,12 +225,12 @@ describe('git-store', () => {
     })
 
     it('reloads the already-loaded history so the new commit shows up', async () => {
-      await useGitStore.getState().loadCommits(PROJECT, 50)
+      await useGitStore.getState().loadCommits(FOLDER, 50)
       mockGitApi.getCommits.mockClear()
 
-      await useGitStore.getState().commit(PROJECT, 'a message', false)
+      await useGitStore.getState().commit(FOLDER, 'a message', false)
 
-      expect(mockGitApi.getCommits).toHaveBeenCalledWith(PROJECT, 1)
+      expect(mockGitApi.getCommits).toHaveBeenCalledWith(FOLDER, 1)
     })
   })
 
@@ -241,14 +241,14 @@ describe('git-store', () => {
         data: Array.from({ length: 50 }, (_, i) => commit(String(i)))
       })
 
-      await useGitStore.getState().loadCommits(PROJECT, 50)
+      await useGitStore.getState().loadCommits(FOLDER, 50)
 
       expect(useGitStore.getState().commits).toHaveLength(50)
       expect(useGitStore.getState().hasMoreCommits).toBe(true)
     })
 
     it('stops offering more once a partial page comes back', async () => {
-      await useGitStore.getState().loadCommits(PROJECT, 50)
+      await useGitStore.getState().loadCommits(FOLDER, 50)
 
       expect(useGitStore.getState().hasMoreCommits).toBe(false)
     })
@@ -268,7 +268,7 @@ describe('git-store', () => {
         ]
       })
 
-      await useGitStore.getState().selectCommit(PROJECT, 'abc')
+      await useGitStore.getState().selectCommit(FOLDER, 'abc')
 
       expect(useGitStore.getState().selectedCommitId).toBe('abc')
       expect(useGitStore.getState().commitFiles).toHaveLength(1)
@@ -280,8 +280,8 @@ describe('git-store', () => {
         () => new Promise((resolve) => (resolveFirst = resolve))
       )
 
-      const first = useGitStore.getState().selectCommit(PROJECT, 'abc')
-      await useGitStore.getState().selectCommit(PROJECT, null)
+      const first = useGitStore.getState().selectCommit(FOLDER, 'abc')
+      await useGitStore.getState().selectCommit(FOLDER, null)
       resolveFirst?.({ success: true, data: [{ path: 'stale.ts' }] })
       await first
 
@@ -291,7 +291,7 @@ describe('git-store', () => {
 
   describe('reset', () => {
     it('clears repository state', async () => {
-      await useGitStore.getState().refresh(PROJECT)
+      await useGitStore.getState().refresh(FOLDER)
 
       useGitStore.getState().reset()
 

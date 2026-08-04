@@ -199,9 +199,9 @@ describe('workspace-store split/move invariants', () => {
     store.splitPane('pane-root', 'horizontal', createEditorTab('edit-/a.ts'), 'right')
     const [left, right] = getLeavesFromNode(useWorkspaceStore.getState().root)
 
-    store.addFilerTab('project-1', left.id)
+    store.addFilerTab('folder-1', left.id)
     // Asking again from the other pane must not make a second filer
-    store.addFilerTab('project-1', right.id)
+    store.addFilerTab('folder-1', right.id)
 
     const leaves = getLeavesFromNode(useWorkspaceStore.getState().root)
     const filerTabs = leaves.flatMap((leaf) =>
@@ -211,18 +211,18 @@ describe('workspace-store split/move invariants', () => {
 
     const host = leaves.find((leaf) => leaf.tabs.some((tab) => tab.type === 'filer'))
     expect(host?.id).toBe(left.id)
-    expect(host?.activeTabId).toBe('filer-project-1')
+    expect(host?.activeTabId).toBe('filer-folder-1')
     expect(useWorkspaceStore.getState().activePaneId).toBe(left.id)
   })
 
-  it('gives each project its own filer tab', () => {
+  it('gives each folder its own filer tab', () => {
     const store = useWorkspaceStore.getState()
 
-    store.addFilerTab('project-1')
-    store.addFilerTab('project-2')
+    store.addFilerTab('folder-1')
+    store.addFilerTab('folder-2')
 
     const pane = useWorkspaceStore.getState().root as LeafNode
-    expect(pane.tabs.map((tab) => tab.id)).toEqual(['filer-project-1', 'filer-project-2'])
+    expect(pane.tabs.map((tab) => tab.id)).toEqual(['filer-folder-1', 'filer-folder-2'])
   })
 
   it('moving a pane\'s only tab into a new split leaves nothing behind', () => {
@@ -419,7 +419,7 @@ describe('workspace-store split/move invariants', () => {
     const rightPane = split.children[1] as LeafNode
     store.togglePaneFullscreen(rightPane.id)
 
-    store.loadProjectWorkspace({ type: 'leaf', id: 'replacement-pane', tabs: [], activeTabId: null })
+    store.loadFolderWorkspace({ type: 'leaf', id: 'replacement-pane', tabs: [], activeTabId: null })
     expect(useWorkspaceStore.getState().fullscreenPaneId).toBeNull()
 
     // After loading a single-pane workspace, fullscreen is a no-op

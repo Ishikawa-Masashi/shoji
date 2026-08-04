@@ -77,7 +77,7 @@ describe('useTerminalDetachedOutput', () => {
 
     capturedCallback?.('pty-a', 'hidden output')
 
-    // Transcript is only for detached terminals (project switch).
+    // Transcript is only for detached terminals (folder switch).
     // When a renderer IS attached, data flows through xterm naturally
     // and will resume when the app becomes visible again.
     expect(mockAppendTranscript).not.toHaveBeenCalled()

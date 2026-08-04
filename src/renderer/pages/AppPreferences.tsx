@@ -5,8 +5,8 @@ import {
   useTerminalFontSize,
   useTerminalBufferSize,
   useDefaultShell,
-  useDefaultProjectColor,
-  useMaxTerminalsPerProject,
+  useDefaultFolderColor,
+  useMaxTerminalsPerFolder,
   useConfirmTerminalClose,
   useOrphanDetectionEnabled,
   useOrphanDetectionTimeout,
@@ -31,7 +31,7 @@ import {
   type TerminalUrlOpenMode
 } from '@/types/settings'
 import type { DetectedShells } from '@shared/types/ipc.types'
-import type { ProjectColor } from '@/types/project'
+import type { FolderColor } from '@/types/folder'
 import { availableColors, getColorClasses } from '@/lib/colors'
 import { cn } from '@/lib/utils'
 import { ConfirmDialog } from '@/components/ConfirmDialog'
@@ -47,7 +47,7 @@ import { shellApi, terminalApi } from '@/lib/api'
 import { isAurUpdateMode } from '@/lib/tauri-updater-api'
 
 interface AppPreferencesProps {
-  /** The section to show, or null while a project-scoped category is selected. */
+  /** The section to show, or null while a folder-scoped category is selected. */
   activeSection: AppSettingsSection | null
 }
 
@@ -59,8 +59,8 @@ export default function AppPreferences({
   const fontSize = useTerminalFontSize()
   const bufferSize = useTerminalBufferSize()
   const defaultShell = useDefaultShell()
-  const defaultProjectColor = useDefaultProjectColor() as ProjectColor
-  const maxTerminals = useMaxTerminalsPerProject()
+  const defaultFolderColor = useDefaultFolderColor() as FolderColor
+  const maxTerminals = useMaxTerminalsPerFolder()
   const orphanDetectionEnabled = useOrphanDetectionEnabled()
   const orphanDetectionTimeout = useOrphanDetectionTimeout()
   const confirmTerminalClose = useConfirmTerminalClose()
@@ -119,12 +119,12 @@ export default function AppPreferences({
     updateSetting('defaultShell', value)
   }
 
-  const handleDefaultProjectColorChange = (value: ProjectColor) => {
-    updateSetting('defaultProjectColor', value)
+  const handleDefaultFolderColorChange = (value: FolderColor) => {
+    updateSetting('defaultFolderColor', value)
   }
 
   const handleMaxTerminalsChange = (value: number) => {
-    updateSetting('maxTerminalsPerProject', value)
+    updateSetting('maxTerminalsPerFolder', value)
   }
 
   const isTerminalUrlOpenMode = (value: string): value is TerminalUrlOpenMode =>
@@ -305,7 +305,7 @@ export default function AppPreferences({
                 {/* Max Terminals */}
                 <div>
                   <label className="block text-sm font-medium text-secondary-foreground mb-2">
-                    Max Terminals Per Project
+                    Max Terminals Per Folder
                   </label>
                   <select
                     value={maxTerminals}
@@ -319,7 +319,7 @@ export default function AppPreferences({
                     ))}
                   </select>
                   <p className="text-xs text-muted-foreground mt-1">
-                    Maximum number of terminal tabs allowed per project.
+                    Maximum number of terminal tabs allowed per folder.
                   </p>
                 </div>
 
@@ -389,7 +389,7 @@ export default function AppPreferences({
                     ))}
                   </select>
                   <p className="text-xs text-muted-foreground mt-1">
-                    This can be overridden per-project in project settings.
+                    This can be overridden per-folder in folder settings.
                   </p>
                 </div>
               </div>
@@ -483,14 +483,14 @@ export default function AppPreferences({
           </section>
           )}
 
-          {/* New Project Defaults Section */}
-          {activeSection === 'project-defaults' && (
+          {/* New Folder Defaults Section */}
+          {activeSection === 'folder-defaults' && (
           <section>
             <div className="flex items-start gap-6 border-b border-border pb-8">
               <div className="w-1/3 pt-1">
-                <h2 className="text-lg font-medium text-foreground">New Project Defaults</h2>
+                <h2 className="text-lg font-medium text-foreground">New Folder Defaults</h2>
                 <p className="text-sm text-muted-foreground mt-1">
-                  Set default options for new projects.
+                  Set default options for new folders.
                 </p>
               </div>
               <div className="w-2/3 space-y-6">
@@ -504,11 +504,11 @@ export default function AppPreferences({
                       return (
                         <button
                           key={color}
-                          onClick={() => handleDefaultProjectColorChange(color)}
+                          onClick={() => handleDefaultFolderColorChange(color)}
                           className={cn(
                             'w-8 h-8 rounded-full transition-all',
                             colors.bg,
-                            defaultProjectColor === color
+                            defaultFolderColor === color
                               ? 'ring-2 ring-offset-2 ring-offset-background ring-current'
                               : 'hover:opacity-80'
                           )}
@@ -518,7 +518,7 @@ export default function AppPreferences({
                     })}
                   </div>
                   <p className="text-xs text-muted-foreground mt-2">
-                    New projects will use this color by default.
+                    New folders will use this color by default.
                   </p>
                 </div>
               </div>

@@ -1,7 +1,7 @@
 import { useEffect, useCallback, KeyboardEvent } from 'react'
 import { X, AlertTriangle, RotateCcw } from 'lucide-react'
 import { motion, AnimatePresence } from 'framer-motion'
-import type { Snapshot } from '@/types/project'
+import type { Snapshot } from '@/types/folder'
 
 interface RestoreSnapshotModalProps {
   isOpen: boolean

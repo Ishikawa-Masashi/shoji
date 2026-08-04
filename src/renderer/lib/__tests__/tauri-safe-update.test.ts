@@ -20,7 +20,7 @@ describe('tauri-safe-update', () => {
         {
           id: 't1',
           name: 'Hidden 1',
-          projectId: 'p1',
+          folderId: 'p1',
           shell: 'bash',
           isHidden: true,
           healthStatus: 'running'
@@ -28,7 +28,7 @@ describe('tauri-safe-update', () => {
         {
           id: 't2',
           name: 'Hidden 2',
-          projectId: 'p1',
+          folderId: 'p1',
           shell: 'bash',
           isHidden: true,
           healthStatus: 'running'
@@ -45,7 +45,7 @@ describe('tauri-safe-update', () => {
         {
           id: 't1',
           name: 'Hibernated',
-          projectId: 'p1',
+          folderId: 'p1',
           shell: 'bash',
           isHidden: false,
           healthStatus: 'hibernated'
@@ -62,7 +62,7 @@ describe('tauri-safe-update', () => {
         {
           id: 't1',
           name: 'Visible',
-          projectId: 'p1',
+          folderId: 'p1',
           shell: 'bash',
           isHidden: false,
           healthStatus: 'running'
@@ -70,7 +70,7 @@ describe('tauri-safe-update', () => {
         {
           id: 't2',
           name: 'Hidden',
-          projectId: 'p1',
+          folderId: 'p1',
           shell: 'bash',
           isHidden: true,
           healthStatus: 'running'

@@ -1,7 +1,7 @@
 import { cn } from '@/lib/utils'
 import { ConnectedTerminal } from './ConnectedTerminal'
 import { useTerminalActions } from '@/stores/terminal-store'
-import type { Terminal } from '@/types/project'
+import type { Terminal } from '@/types/folder'
 
 interface KeepAliveConnectedTerminalProps {
   terminal: Terminal
@@ -28,7 +28,7 @@ export function KeepAliveConnectedTerminal({
         storeTerminalId={terminal.id}
         autoSpawn={false}
         spawnOptions={{
-          projectId: terminal.projectId,
+          folderId: terminal.folderId,
           shell: terminal.shell,
           cwd: terminal.cwd
         }}

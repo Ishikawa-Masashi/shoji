@@ -22,7 +22,7 @@ import {
   CommandItem,
   CommandShortcut
 } from '@/components/ui/command'
-import type { Project, ProjectColor } from '@/types/project'
+import type { Folder, FolderColor } from '@/types/folder'
 import { getColorClasses } from '@/lib/colors'
 import { cn } from '@/lib/utils'
 import { useRecentCommandIds, useSaveRecentCommand } from '@/hooks/use-recent-commands'
@@ -37,35 +37,35 @@ type CommandShortcutId =
 interface CommandPaletteProps {
   isOpen: boolean
   onClose: () => void
-  projects: Project[]
-  onSwitchProject: (id: string) => void
+  folders: Folder[]
+  onSwitchFolder: (id: string) => void
   onAddTerminal?: () => void
   onSaveSnapshot?: () => void
   onNewBrowserTab?: () => void
   onOpenFiler?: () => void
   onOpenAgent?: () => void
   onOpenAgentTab?: () => void
-  onOpenProjectSettings?: () => void
+  onOpenFolderSettings?: () => void
   onOpenAppPreferences?: () => void
   onOpenCommandHistory?: () => void
   onOpenShortcutMenu?: () => void
   getShortcutLabel?: (id: CommandShortcutId) => string | undefined
-  getProjectShortcutLabel?: (index: number) => string | undefined
+  getFolderShortcutLabel?: (index: number) => string | undefined
 }
 
-type CommandCategory = 'workspace' | 'navigation' | 'projects' | 'tools'
+type CommandCategory = 'workspace' | 'navigation' | 'folders' | 'tools'
 
 const COMMAND_CATEGORY_LABELS: Record<CommandCategory, string> = {
   workspace: 'Workspace',
   navigation: 'Navigation',
-  projects: 'Projects',
+  folders: 'Folders',
   tools: 'Tools'
 }
 
 const COMMAND_CATEGORY_ORDER: CommandCategory[] = [
   'workspace',
   'navigation',
-  'projects',
+  'folders',
   'tools'
 ]
 
@@ -78,7 +78,7 @@ interface CommandDef {
   keywords?: string[]
   shortcut?: string
   execute: () => void
-  projectColor?: ProjectColor
+  folderColor?: FolderColor
 }
 
 function getSearchableValue(cmd: CommandDef): string {
@@ -96,20 +96,20 @@ function getSearchableValue(cmd: CommandDef): string {
 export function CommandPalette({
   isOpen,
   onClose,
-  projects,
-  onSwitchProject,
+  folders,
+  onSwitchFolder,
   onAddTerminal,
   onSaveSnapshot,
   onNewBrowserTab,
   onOpenFiler,
   onOpenAgent,
   onOpenAgentTab,
-  onOpenProjectSettings,
+  onOpenFolderSettings,
   onOpenAppPreferences,
   onOpenCommandHistory,
   onOpenShortcutMenu,
   getShortcutLabel,
-  getProjectShortcutLabel
+  getFolderShortcutLabel
 }: CommandPaletteProps): React.JSX.Element {
   const [query, setQuery] = useState('')
   const recentCommandIds = useRecentCommandIds()
@@ -199,16 +199,16 @@ export function CommandPalette({
             }
           ]
         : []),
-      ...(onOpenProjectSettings
+      ...(onOpenFolderSettings
         ? [
             {
-              id: 'open-project-settings',
+              id: 'open-folder-settings',
               category: 'navigation' as const,
               icon: <Settings aria-hidden="true" size={16} />,
-              label: 'Project Settings',
-              description: 'Settings scoped to the active project',
-              keywords: ['settings', 'project', 'configure', 'config', 'env', 'shell'],
-              execute: onOpenProjectSettings
+              label: 'Folder Settings',
+              description: 'Settings scoped to the active folder',
+              keywords: ['settings', 'folder', 'configure', 'config', 'env', 'shell'],
+              execute: onOpenFolderSettings
             }
           ]
         : []),
@@ -219,7 +219,7 @@ export function CommandPalette({
               category: 'navigation' as const,
               icon: <SlidersHorizontal aria-hidden="true" size={16} />,
               label: 'Application Settings',
-              description: 'Settings that apply to every project',
+              description: 'Settings that apply to every folder',
               keywords: [
                 'preferences',
                 'prefs',
@@ -234,24 +234,24 @@ export function CommandPalette({
             }
           ]
         : []),
-      ...projects.map((project, index) => ({
-        id: `project-${project.id}`,
-        category: 'projects' as const,
+      ...folders.map((folder, index) => ({
+        id: `folder-${folder.id}`,
+        category: 'folders' as const,
         icon: (
           <Layers
             aria-hidden="true"
             size={16}
-            className={getColorClasses(project.color).text}
+            className={getColorClasses(folder.color).text}
           />
         ),
-        label: `Switch to Project: ${project.name}`,
-        description: project.path ?? 'Switch active workspace project',
-        keywords: ['project', 'switch', project.name, project.path].filter(
+        label: `Switch to Folder: ${folder.name}`,
+        description: folder.path ?? 'Switch active workspace folder',
+        keywords: ['folder', 'switch', folder.name, folder.path].filter(
           (keyword): keyword is string => Boolean(keyword)
         ),
-        shortcut: index < 9 ? getProjectShortcutLabel?.(index) : undefined,
-        execute: () => onSwitchProject(project.id),
-        projectColor: project.color
+        shortcut: index < 9 ? getFolderShortcutLabel?.(index) : undefined,
+        execute: () => onSwitchFolder(folder.id),
+        folderColor: folder.color
       })),
       ...(onOpenCommandHistory
         ? [
@@ -282,20 +282,20 @@ export function CommandPalette({
         : [])
     ],
     [
-      projects,
-      onSwitchProject,
+      folders,
+      onSwitchFolder,
       onAddTerminal,
       onSaveSnapshot,
       onNewBrowserTab,
       onOpenFiler,
       onOpenAgent,
       onOpenAgentTab,
-      onOpenProjectSettings,
+      onOpenFolderSettings,
       onOpenAppPreferences,
       onOpenCommandHistory,
       onOpenShortcutMenu,
       getShortcutLabel,
-      getProjectShortcutLabel
+      getFolderShortcutLabel
     ]
   )
 
@@ -376,7 +376,7 @@ export function CommandPalette({
         <span
           className={cn(
             'flex h-7 w-7 shrink-0 items-center justify-center rounded-md bg-secondary/70 text-muted-foreground group-data-[selected=true]:text-foreground',
-            cmd.projectColor && getColorClasses(cmd.projectColor).bg
+            cmd.folderColor && getColorClasses(cmd.folderColor).bg
           )}
         >
           {cmd.icon}
@@ -422,7 +422,7 @@ export function CommandPalette({
             >
               <CommandInput
                 ref={inputRef}
-                placeholder="Search commands, projects, settings..."
+                placeholder="Search commands, folders, settings..."
                 value={query}
                 onValueChange={setQuery}
                 className="h-10 py-2 text-sm"

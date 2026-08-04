@@ -110,7 +110,7 @@ describe('use-pane-dnd routing', () => {
 
     const { result } = renderHook(() => usePaneDnd(), { wrapper })
 
-    const event = createDragEvent({ type: 'file', filePath: '/project/src/app.ts' })
+    const event = createDragEvent({ type: 'file', filePath: '/folder/src/app.ts' })
 
     act(() => {
       result.current.handleDrop('pane-b', 'center', event)
@@ -119,11 +119,11 @@ describe('use-pane-dnd routing', () => {
     await Promise.resolve()
     await Promise.resolve()
 
-    expect(openFile).toHaveBeenCalledWith('/project/src/app.ts')
+    expect(openFile).toHaveBeenCalledWith('/folder/src/app.ts')
     expect(addTabToPane).toHaveBeenCalledWith('pane-b', {
       type: 'editor',
-      id: 'edit-/project/src/app.ts',
-      filePath: '/project/src/app.ts',
+      id: 'edit-/folder/src/app.ts',
+      filePath: '/folder/src/app.ts',
       preview: false
     } satisfies WorkspaceTab)
     expect(splitPane).not.toHaveBeenCalled()
@@ -138,7 +138,7 @@ describe('use-pane-dnd routing', () => {
 
     const { result } = renderHook(() => usePaneDnd(), { wrapper })
 
-    const event = createDragEvent({ type: 'file', filePath: '/project/src/app.ts' })
+    const event = createDragEvent({ type: 'file', filePath: '/folder/src/app.ts' })
 
     act(() => {
       result.current.handleDrop('pane-b', 'top', event)
@@ -152,8 +152,8 @@ describe('use-pane-dnd routing', () => {
       'vertical',
       {
         type: 'editor',
-        id: 'edit-/project/src/app.ts',
-        filePath: '/project/src/app.ts',
+        id: 'edit-/folder/src/app.ts',
+        filePath: '/folder/src/app.ts',
         preview: false
       },
       'top'

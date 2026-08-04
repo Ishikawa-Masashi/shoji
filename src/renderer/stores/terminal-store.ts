@@ -1,7 +1,7 @@
 import { create } from 'zustand'
 import { useShallow } from 'zustand/shallow'
-import type { Terminal, GitStatus, TerminalHealthStatus } from '@/types/project'
-import { useProjectStore } from './project-store'
+import type { Terminal, GitStatus, TerminalHealthStatus } from '@/types/folder'
+import { useFolderStore } from './folder-store'
 
 const GLOBAL_TERMINAL_LIMIT = 30
 export const HIDDEN_BUFFER_TRUNCATION_DELAY = 15 * 60 * 1000 // 15 minutes
@@ -34,14 +34,14 @@ export interface TerminalState {
   selectTerminal: (id: string) => void
   addTerminal: (
     name: string,
-    projectId: string,
+    folderId: string,
     shell?: Terminal['shell'],
     cwd?: string,
     pendingScrollback?: string[]
   ) => Terminal
-  closeTerminal: (id: string, projectId: string) => void
+  closeTerminal: (id: string, folderId: string) => void
   renameTerminal: (id: string, name: string) => void
-  reorderTerminals: (projectId: string, orderedIds: string[]) => void
+  reorderTerminals: (folderId: string, orderedIds: string[]) => void
   setTerminals: (terminals: Terminal[]) => void
   setTerminalPtyId: (id: string, ptyId: string) => boolean
   findTerminalByPtyId: (ptyId: string) => Terminal | undefined
@@ -84,7 +84,7 @@ export const useTerminalStore = create<TerminalState>((set, get) => ({
 
   addTerminal: (
     name: string,
-    projectId: string,
+    folderId: string,
     shell: Terminal['shell'] = 'powershell',
     cwd?: string,
     pendingScrollback?: string[]
@@ -92,13 +92,13 @@ export const useTerminalStore = create<TerminalState>((set, get) => ({
     // Check global terminal limit
     const { terminals } = get()
     if (terminals.length >= GLOBAL_TERMINAL_LIMIT) {
-      throw new Error(`Maximum ${GLOBAL_TERMINAL_LIMIT} terminals allowed across all projects`)
+      throw new Error(`Maximum ${GLOBAL_TERMINAL_LIMIT} terminals allowed across all folders`)
     }
 
     const newTerminal: Terminal = {
       id: Date.now().toString(),
       name,
-      projectId,
+      folderId,
       shell,
       cwd,
       output: [],
@@ -113,11 +113,11 @@ export const useTerminalStore = create<TerminalState>((set, get) => ({
     return newTerminal
   },
 
-  closeTerminal: (id: string, projectId: string): void => {
+  closeTerminal: (id: string, folderId: string): void => {
     const { terminals, activeTerminalId, ptyIdIndex } = get()
     const closedTerminal = terminals.find((t) => t.id === id)
     const remaining = terminals.filter((t) => t.id !== id)
-    const projectTerminals = remaining.filter((t) => t.projectId === projectId)
+    const folderTerminals = remaining.filter((t) => t.folderId === folderId)
 
     const newIndex = new Map(ptyIdIndex)
     if (closedTerminal?.ptyId) {
@@ -128,8 +128,8 @@ export const useTerminalStore = create<TerminalState>((set, get) => ({
       terminals: remaining,
       ptyIdIndex: newIndex,
       activeTerminalId:
-        activeTerminalId === id && projectTerminals.length > 0
-          ? projectTerminals[0].id
+        activeTerminalId === id && folderTerminals.length > 0
+          ? folderTerminals[0].id
           : activeTerminalId === id
             ? ''
             : activeTerminalId
@@ -142,13 +142,13 @@ export const useTerminalStore = create<TerminalState>((set, get) => ({
     }))
   },
 
-  reorderTerminals: (projectId: string, orderedIds: string[]): void => {
+  reorderTerminals: (folderId: string, orderedIds: string[]): void => {
     set((state) => {
-      const projectTerminals = state.terminals.filter((t) => t.projectId === projectId)
-      const otherTerminals = state.terminals.filter((t) => t.projectId !== projectId)
+      const folderTerminals = state.terminals.filter((t) => t.folderId === folderId)
+      const otherTerminals = state.terminals.filter((t) => t.folderId !== folderId)
 
       const reordered = orderedIds
-        .map((id) => projectTerminals.find((t) => t.id === id))
+        .map((id) => folderTerminals.find((t) => t.id === id))
         .filter((t): t is Terminal => t !== undefined)
 
       return { terminals: [...otherTerminals, ...reordered] }
@@ -533,12 +533,12 @@ export const useTerminalStore = create<TerminalState>((set, get) => ({
 }))
 
 // Selectors for performance (selective subscriptions)
-// These selectors use the project store's activeProjectId for filtering
+// These selectors use the folder store's activeFolderId for filtering
 
 export function useTerminals(): Terminal[] {
-  const activeProjectId = useProjectStore((state) => state.activeProjectId)
+  const activeFolderId = useFolderStore((state) => state.activeFolderId)
   return useTerminalStore(
-    useShallow((state) => state.terminals.filter((t) => t.projectId === activeProjectId))
+    useShallow((state) => state.terminals.filter((t) => t.folderId === activeFolderId))
   )
 }
 
@@ -547,12 +547,12 @@ export function useAllTerminals(): Terminal[] {
 }
 
 export function useActiveTerminal(): Terminal | undefined {
-  const activeProjectId = useProjectStore((state) => state.activeProjectId)
+  const activeFolderId = useFolderStore((state) => state.activeFolderId)
   return useTerminalStore((state) => {
-    const projectTerminals = state.terminals.filter((t) => t.projectId === activeProjectId)
-    // Find by activeTerminalId, or fall back to first terminal in project
-    const activeById = projectTerminals.find((t) => t.id === state.activeTerminalId)
-    return activeById || projectTerminals[0]
+    const folderTerminals = state.terminals.filter((t) => t.folderId === activeFolderId)
+    // Find by activeTerminalId, or fall back to first terminal in folder
+    const activeById = folderTerminals.find((t) => t.id === state.activeTerminalId)
+    return activeById || folderTerminals[0]
   })
 }
 

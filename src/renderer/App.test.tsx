@@ -51,8 +51,8 @@ const mockApi = {
   persistence: {
     getWindowState: vi.fn(() => Promise.resolve({ success: true, data: null })),
     saveWindowState: vi.fn(),
-    getProjects: vi.fn(() => Promise.resolve({ success: true, data: [] })),
-    saveProjects: vi.fn(),
+    getFolders: vi.fn(() => Promise.resolve({ success: true, data: [] })),
+    saveFolders: vi.fn(),
     getHomeDirectory: vi.fn(() => Promise.resolve({ success: true, data: '/home/user' })),
     read: vi.fn(() => Promise.resolve({ success: true, data: null })),
     writeDebounced: vi.fn(() => Promise.resolve({ success: true, data: undefined })),

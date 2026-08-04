@@ -164,7 +164,7 @@ The app stores local state using Tauri plugin store adapters:
 
 - `shoji-data.json` — general app persistence
 - `shoji-sessions.json` — session persistence
-- logical keys like `projects`, `terminals/{projectId}`, `snapshots/{projectId}`, `window-state`
+- logical keys like `folders`, `terminals/{folderId}`, `snapshots/{folderId}`, `window-state`
 
 Project env vars are persisted, and the code notes a future improvement for moving secret values to secure OS storage.
 

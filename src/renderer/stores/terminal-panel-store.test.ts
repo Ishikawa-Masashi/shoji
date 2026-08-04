@@ -4,7 +4,7 @@ import { useTerminalStore } from './terminal-store'
 
 beforeEach(() => {
   useTerminalPanelStore.setState({
-    activeTabByProject: {},
+    activeTabByFolder: {},
     pendingCloseTerminalId: null
   })
   useTerminalStore.setState({ terminals: [], activeTerminalId: '' })
@@ -13,27 +13,27 @@ beforeEach(() => {
 describe('terminal-panel-store', () => {
   describe('setActiveTab', () => {
     it('mirrors the selection into the terminal store', () => {
-      useTerminalPanelStore.getState().setActiveTab('project-a', 'terminal-1')
+      useTerminalPanelStore.getState().setActiveTab('folder-a', 'terminal-1')
 
-      expect(useTerminalPanelStore.getState().activeTabByProject['project-a']).toBe('terminal-1')
+      expect(useTerminalPanelStore.getState().activeTabByFolder['folder-a']).toBe('terminal-1')
       expect(useTerminalStore.getState().activeTerminalId).toBe('terminal-1')
     })
 
-    it('keeps a per-project selection', () => {
-      useTerminalPanelStore.getState().setActiveTab('project-a', 'terminal-1')
-      useTerminalPanelStore.getState().setActiveTab('project-b', 'terminal-2')
+    it('keeps a per-folder selection', () => {
+      useTerminalPanelStore.getState().setActiveTab('folder-a', 'terminal-1')
+      useTerminalPanelStore.getState().setActiveTab('folder-b', 'terminal-2')
 
-      const { activeTabByProject } = useTerminalPanelStore.getState()
-      expect(activeTabByProject['project-a']).toBe('terminal-1')
-      expect(activeTabByProject['project-b']).toBe('terminal-2')
+      const { activeTabByFolder } = useTerminalPanelStore.getState()
+      expect(activeTabByFolder['folder-a']).toBe('terminal-1')
+      expect(activeTabByFolder['folder-b']).toBe('terminal-2')
     })
 
     it('clears only the panel tab when passed null', () => {
-      useTerminalPanelStore.getState().setActiveTab('project-a', 'terminal-1')
+      useTerminalPanelStore.getState().setActiveTab('folder-a', 'terminal-1')
 
-      useTerminalPanelStore.getState().setActiveTab('project-a', null)
+      useTerminalPanelStore.getState().setActiveTab('folder-a', null)
 
-      expect(useTerminalPanelStore.getState().activeTabByProject['project-a']).toBeNull()
+      expect(useTerminalPanelStore.getState().activeTabByFolder['folder-a']).toBeNull()
       // Closing a terminal lets the terminal store pick the next active one
       expect(useTerminalStore.getState().activeTerminalId).toBe('terminal-1')
     })

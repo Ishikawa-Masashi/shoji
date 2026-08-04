@@ -7,7 +7,7 @@ export const tauriDialogApi = {
       const selected = await open({
         directory: true,
         multiple: false,
-        title: 'Pilih Folder Project',
+        title: 'Pilih Folder Folder',
       });
       return { success: true, data: selected as string | null };
     } catch (err) {

@@ -1,13 +1,13 @@
 /**
  * Settings used to be two routes with near-synonymous names — "Settings"
- * (project-scoped) and "Preferences" (app-scoped) — each with its own title-bar
+ * (folder-scoped) and "Preferences" (app-scoped) — each with its own title-bar
  * icon. Nothing in either name said which held what. They are now one screen
  * whose left nav states the scope explicitly and lists what lives under it.
  */
-export type SettingsScope = 'project' | 'app'
+export type SettingsScope = 'folder' | 'app'
 
-/** Sections of the project-scoped page. */
-export type ProjectSettingsSection = 'general' | 'env' | 'shell'
+/** Sections of the folder-scoped page. */
+export type FolderSettingsSection = 'general' | 'env' | 'shell'
 
 /** Sections of the app-scoped page. */
 export type AppSettingsSection =
@@ -15,13 +15,13 @@ export type AppSettingsSection =
   | 'terminal-appearance'
   | 'default-shell'
   | 'terminal-behavior'
-  | 'project-defaults'
+  | 'folder-defaults'
   | 'shortcuts'
   | 'agent'
   | 'updates'
   | 'reset'
 
-export type SettingsCategoryId = ProjectSettingsSection | AppSettingsSection
+export type SettingsCategoryId = FolderSettingsSection | AppSettingsSection
 
 /**
  * A discriminated union so the scope and the id cannot disagree: moving a
@@ -29,13 +29,13 @@ export type SettingsCategoryId = ProjectSettingsSection | AppSettingsSection
  * a page that silently renders nothing.
  */
 export type SettingsCategory =
-  | { scope: 'project'; id: ProjectSettingsSection; labelKey: string }
+  | { scope: 'folder'; id: FolderSettingsSection; labelKey: string }
   | { scope: 'app'; id: AppSettingsSection; labelKey: string }
 
 export const SETTINGS_CATEGORIES: SettingsCategory[] = [
-  { id: 'general', scope: 'project', labelKey: 'categories.general' },
-  { id: 'env', scope: 'project', labelKey: 'categories.env' },
-  { id: 'shell', scope: 'project', labelKey: 'categories.shell' },
+  { id: 'general', scope: 'folder', labelKey: 'categories.general' },
+  { id: 'env', scope: 'folder', labelKey: 'categories.env' },
+  { id: 'shell', scope: 'folder', labelKey: 'categories.shell' },
   { id: 'language', scope: 'app', labelKey: 'categories.language' },
   {
     id: 'terminal-appearance',
@@ -53,9 +53,9 @@ export const SETTINGS_CATEGORIES: SettingsCategory[] = [
     labelKey: 'categories.terminalBehavior',
   },
   {
-    id: 'project-defaults',
+    id: 'folder-defaults',
     scope: 'app',
-    labelKey: 'categories.projectDefaults',
+    labelKey: 'categories.folderDefaults',
   },
   { id: 'shortcuts', scope: 'app', labelKey: 'categories.shortcuts' },
   { id: 'agent', scope: 'app', labelKey: 'categories.agent' },

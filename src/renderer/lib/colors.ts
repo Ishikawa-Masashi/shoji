@@ -1,18 +1,18 @@
-import type { ProjectColor } from '@/types/project'
+import type { FolderColor } from '@/types/folder'
 
-export const projectColors: Record<ProjectColor, { bg: string; text: string; shadow: string; border: string; borderMuted: string }> = {
-  blue: { bg: 'bg-project-blue', text: 'text-project-blue', shadow: 'shadow-blue-500/50', border: 'border-project-blue', borderMuted: 'border-project-blue/40' },
-  purple: { bg: 'bg-project-purple', text: 'text-project-purple', shadow: 'shadow-purple-500/50', border: 'border-project-purple', borderMuted: 'border-project-purple/40' },
-  green: { bg: 'bg-project-green', text: 'text-project-green', shadow: 'shadow-green-500/50', border: 'border-project-green', borderMuted: 'border-project-green/40' },
-  yellow: { bg: 'bg-project-yellow', text: 'text-project-yellow', shadow: 'shadow-yellow-500/50', border: 'border-project-yellow', borderMuted: 'border-project-yellow/40' },
-  red: { bg: 'bg-project-red', text: 'text-project-red', shadow: 'shadow-red-500/50', border: 'border-project-red', borderMuted: 'border-project-red/40' },
-  cyan: { bg: 'bg-project-cyan', text: 'text-project-cyan', shadow: 'shadow-cyan-500/50', border: 'border-project-cyan', borderMuted: 'border-project-cyan/40' },
-  pink: { bg: 'bg-project-pink', text: 'text-project-pink', shadow: 'shadow-pink-500/50', border: 'border-project-pink', borderMuted: 'border-project-pink/40' },
-  orange: { bg: 'bg-project-orange', text: 'text-project-orange', shadow: 'shadow-orange-500/50', border: 'border-project-orange', borderMuted: 'border-project-orange/40' },
+export const folderColors: Record<FolderColor, { bg: string; text: string; shadow: string; border: string; borderMuted: string }> = {
+  blue: { bg: 'bg-folder-blue', text: 'text-folder-blue', shadow: 'shadow-blue-500/50', border: 'border-folder-blue', borderMuted: 'border-folder-blue/40' },
+  purple: { bg: 'bg-folder-purple', text: 'text-folder-purple', shadow: 'shadow-purple-500/50', border: 'border-folder-purple', borderMuted: 'border-folder-purple/40' },
+  green: { bg: 'bg-folder-green', text: 'text-folder-green', shadow: 'shadow-green-500/50', border: 'border-folder-green', borderMuted: 'border-folder-green/40' },
+  yellow: { bg: 'bg-folder-yellow', text: 'text-folder-yellow', shadow: 'shadow-yellow-500/50', border: 'border-folder-yellow', borderMuted: 'border-folder-yellow/40' },
+  red: { bg: 'bg-folder-red', text: 'text-folder-red', shadow: 'shadow-red-500/50', border: 'border-folder-red', borderMuted: 'border-folder-red/40' },
+  cyan: { bg: 'bg-folder-cyan', text: 'text-folder-cyan', shadow: 'shadow-cyan-500/50', border: 'border-folder-cyan', borderMuted: 'border-folder-cyan/40' },
+  pink: { bg: 'bg-folder-pink', text: 'text-folder-pink', shadow: 'shadow-pink-500/50', border: 'border-folder-pink', borderMuted: 'border-folder-pink/40' },
+  orange: { bg: 'bg-folder-orange', text: 'text-folder-orange', shadow: 'shadow-orange-500/50', border: 'border-folder-orange', borderMuted: 'border-folder-orange/40' },
   gray: { bg: 'bg-gray-500', text: 'text-gray-500', shadow: 'shadow-gray-500/50', border: 'border-gray-500', borderMuted: 'border-gray-500/40' }
 }
 
-export const statusBarColors: Record<ProjectColor, string> = {
+export const statusBarColors: Record<FolderColor, string> = {
   blue: 'bg-blue-600',
   purple: 'bg-purple-600',
   green: 'bg-green-600',
@@ -24,7 +24,7 @@ export const statusBarColors: Record<ProjectColor, string> = {
   gray: 'bg-gray-600'
 }
 
-export const availableColors: ProjectColor[] = [
+export const availableColors: FolderColor[] = [
   'blue',
   'purple',
   'pink',
@@ -36,6 +36,6 @@ export const availableColors: ProjectColor[] = [
   'gray'
 ]
 
-export function getColorClasses(color: ProjectColor) {
-  return projectColors[color] || projectColors.blue
+export function getColorClasses(color: FolderColor) {
+  return folderColors[color] || folderColors.blue
 }

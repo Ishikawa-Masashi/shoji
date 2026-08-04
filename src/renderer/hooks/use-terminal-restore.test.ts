@@ -5,10 +5,10 @@ import { normalizeShellForStartup, useTerminalRestore } from './use-terminal-res
 
 const {
   mockRecordTerminalContinuityEvent,
-  mockBeginProjectContinuityCorrelation
+  mockBeginFolderContinuityCorrelation
 } = vi.hoisted(() => ({
   mockRecordTerminalContinuityEvent: vi.fn(),
-  mockBeginProjectContinuityCorrelation: vi.fn((projectId: string) => `corr-${projectId}`)
+  mockBeginFolderContinuityCorrelation: vi.fn((folderId: string) => `corr-${folderId}`)
 }))
 
 const {
@@ -45,30 +45,30 @@ vi.mock('@/lib/shell-api', () => ({
 }))
 
 vi.mock('@/lib/terminal-continuity-instrumentation', () => ({
-  beginProjectContinuityCorrelation: mockBeginProjectContinuityCorrelation,
+  beginFolderContinuityCorrelation: mockBeginFolderContinuityCorrelation,
   recordTerminalContinuityEvent: mockRecordTerminalContinuityEvent
 }))
 
-const mockProjectState = {
-  activeProjectId: '',
-  projects: [
-    { id: 'project-a', path: '/projects/a' },
-    { id: 'project-b', path: '/projects/b' }
+const mockFolderState = {
+  activeFolderId: '',
+  folders: [
+    { id: 'folder-a', path: '/folders/a' },
+    { id: 'folder-b', path: '/folders/b' }
   ]
 }
 
-vi.mock('../stores/project-store', () => ({
-  useProjectStore: Object.assign(
-    (selector?: (state: typeof mockProjectState) => unknown) =>
-      selector ? selector(mockProjectState) : mockProjectState,
+vi.mock('../stores/folder-store', () => ({
+  useFolderStore: Object.assign(
+    (selector?: (state: typeof mockFolderState) => unknown) =>
+      selector ? selector(mockFolderState) : mockFolderState,
     {
-      getState: vi.fn(() => mockProjectState)
+      getState: vi.fn(() => mockFolderState)
     }
   )
 }))
 
 const mockTerminalStoreState = {
-  terminals: [] as Array<{ id: string; projectId: string; name: string; shell: string; ptyId?: string }>,
+  terminals: [] as Array<{ id: string; folderId: string; name: string; shell: string; ptyId?: string }>,
   activeTerminalId: '',
   selectTerminal: vi.fn(),
   setTerminals: vi.fn(),
@@ -113,9 +113,9 @@ beforeEach(() => {
   vi.clearAllMocks()
   vi.useRealTimers()
   mockRecordTerminalContinuityEvent.mockReset()
-  mockBeginProjectContinuityCorrelation.mockReset()
-  mockBeginProjectContinuityCorrelation.mockImplementation((projectId: string) => `corr-${projectId}`)
-  mockProjectState.activeProjectId = ''
+  mockBeginFolderContinuityCorrelation.mockReset()
+  mockBeginFolderContinuityCorrelation.mockImplementation((folderId: string) => `corr-${folderId}`)
+  mockFolderState.activeFolderId = ''
   mockTerminalStoreState.terminals = []
   mockTerminalStoreState.activeTerminalId = ''
   mockWorkspaceStore.root = {
@@ -179,9 +179,9 @@ describe('normalizeShellForStartup', () => {
 })
 
 describe('useTerminalRestore', () => {
-  it('records project-switch start and live-pty restore path selection', async () => {
+  it('records folder-switch start and live-pty restore path selection', async () => {
     mockTerminalStoreState.terminals = [
-      { id: 'a-live', projectId: 'project-a', name: 'A', shell: 'bash', ptyId: 'pty-a' }
+      { id: 'a-live', folderId: 'folder-a', name: 'A', shell: 'bash', ptyId: 'pty-a' }
     ]
     mockLoadPersistedTerminals.mockResolvedValue({
       activeTerminalId: 'a-live',
@@ -190,7 +190,7 @@ describe('useTerminalRestore', () => {
           id: 'a-live',
           name: 'A',
           shell: 'bash',
-          cwd: '/projects/a',
+          cwd: '/folders/a',
           scrollback: []
         }
       ],
@@ -198,28 +198,28 @@ describe('useTerminalRestore', () => {
     })
 
     renderHook(() => {
-      mockProjectState.activeProjectId = 'project-a'
+      mockFolderState.activeFolderId = 'folder-a'
       useTerminalRestore()
     })
 
     await waitFor(() => {
       expect(mockRecordTerminalContinuityEvent).toHaveBeenCalledWith({
-        name: 'project-switch-start',
-        correlationId: 'corr-project-a',
-        projectId: 'project-a',
+        name: 'folder-switch-start',
+        correlationId: 'corr-folder-a',
+        folderId: 'folder-a',
         details: {
-          previousProjectId: undefined,
-          trigger: 'active-project-changed',
+          previousFolderId: undefined,
+          trigger: 'active-folder-changed',
           callId: expect.any(String),
-          restoreOwnerId: expect.stringContaining('project-a:')
+          restoreOwnerId: expect.stringContaining('folder-a:')
         }
       })
     })
 
     expect(mockRecordTerminalContinuityEvent).toHaveBeenCalledWith({
       name: 'restore-path-selected',
-      correlationId: 'corr-project-a',
-      projectId: 'project-a',
+      correlationId: 'corr-folder-a',
+      folderId: 'folder-a',
       details: {
         path: 'live-pty',
         liveTerminalCount: 1
@@ -229,7 +229,7 @@ describe('useTerminalRestore', () => {
 
   it('selects the persisted terminal without touching the pane tree', async () => {
     mockTerminalStoreState.terminals = [
-      { id: 'a-live', projectId: 'project-a', name: 'A', shell: 'bash', ptyId: 'pty-a' }
+      { id: 'a-live', folderId: 'folder-a', name: 'A', shell: 'bash', ptyId: 'pty-a' }
     ]
     mockLoadPersistedTerminals.mockResolvedValue({
       activeTerminalId: 'a-live',
@@ -238,7 +238,7 @@ describe('useTerminalRestore', () => {
           id: 'a-live',
           name: 'A',
           shell: 'bash',
-          cwd: '/projects/a',
+          cwd: '/folders/a',
           scrollback: []
         }
       ],
@@ -246,7 +246,7 @@ describe('useTerminalRestore', () => {
     })
 
     renderHook(() => {
-      mockProjectState.activeProjectId = 'project-a'
+      mockFolderState.activeFolderId = 'folder-a'
       useTerminalRestore()
     })
 
@@ -258,84 +258,84 @@ describe('useTerminalRestore', () => {
     expect(mockWorkspaceStore.setActiveTab).not.toHaveBeenCalled()
   })
 
-  it('does not apply cancelled live-terminal restore state after a project switch', async () => {
-    const projectALayout = {
+  it('does not apply cancelled live-terminal restore state after a folder switch', async () => {
+    const folderALayout = {
       resolve: undefined as ((value: null) => void) | undefined
     }
 
     mockTerminalStoreState.terminals = [
-      { id: 'a-live', projectId: 'project-a', name: 'A', shell: 'bash', ptyId: 'pty-a' },
-      { id: 'b-live', projectId: 'project-b', name: 'B', shell: 'bash', ptyId: 'pty-b' }
+      { id: 'a-live', folderId: 'folder-a', name: 'A', shell: 'bash', ptyId: 'pty-a' },
+      { id: 'b-live', folderId: 'folder-b', name: 'B', shell: 'bash', ptyId: 'pty-b' }
     ]
 
     mockLoadPersistedTerminals
       .mockImplementationOnce(
         () =>
           new Promise((resolve) => {
-            projectALayout.resolve = resolve
+            folderALayout.resolve = resolve
           })
       )
       .mockResolvedValueOnce(null)
 
-    const { rerender } = renderHook(({ projectId }) => {
-      mockProjectState.activeProjectId = projectId
+    const { rerender } = renderHook(({ folderId }) => {
+      mockFolderState.activeFolderId = folderId
       useTerminalRestore()
     }, {
-      initialProps: { projectId: 'project-a' }
+      initialProps: { folderId: 'folder-a' }
     })
 
-    rerender({ projectId: 'project-b' })
+    rerender({ folderId: 'folder-b' })
 
     await waitFor(() => {
       expect(mockTerminalStoreState.selectTerminal).toHaveBeenCalledWith('b-live')
     })
 
-    projectALayout.resolve?.(null)
+    folderALayout.resolve?.(null)
 
     await waitFor(() => {
       expect(mockLoadPersistedTerminals).toHaveBeenCalledTimes(2)
     })
 
-    // The cancelled project-a restore must not select its terminal
+    // The cancelled folder-a restore must not select its terminal
     expect(mockTerminalStoreState.selectTerminal).toHaveBeenCalledWith('b-live')
     expect(mockTerminalStoreState.selectTerminal).not.toHaveBeenCalledWith('a-live')
   })
 
   it('does not spawn a fallback terminal after cancelled restore errors', async () => {
-    const projectALayout = {
+    const folderALayout = {
       reject: undefined as ((reason?: unknown) => void) | undefined
     }
     const consoleErrorSpy = vi.spyOn(console, 'error').mockImplementation(() => {})
 
     mockTerminalStoreState.terminals = [
-      { id: 'b-live', projectId: 'project-b', name: 'B', shell: 'bash', ptyId: 'pty-b' }
+      { id: 'b-live', folderId: 'folder-b', name: 'B', shell: 'bash', ptyId: 'pty-b' }
     ]
 
     mockLoadPersistedTerminals
       .mockImplementationOnce(
         () =>
           new Promise((_, reject) => {
-            projectALayout.reject = reject
+            folderALayout.reject = reject
           })
       )
       .mockResolvedValueOnce(null)
 
     try {
-      const { rerender } = renderHook(({ projectId }) => {
-        mockProjectState.activeProjectId = projectId
+      const { rerender } = renderHook(({ folderId }) => {
+        mockFolderState.activeFolderId = folderId
         useTerminalRestore()
       }, {
-        initialProps: { projectId: 'project-a' }
+        initialProps: { folderId: 'folder-a' }
       })
 
-      rerender({ projectId: 'project-b' })
+      rerender({ folderId: 'folder-b' })
 
       await waitFor(() => {
         expect(mockTerminalStoreState.selectTerminal).toHaveBeenCalledWith('b-live')
         expect(mockTerminalStoreState.selectTerminal).toHaveBeenCalledWith('b-live')
       })
 
-      projectALayout.reject?.(new Error('restore failed'))
+      folderALayout.reject?.(new Error('restore failed'))
 
       await waitFor(() => {
         expect(consoleErrorSpy).toHaveBeenCalledWith(
@@ -359,7 +359,7 @@ describe('useTerminalRestore', () => {
     }
 
     mockTerminalStoreState.terminals = [
-      { id: 'b-live', projectId: 'project-b', name: 'B', shell: 'bash', ptyId: 'pty-b' }
+      { id: 'b-live', folderId: 'folder-b', name: 'B', shell: 'bash', ptyId: 'pty-b' }
     ]
 
     mockLoadPersistedTerminals
@@ -372,7 +372,7 @@ describe('useTerminalRestore', () => {
                 id: 'old-a',
                 name: 'A',
                 shell: 'bash',
-                cwd: '/projects/a',
+                cwd: '/folders/a',
                 scrollback: []
               }
             ],
@@ -388,20 +388,20 @@ describe('useTerminalRestore', () => {
         })
     )
 
-    const { rerender } = renderHook(({ projectId }) => {
-      mockProjectState.activeProjectId = projectId
+    const { rerender } = renderHook(({ folderId }) => {
+      mockFolderState.activeFolderId = folderId
       useTerminalRestore()
     }, {
-      initialProps: { projectId: 'project-a' }
+      initialProps: { folderId: 'folder-a' }
     })
 
     await waitFor(() => {
       expect(mockTerminalSpawn).toHaveBeenCalledTimes(1)
     })
 
-    rerender({ projectId: 'project-b' })
+    rerender({ folderId: 'folder-b' })
     mockTerminalStoreState.terminals = [
-      { id: 'b-live', projectId: 'project-b', name: 'B', shell: 'bash', ptyId: 'pty-b' }
+      { id: 'b-live', folderId: 'folder-b', name: 'B', shell: 'bash', ptyId: 'pty-b' }
     ]
 
     await waitFor(() => {
@@ -427,7 +427,7 @@ describe('useTerminalRestore', () => {
           id: 'persisted-a',
           name: 'A',
           shell: 'bash',
-          cwd: '/projects/a',
+          cwd: '/folders/a',
           scrollback: ['line 1']
         }
       ],
@@ -435,15 +435,15 @@ describe('useTerminalRestore', () => {
     })
 
     renderHook(() => {
-      mockProjectState.activeProjectId = 'project-a'
+      mockFolderState.activeFolderId = 'folder-a'
       useTerminalRestore()
     })
 
     await waitFor(() => {
       expect(mockRecordTerminalContinuityEvent).toHaveBeenCalledWith({
         name: 'restore-path-selected',
-        correlationId: 'corr-project-a',
-        projectId: 'project-a',
+        correlationId: 'corr-folder-a',
+        folderId: 'folder-a',
         details: {
           path: 'persisted-replay',
           persistedTerminalCount: 1
@@ -454,8 +454,8 @@ describe('useTerminalRestore', () => {
     await waitFor(() => {
       expect(mockRecordTerminalContinuityEvent).toHaveBeenCalledWith({
         name: 'restore-complete',
-        correlationId: 'corr-project-a',
-        projectId: 'project-a',
+        correlationId: 'corr-folder-a',
+        folderId: 'folder-a',
         terminalId: expect.any(String),
         details: {
           path: 'persisted-replay',
@@ -481,7 +481,7 @@ describe('useTerminalRestore', () => {
             id: 'persisted-a',
             name: 'A',
             shell: 'bash',
-            cwd: '/projects/a',
+            cwd: '/folders/a',
             scrollback: ['line 1']
           }
         ],
@@ -495,20 +495,20 @@ describe('useTerminalRestore', () => {
         })
     )
 
-    const { rerender } = renderHook(({ projectId }) => {
-      mockProjectState.activeProjectId = projectId
+    const { rerender } = renderHook(({ folderId }) => {
+      mockFolderState.activeFolderId = folderId
       useTerminalRestore()
     }, {
-      initialProps: { projectId: 'project-a' }
+      initialProps: { folderId: 'folder-a' }
     })
 
     await waitFor(() => {
       expect(mockTerminalSpawn).toHaveBeenCalledTimes(1)
     })
 
-    rerender({ projectId: 'project-b' })
+    rerender({ folderId: 'folder-b' })
     mockTerminalStoreState.terminals = [
-      { id: 'b-live', projectId: 'project-b', name: 'B', shell: 'bash', ptyId: 'pty-b' }
+      { id: 'b-live', folderId: 'folder-b', name: 'B', shell: 'bash', ptyId: 'pty-b' }
     ]
 
     await waitFor(() => {
@@ -524,25 +524,25 @@ describe('useTerminalRestore', () => {
     expect(mockRecordTerminalContinuityEvent).not.toHaveBeenCalledWith(
       expect.objectContaining({
         name: 'restore-complete',
-        correlationId: 'corr-project-a'
+        correlationId: 'corr-folder-a'
       })
     )
   })
 
   it('passes a stable owner token when marking restore progress', async () => {
     mockTerminalStoreState.terminals = [
-      { id: 'a-live', projectId: 'project-a', name: 'A', shell: 'bash', ptyId: 'pty-a' }
+      { id: 'a-live', folderId: 'folder-a', name: 'A', shell: 'bash', ptyId: 'pty-a' }
     ]
     mockLoadPersistedTerminals.mockResolvedValue(null)
 
     const { unmount } = renderHook(() => {
-      mockProjectState.activeProjectId = 'project-a'
+      mockFolderState.activeFolderId = 'folder-a'
       useTerminalRestore()
     })
 
     await waitFor(() => {
       expect(mockSetTerminalRestoreInProgress).toHaveBeenCalledWith(
-        'project-a',
+        'folder-a',
         true,
         expect.any(String)
       )
@@ -552,7 +552,7 @@ describe('useTerminalRestore', () => {
     unmount()
 
     await waitFor(() => {
-      expect(mockSetTerminalRestoreInProgress).toHaveBeenCalledWith('project-a', false, ownerToken)
+      expect(mockSetTerminalRestoreInProgress).toHaveBeenCalledWith('folder-a', false, ownerToken)
     })
   })
 
@@ -573,11 +573,11 @@ describe('useTerminalRestore', () => {
         })
     )
 
-    const { rerender } = renderHook(({ projectId }) => {
-      mockProjectState.activeProjectId = projectId
+    const { rerender } = renderHook(({ folderId }) => {
+      mockFolderState.activeFolderId = folderId
       useTerminalRestore()
     }, {
-      initialProps: { projectId: 'project-a' }
+      initialProps: { folderId: 'folder-a' }
     })
 
     await waitFor(() => {
@@ -585,9 +585,9 @@ describe('useTerminalRestore', () => {
     })
 
     mockTerminalStoreState.terminals = [
-      { id: 'b-live', projectId: 'project-b', name: 'B', shell: 'bash', ptyId: 'pty-b' }
+      { id: 'b-live', folderId: 'folder-b', name: 'B', shell: 'bash', ptyId: 'pty-b' }
     ]
-    rerender({ projectId: 'project-b' })
+    rerender({ folderId: 'folder-b' })
 
     await waitFor(() => {
       expect(mockTerminalStoreState.selectTerminal).toHaveBeenCalledWith('b-live')
@@ -604,39 +604,39 @@ describe('useTerminalRestore', () => {
     expect(mockTerminalStoreState.selectTerminal).not.toHaveBeenCalledWith('new-terminal')
   })
 
-  // Project Switch Terminal Preservation tests
-  // These tests verify the behavioral contract that PTYs are NOT killed when switching projects
-  it('should NOT call terminalApi.kill when switching projects with live terminals', async () => {
-    // Setup: terminals exist in both projects with live PTYs
+  // Folder Switch Terminal Preservation tests
+  // These tests verify the behavioral contract that PTYs are NOT killed when switching folders
+  it('should NOT call terminalApi.kill when switching folders with live terminals', async () => {
+    // Setup: terminals exist in both folders with live PTYs
     mockTerminalStoreState.terminals = [
-      { id: 'a-live', projectId: 'project-a', name: 'A', shell: 'bash', ptyId: 'pty-a' },
-      { id: 'b-live', projectId: 'project-b', name: 'B', shell: 'bash', ptyId: 'pty-b' }
+      { id: 'a-live', folderId: 'folder-a', name: 'A', shell: 'bash', ptyId: 'pty-a' },
+      { id: 'b-live', folderId: 'folder-b', name: 'B', shell: 'bash', ptyId: 'pty-b' }
     ]
     mockLoadPersistedTerminals.mockResolvedValue(null)
 
-    const { rerender } = renderHook(({ projectId }) => {
-      mockProjectState.activeProjectId = projectId
+    const { rerender } = renderHook(({ folderId }) => {
+      mockFolderState.activeFolderId = folderId
       useTerminalRestore()
     }, {
-      initialProps: { projectId: 'project-a' }
+      initialProps: { folderId: 'folder-a' }
     })
 
-    // Switch to project-b
-    rerender({ projectId: 'project-b' })
+    // Switch to folder-b
+    rerender({ folderId: 'folder-b' })
 
     await waitFor(() => {
       expect(mockSaveTerminalLayout).toHaveBeenCalledWith(
-        'project-a',
+        'folder-a',
         expect.objectContaining({
-          correlationId: 'corr-project-b',
-          reason: 'project-switch',
-          targetProjectId: 'project-b'
+          correlationId: 'corr-folder-b',
+          reason: 'folder-switch',
+          targetFolderId: 'folder-b'
         })
       )
     })
 
-    // The key assertion: terminalApi.kill should NOT be called during project switch
-    // (the old implementation would have called kill for project-a's terminals)
+    // The key assertion: terminalApi.kill should NOT be called during folder switch
+    // (the old implementation would have called kill for folder-a's terminals)
     expect(mockTerminalKill).not.toHaveBeenCalled()
   })
 })
