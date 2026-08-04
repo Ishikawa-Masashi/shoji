@@ -9,7 +9,7 @@ import { gitApi } from '@/lib/api'
 import { fileName } from './git-format'
 import type { GitFileVersions } from '@shared/types/git.types'
 
-const LAYOUT_STORAGE_KEY = 'termul:git-diff-layout'
+const LAYOUT_STORAGE_KEY = 'shoji:git-diff-layout'
 const LAYOUTS: readonly DiffLayout[] = ['split', 'unified']
 
 interface GitDiffPanelProps {

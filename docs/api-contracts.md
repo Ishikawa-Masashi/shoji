@@ -1,11 +1,11 @@
-# Termul Manager - API Contracts
+# Shoji - API Contracts
 
 **Date:** 2026-05-09
 **Surface:** Internal Tauri command and event API
 
 ## Overview
 
-Termul Manager does not expose a public HTTP API. Its primary integration surface is an **internal IPC contract** between the React renderer and the Rust/Tauri runtime.
+Shoji does not expose a public HTTP API. Its primary integration surface is an **internal IPC contract** between the React renderer and the Rust/Tauri runtime.
 
 This contract is implemented through:
 

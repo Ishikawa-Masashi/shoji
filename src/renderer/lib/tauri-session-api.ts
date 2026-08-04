@@ -23,7 +23,7 @@ import { IpcErrorCodes } from '@shared/types/ipc.types'
 // Constants
 // ============================================================================
 
-const STORE_FILE = 'termul-sessions.json'
+const STORE_FILE = 'shoji-sessions.json'
 const SESSION_KEY = 'sessions/auto-save'
 const AUTO_SAVE_DEBOUNCE_MS = 2000 // 2 seconds
 const CURRENT_VERSION = 1

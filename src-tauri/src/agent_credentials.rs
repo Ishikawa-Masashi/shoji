@@ -9,7 +9,7 @@ use keyring::Entry;
 use serde::Serialize;
 
 /// Keychain service name. Stable: changing it orphans stored keys.
-const SERVICE: &str = "termul-agent";
+const SERVICE: &str = "shoji-agent";
 
 fn entry(provider: &str) -> Result<Entry, String> {
     Entry::new(SERVICE, provider).map_err(|cause| format!("keychain unavailable: {cause}"))

@@ -6,5 +6,8 @@
  * is what guards those files.
  */
 export default {
-  '*.{js,jsx,mjs,cjs}': 'bunx eslint --max-warnings=0',
+  // `--no-warn-ignored` because lint-staged passes whatever is staged, including
+  // files eslint is configured to ignore; without it that notice is a warning,
+  // and `--max-warnings=0` turns it into a failed commit.
+  '*.{js,jsx,mjs,cjs}': 'bunx eslint --max-warnings=0 --no-warn-ignored',
 }

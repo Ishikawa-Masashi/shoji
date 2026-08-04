@@ -60,7 +60,7 @@ export function showUpdateToast(version: string, releaseNotes?: string): void {
       onClick: () => {
         if (isAur) {
           toast.info('Run in terminal', {
-            description: 'yay -S termul-manager'
+            description: 'yay -S shoji'
           })
           return
         }

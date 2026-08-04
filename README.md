@@ -1,22 +1,22 @@
 <div align="center">
 
-# 🖥️ Termul Manager
+# 🖥️ Shoji
 
 **A modern, project-aware terminal manager built with Tauri**
 
-Termul treats workspaces as first-class citizens, allowing you to organize terminals by project with persistent sessions, snapshots, and a clean tabbed interface.
+Shoji treats workspaces as first-class citizens, allowing you to organize terminals by project with persistent sessions, snapshots, and a clean tabbed interface.
 
-[![GitHub Stars](https://img.shields.io/github/stars/gnoviawan/termul?style=social)](https://github.com/gnoviawan/termul/stargazers)
-[![GitHub Issues](https://img.shields.io/github/issues/gnoviawan/termul)](https://github.com/gnoviawan/termul/issues)
-[![License](https://img.shields.io/github/license/gnoviawan/termul)](LICENSE)
-[![Latest Release](https://img.shields.io/github/v/release/gnoviawan/termul?include_prereleases)](https://github.com/gnoviawan/termul/releases)
+[![GitHub Stars](https://img.shields.io/github/stars/gnoviawan/shoji?style=social)](https://github.com/gnoviawan/shoji/stargazers)
+[![GitHub Issues](https://img.shields.io/github/issues/gnoviawan/shoji)](https://github.com/gnoviawan/shoji/issues)
+[![License](https://img.shields.io/github/license/gnoviawan/shoji)](LICENSE)
+[![Latest Release](https://img.shields.io/github/v/release/gnoviawan/shoji?include_prereleases)](https://github.com/gnoviawan/shoji/releases)
 
-[![Platform](https://img.shields.io/badge/Platform-Windows%20%7C%20macOS%20%7C%20Linux-blue)](https://github.com/gnoviawan/termul)
+[![Platform](https://img.shields.io/badge/Platform-Windows%20%7C%20macOS%20%7C%20Linux-blue)](https://github.com/gnoviawan/shoji)
 [![Tauri](https://img.shields.io/badge/Tauri-2.0-FFC131?logo=tauri&logoColor=white)](https://tauri.app)
 [![React](https://img.shields.io/badge/React-18-61DAFB?logo=react&logoColor=white)](https://react.dev)
 [![TypeScript](https://img.shields.io/badge/TypeScript-5-3178C6?logo=typescript&logoColor=white)](https://www.typescriptlang.org)
 
-[Getting Started](#-getting-started) · [Features](#-features) · [Documentation](#-documentation) · [Contributing](CONTRIBUTING.md) · [Report Bug](https://github.com/gnoviawan/termul/issues/new?template=bug_report.md) · [Request Feature](https://github.com/gnoviawan/termul/issues/new?template=feature_request.md)
+[Getting Started](#-getting-started) · [Features](#-features) · [Documentation](#-documentation) · [Contributing](CONTRIBUTING.md) · [Report Bug](https://github.com/gnoviawan/shoji/issues/new?template=bug_report.md) · [Request Feature](https://github.com/gnoviawan/shoji/issues/new?template=feature_request.md)
 
 </div>
 
@@ -91,7 +91,7 @@ Termul treats workspaces as first-class citizens, allowing you to organize termi
 
 ## 📸 Screenshots
 
-![Termul Manager Screenshot](img/termul.png)
+![Shoji Screenshot](img/shoji.png)
 
 ## 🚀 Getting Started
 
@@ -159,8 +159,8 @@ rustc --version && cargo --version
 
 ```bash
 # Clone the repository
-git clone https://github.com/gnoviawan/termul.git
-cd termul
+git clone https://github.com/gnoviawan/shoji.git
+cd shoji
 
 # Install dependencies
 bun install
@@ -285,7 +285,7 @@ bun run tauri <command>  # Direct Tauri CLI access
 
 ## ⭐ Star History
 
-[![Star History Chart](https://api.star-history.com/chart?repos=gnoviawan/termul&type=date&legend=top-left)](https://www.star-history.com/?type=date&repos=gnoviawan%2Ftermul)
+[![Star History Chart](https://api.star-history.com/chart?repos=gnoviawan/shoji&type=date&legend=top-left)](https://www.star-history.com/?type=date&repos=gnoviawan%2Fshoji)
 
 ## 🤝 Contributing
 

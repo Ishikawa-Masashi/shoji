@@ -15,7 +15,7 @@ vi.mock('react-i18next', () => ({
 }))
 
 vi.mock('@/stores/project-store', () => ({
-  useActiveProject: () => ({ id: '1', name: 'Termul', color: 'blue', path: '/repo' })
+  useActiveProject: () => ({ id: '1', name: 'Shoji', color: 'blue', path: '/repo' })
 }))
 
 vi.mock('./ProjectSettings', () => ({

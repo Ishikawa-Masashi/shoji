@@ -9,7 +9,7 @@
  * Printed to stdout once the server is listening. Rust parses this to learn the
  * port, which is ephemeral so two app instances never contend for one.
  */
-export const READY_PREFIX = 'TERMUL_SIDECAR_READY '
+export const READY_PREFIX = 'SHOJI_SIDECAR_READY '
 
 export interface SidecarReady {
   port: number
@@ -22,7 +22,7 @@ export interface SidecarReady {
  * through the webview: Rust reads it from the OS keychain and writes it down
  * the channel it already holds open as the orphan guard.
  */
-export const CREDENTIALS_PREFIX = 'TERMUL_SIDECAR_CREDENTIALS '
+export const CREDENTIALS_PREFIX = 'SHOJI_SIDECAR_CREDENTIALS '
 
 /**
  * API keys by provider id, merged into what the sidecar already holds. A null

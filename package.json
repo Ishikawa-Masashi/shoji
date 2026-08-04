@@ -1,17 +1,17 @@
 {
-  "name": "termul-manager",
-  "productName": "Termul Manager",
+  "name": "shoji",
+  "productName": "Shoji",
   "version": "0.3.6",
-  "description": "Project-aware terminal that treats workspaces as first-class citizens",
+  "description": "Workspace shell that treats projects as first-class citizens: split panes for editors, browsers and diffs, a docked terminal, and a built-in coding agent",
   "author": "gnoviawan",
   "contributors": [
     "mannnrachman (Tauri port)"
   ],
   "repository": {
     "type": "git",
-    "url": "git+https://github.com/gnoviawan/termul.git"
+    "url": "git+https://github.com/gnoviawan/shoji.git"
   },
-  "homepage": "https://github.com/gnoviawan/termul",
+  "homepage": "https://github.com/gnoviawan/shoji",
   "license": "MIT",
   "private": true,
   "type": "module",

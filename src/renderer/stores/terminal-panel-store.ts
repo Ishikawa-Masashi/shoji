@@ -1,7 +1,7 @@
 import { create } from 'zustand'
 import { useTerminalStore } from './terminal-store'
 
-const HEIGHT_STORAGE_KEY = 'termul:terminal-panel-height'
+const HEIGHT_STORAGE_KEY = 'shoji:terminal-panel-height'
 export const TERMINAL_PANEL_MIN_HEIGHT = 120
 export const TERMINAL_PANEL_MAX_HEIGHT = 900
 const DEFAULT_HEIGHT = 280

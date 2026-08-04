@@ -75,7 +75,7 @@ describe('GitDiffPanel', () => {
   })
 
   it('restores the persisted layout preference', async () => {
-    window.localStorage.setItem('termul:git-diff-layout', 'unified')
+    window.localStorage.setItem('shoji:git-diff-layout', 'unified')
 
     renderPanel()
 

@@ -1,15 +1,15 @@
-# Termul Manager - Source Tree Analysis
+# Shoji - Source Tree Analysis
 
 **Date:** 2026-05-09
 
 ## Overview
 
-Termul Manager is organized as a single desktop application repository with a clear split between renderer code, shared contracts, and the Tauri/Rust runtime. The dominant implementation surface is in `src/renderer/`, while `src-tauri/` provides native capabilities and packaging assets.
+Shoji is organized as a single desktop application repository with a clear split between renderer code, shared contracts, and the Tauri/Rust runtime. The dominant implementation surface is in `src/renderer/`, while `src-tauri/` provides native capabilities and packaging assets.
 
 ## Complete Directory Structure
 
 ```text
-termul/
+shoji/
 ├── .github/                     # CI, PR validation, release, packaging workflows
 │   └── workflows/
 ├── docs/                        # Generated docs, operational notes, verification docs

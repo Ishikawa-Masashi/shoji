@@ -7,7 +7,7 @@ import {
   useProjects
 } from '@/stores/project-store'
 
-const PROJECTS_SECTION_STORAGE_KEY = 'termul:sidebar-projects-section'
+const PROJECTS_SECTION_STORAGE_KEY = 'shoji:sidebar-projects-section'
 
 interface ProjectsSectionProps {
   /** Opening the new-project modal is the layout's job, so it stays a prop. */

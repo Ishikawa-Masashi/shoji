@@ -20,14 +20,14 @@ concurrency:
 
 jobs:
   publish:
-    name: Update termul-manager on AUR
+    name: Update shoji on AUR
     runs-on: ubuntu-latest
     if: github.event_name == 'workflow_dispatch' || github.event_name == 'push'
     container:
       image: archlinux:base-devel
     env:
-      AUR_PACKAGE: termul-manager
-      AUR_REPO: ssh://aur@aur.archlinux.org/termul-manager.git
+      AUR_PACKAGE: shoji
+      AUR_REPO: ssh://aur@aur.archlinux.org/shoji.git
     steps:
       - name: Install tools
         run: |
@@ -86,7 +86,7 @@ jobs:
           runuser -u builder -- git clone "$AUR_REPO" "/home/builder/$AUR_PACKAGE"
 
       - name: Update PKGBUILD
-        working-directory: /home/builder/termul-manager
+        working-directory: /home/builder/shoji
         env:
           VERSION: ${{ steps.version.outputs.version }}
         run: |
@@ -98,7 +98,7 @@ jobs:
           runuser -u builder -- bash -c 'makepkg --printsrcinfo > .SRCINFO'
 
       - name: Commit and push
-        working-directory: /home/builder/termul-manager
+        working-directory: /home/builder/shoji
         env:
           VERSION: ${{ steps.version.outputs.version }}
         run: |

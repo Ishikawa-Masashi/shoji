@@ -1,9 +1,9 @@
 (function() {
-  if (document.getElementById('__termul_annotation_layer')) return;
+  if (document.getElementById('__shoji_annotation_layer')) return;
 
-  var OVERLAY_ID = '__termul_annotation_layer';
-  var RECT_ID = '__termul_annotation_rect';
-  var HIGHLIGHT_ID = '__termul_annotation_highlight';
+  var OVERLAY_ID = '__shoji_annotation_layer';
+  var RECT_ID = '__shoji_annotation_rect';
+  var HIGHLIGHT_ID = '__shoji_annotation_highlight';
   var MAX_TEXT_CONTENT_LENGTH = 2000;
   var MAX_SELECTOR_LENGTH = 500;
   var MAX_ATTRIBUTE_VALUE_LENGTH = 500;
@@ -18,7 +18,7 @@
     'data-testid'
   ];
 
-  var mode = window.__termul_annotation_mode === 'select' ? 'select' : 'draw';
+  var mode = window.__shoji_annotation_mode === 'select' ? 'select' : 'draw';
   var overlay = document.createElement('div');
   overlay.id = OVERLAY_ID;
   overlay.style.cssText = mode === 'select'
@@ -305,7 +305,7 @@
     var textResult = sanitizeAndTruncate(element.textContent || '', MAX_TEXT_CONTENT_LENGTH);
 
     return {
-      tabId: window.__termul_annotation_tab_id || '',
+      tabId: window.__shoji_annotation_tab_id || '',
       url: stripControlChars(location.href),
       title: stripControlChars(document.title || ''),
       viewportWidth: window.innerWidth,
@@ -386,7 +386,7 @@
       var x = Math.min(startX, currentX);
       var y = Math.min(startY, currentY);
       invoke('browser_tab_report_region_captured', {
-        tabId: window.__termul_annotation_tab_id || '',
+        tabId: window.__shoji_annotation_tab_id || '',
         x: x,
         y: y,
         width: width,
@@ -440,8 +440,8 @@
   }
 
   // --- Marker System ---
-  var MARKER_CONTAINER_ID = '__termul_marker_container';
-  var MARKER_CLASS = '__termul_marker';
+  var MARKER_CONTAINER_ID = '__shoji_marker_container';
+  var MARKER_CLASS = '__shoji_marker';
   var markerContainer = null;
   var markerRegistry = {};
   var markerRafId = 0;
@@ -563,7 +563,7 @@
     ].join(';');
 
     if (data.id === selectedId) {
-      el.classList.add('__termul_marker_selected');
+      el.classList.add('__shoji_marker_selected');
     }
 
     el.addEventListener('click', function onMarkerClick(e) {
@@ -571,7 +571,7 @@
       e.stopPropagation();
       e.stopImmediatePropagation();
       invoke('browser_tab_report_annotation_marker_clicked', {
-        tabId: window.__termul_annotation_tab_id || '',
+        tabId: window.__shoji_annotation_tab_id || '',
         annotationId: data.id
       });
     });
@@ -580,14 +580,14 @@
   }
 
   // Inject marker styling once
-  if (!document.getElementById('__termul_marker_styles')) {
+  if (!document.getElementById('__shoji_marker_styles')) {
     var style = document.createElement('style');
-    style.id = '__termul_marker_styles';
+    style.id = '__shoji_marker_styles';
     style.textContent = [
       '.' + MARKER_CLASS + ' {',
       '  transition: transform 0.15s ease, background 0.1s ease, border-color 0.1s ease;',
       '}',
-      '.' + MARKER_CLASS + '.__termul_marker_selected {',
+      '.' + MARKER_CLASS + '.__shoji_marker_selected {',
       '  background: #3b82f6;',
       '  border-color: #ffffff;',
       '  transform: scale(1.2);',
@@ -598,7 +598,7 @@
       '  .' + MARKER_CLASS + ' {',
       '    transition: none;',
       '  }',
-      '  .' + MARKER_CLASS + '.__termul_marker_selected {',
+      '  .' + MARKER_CLASS + '.__shoji_marker_selected {',
       '    transform: scale(1);',
       '  }',
       '}'
@@ -606,8 +606,8 @@
     document.head.appendChild(style);
   }
 
-  window.__termul_render_markers = function(annotations, selectedId) {
-    window.__termul_remove_markers();
+  window.__shoji_render_markers = function(annotations, selectedId) {
+    window.__shoji_remove_markers();
     if (!annotations || annotations.length === 0) return;
 
     var container = ensureMarkerContainer();
@@ -627,21 +627,21 @@
     startMarkerTracking();
   };
 
-  window.__termul_update_marker_selection = function(selectedId) {
+  window.__shoji_update_marker_selection = function(selectedId) {
     if (!markerContainer) return;
     var markers = markerContainer.querySelectorAll('.' + MARKER_CLASS);
     for (var i = 0; i < markers.length; i++) {
       var m = markers[i];
       var isSelected = String(m.dataset.annotationId) === String(selectedId);
       if (isSelected) {
-        m.classList.add('__termul_marker_selected');
+        m.classList.add('__shoji_marker_selected');
       } else {
-        m.classList.remove('__termul_marker_selected');
+        m.classList.remove('__shoji_marker_selected');
       }
     }
   };
 
-  window.__termul_remove_markers = function() {
+  window.__shoji_remove_markers = function() {
     stopMarkerTracking();
     if (markerContainer) {
       markerContainer.remove();
@@ -651,9 +651,9 @@
   };
   // --- End Marker System ---
 
-  window.__termul_remove_annotation_overlay = function() {
-    window.__termul_remove_markers();
-    var markerStylesEl = document.getElementById('__termul_marker_styles');
+  window.__shoji_remove_annotation_overlay = function() {
+    window.__shoji_remove_markers();
+    var markerStylesEl = document.getElementById('__shoji_marker_styles');
     if (markerStylesEl) {
       markerStylesEl.remove();
     }
@@ -675,9 +675,9 @@
     document.removeEventListener('keydown', onKeyDown, true);
     document.removeEventListener('contextmenu', onContextMenu, true);
     document.documentElement.style.cursor = previousCursor;
-    delete window.__termul_remove_annotation_overlay;
-    delete window.__termul_annotation_tab_id;
-    delete window.__termul_annotation_mode;
+    delete window.__shoji_remove_annotation_overlay;
+    delete window.__shoji_annotation_tab_id;
+    delete window.__shoji_annotation_mode;
   };
 
   document.addEventListener('mousedown', onMouseDown, true);

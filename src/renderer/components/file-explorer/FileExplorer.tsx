@@ -574,15 +574,15 @@ export function FileExplorer(): React.JSX.Element {
 				}
 				useEditorStore.getState().updateCursorPosition(filePath, lineNumber, 1);
 				const revealDetail = { filePath, lineNumber, searchTerm };
-				(window as unknown as { __termulPendingRevealLine?: typeof revealDetail }).__termulPendingRevealLine = revealDetail;
+				(window as unknown as { __shojiPendingRevealLine?: typeof revealDetail }).__shojiPendingRevealLine = revealDetail;
 				window.dispatchEvent(
-					new CustomEvent("termul:reveal-line", {
+					new CustomEvent("shoji:reveal-line", {
 						detail: revealDetail,
 					}),
 				);
 				requestAnimationFrame(() => {
 					window.dispatchEvent(
-						new CustomEvent("termul:reveal-line", {
+						new CustomEvent("shoji:reveal-line", {
 							detail: revealDetail,
 						}),
 					);

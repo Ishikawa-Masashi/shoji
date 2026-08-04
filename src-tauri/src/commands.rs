@@ -730,7 +730,7 @@ fn rg_sidecar_name() -> &'static str {
 }
 
 fn resolve_rg_path() -> (String, String) {
-    let from_env = std::env::var("TERMUL_RG_PATH")
+    let from_env = std::env::var("SHOJI_RG_PATH")
         .ok()
         .filter(|v| !v.trim().is_empty());
     if let Some(path) = from_env {

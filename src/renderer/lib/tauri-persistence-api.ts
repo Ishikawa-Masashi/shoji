@@ -1,7 +1,7 @@
 import { Store } from '@tauri-apps/plugin-store'
 import type { IpcResult } from '@shared/types/ipc.types'
 
-const STORE_FILE = 'termul-data.json'
+const STORE_FILE = 'shoji-data.json'
 const DEBOUNCE_MS = 500
 const CURRENT_VERSION = 1
 

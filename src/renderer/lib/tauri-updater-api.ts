@@ -13,14 +13,14 @@ import { BackupErrorCodes, createBackup, setAppVersion } from './tauri-backup-ap
 import { keepPreviousVersion, setCurrentVersion } from './tauri-rollback-api'
 
 const STABLE_UPDATE_MANIFEST_URL =
-  'https://github.com/gnoviawan/termul/releases/latest/download/latest.json'
-const UPSTREAM_LATEST_RELEASE_URL = 'https://api.github.com/repos/gnoviawan/termul/releases/latest'
+  'https://github.com/gnoviawan/shoji/releases/latest/download/latest.json'
+const UPSTREAM_LATEST_RELEASE_URL = 'https://api.github.com/repos/gnoviawan/shoji/releases/latest'
 const AUR_UPDATE_CHECK_TIMEOUT_MS = 8000
 
 export type UpdateMode = 'tauri' | 'aur'
 
 const UPDATE_MODE: UpdateMode =
-  import.meta.env.VITE_TERMUL_UPDATE_MODE === 'aur' ? 'aur' : 'tauri'
+  import.meta.env.VITE_SHOJI_UPDATE_MODE === 'aur' ? 'aur' : 'tauri'
 
 /**
  * Default mode uses Tauri's signed updater manifest and self-update flow.
@@ -349,7 +349,7 @@ export async function downloadUpdate(
 
     return {
       success: false,
-      error: 'AUR build cannot self-update. Update with: yay -S termul-manager',
+      error: 'AUR build cannot self-update. Update with: yay -S shoji',
       code: UpdaterErrorCodes.UPDATE_NOT_AVAILABLE
     }
   }
@@ -415,7 +415,7 @@ export async function installAndRestart(): Promise<IpcResult<void>> {
   if (isAurUpdateMode()) {
     return {
       success: false,
-      error: 'AUR build cannot self-install updates. Update with: yay -S termul-manager',
+      error: 'AUR build cannot self-install updates. Update with: yay -S shoji',
       code: UpdaterErrorCodes.UPDATE_NOT_AVAILABLE
     }
   }

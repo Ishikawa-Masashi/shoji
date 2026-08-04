@@ -33,7 +33,7 @@ vi.mock('@/stores/toc-settings-store', () => ({
 describe('CodeEditor', () => {
   beforeEach(() => {
     vi.clearAllMocks()
-    delete (global as { __termulPendingRevealLine?: unknown }).__termulPendingRevealLine
+    delete (global as { __shojiPendingRevealLine?: unknown }).__shojiPendingRevealLine
   })
 
   it('restores initial cursor/scroll state once without re-triggering on later cursor updates', () => {
@@ -112,7 +112,7 @@ describe('CodeEditor', () => {
     )
 
     window.dispatchEvent(
-      new CustomEvent('termul:reveal-line', {
+      new CustomEvent('shoji:reveal-line', {
         detail: {
           filePath: '/project/src/example.ts',
           lineNumber: 7,
@@ -123,6 +123,6 @@ describe('CodeEditor', () => {
 
     expect(mockScrollToLine).toHaveBeenCalledWith(7, 'needle')
     expect(mockScrollToLine).toHaveBeenCalledTimes(1)
-    expect((global as { __termulPendingRevealLine?: unknown }).__termulPendingRevealLine).toBeUndefined()
+    expect((global as { __shojiPendingRevealLine?: unknown }).__shojiPendingRevealLine).toBeUndefined()
   })
 })

@@ -1,5 +1,5 @@
 ---
-project_name: 'termul'
+project_name: 'shoji'
 user_name: 'Althio'
 date: '2026-05-09'
 sections_completed: ['technology_stack', 'language_rules', 'framework_rules', 'testing_rules', 'quality_rules', 'workflow_rules', 'anti_patterns']

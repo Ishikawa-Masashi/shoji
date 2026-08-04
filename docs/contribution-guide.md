@@ -1,4 +1,4 @@
-# Termul Manager - Contribution Guide
+# Shoji - Contribution Guide
 
 **Date:** 2026-05-09
 

@@ -46,7 +46,7 @@ export function TauriTitleBar(): React.JSX.Element {
         className="text-xs font-semibold text-muted-foreground tracking-wider uppercase px-3"
         data-tauri-drag-region
       >
-        termul
+        shoji
       </span>
 
       <div className="flex items-center h-full">

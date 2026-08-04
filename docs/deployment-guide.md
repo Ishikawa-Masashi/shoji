@@ -1,10 +1,10 @@
-# Termul Manager - Deployment Guide
+# Shoji - Deployment Guide
 
 **Date:** 2026-05-09
 
 ## Overview
 
-Termul Manager is distributed as a packaged Tauri desktop application. Deployment is release-driven and centered on GitHub Actions workflows that build platform artifacts, sign updater packages, validate release metadata, and publish release assets.
+Shoji is distributed as a packaged Tauri desktop application. Deployment is release-driven and centered on GitHub Actions workflows that build platform artifacts, sign updater packages, validate release metadata, and publish release assets.
 
 ## Packaging Model
 
@@ -29,7 +29,7 @@ Important configured values include:
 
 - `frontendDist: ../dist-tauri`
 - hidden startup window (`visible: false`) until renderer readiness
-- updater endpoint: `https://github.com/gnoviawan/termul/releases/latest/download/latest.json`
+- updater endpoint: `https://github.com/gnoviawan/shoji/releases/latest/download/latest.json`
 - updater public key embedded in app config
 - bundle targets: `all`
 
@@ -155,7 +155,7 @@ Repository scripts also support Intel macOS builds locally.
 
 ## Additional Distribution Workflow
 
-The repository also contains `.github/workflows/publish-aur.yml`, which updates the Arch Linux AUR package `termul-manager` by:
+The repository also contains `.github/workflows/publish-aur.yml`, which updates the Arch Linux AUR package `shoji` by:
 
 - resolving the version from tag or workflow input
 - cloning the AUR repo

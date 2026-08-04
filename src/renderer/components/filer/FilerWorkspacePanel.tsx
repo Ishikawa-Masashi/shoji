@@ -4,8 +4,8 @@ import { Columns2, Rows2, Square, SquareSplitHorizontal } from 'lucide-react'
 import { FilerPanel } from './FilerPanel'
 import { usePersistedChoice } from '@/hooks/use-persisted-choice'
 
-const FILER_ORIENTATION_STORAGE_KEY = 'termul:filer-orientation'
-const FILER_PANE_MODE_STORAGE_KEY = 'termul:filer-pane-mode'
+const FILER_ORIENTATION_STORAGE_KEY = 'shoji:filer-orientation'
+const FILER_PANE_MODE_STORAGE_KEY = 'shoji:filer-pane-mode'
 
 type FilerOrientation = 'horizontal' | 'vertical'
 type FilerPaneMode = 'single' | 'dual'

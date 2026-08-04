@@ -13,7 +13,7 @@ import { createWorkspaceTools } from './tools'
 import type { AgentChatEvent } from '../src/shared/types/agent.types'
 
 const SYSTEM_PROMPT = [
-  'You are a coding assistant embedded in the Termul workspace shell.',
+  'You are a coding assistant embedded in the Shoji workspace shell.',
   'You can read files and list directories inside the open workspace.',
   'Prefer inspecting the workspace over guessing. Be concise.'
 ].join(' ')

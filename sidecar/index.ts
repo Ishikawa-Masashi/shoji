@@ -29,7 +29,7 @@ import type {
  * absent on non-browser clients, so the token — not the origin — is what
  * actually authenticates a connection.
  */
-const AUTH_TOKEN = process.env.TERMUL_SIDECAR_TOKEN ?? ''
+const AUTH_TOKEN = process.env.SHOJI_SIDECAR_TOKEN ?? ''
 
 /** Defence in depth alongside the token: reject obviously foreign web origins. */
 const TRUSTED_ORIGINS = new Set([
@@ -177,14 +177,14 @@ async function handleRequest(raw: string): Promise<string | null> {
 }
 
 if (!AUTH_TOKEN) {
-  console.error('TERMUL_SIDECAR_TOKEN is required; refusing to start unauthenticated')
+  console.error('SHOJI_SIDECAR_TOKEN is required; refusing to start unauthenticated')
   process.exit(1)
 }
 
 // Port 0 asks the OS for a free port, so a second app instance cannot collide
 // with the first. Rust reads the chosen port off stdout.
 const server = Bun.serve({
-  port: Number(process.env.TERMUL_SIDECAR_PORT ?? 0),
+  port: Number(process.env.SHOJI_SIDECAR_PORT ?? 0),
   hostname: '127.0.0.1',
   fetch(request, bunServer) {
     if (!isTrustedOrigin(request) || !isAuthorized(request)) {

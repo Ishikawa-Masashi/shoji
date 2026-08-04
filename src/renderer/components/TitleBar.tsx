@@ -46,7 +46,7 @@ export function TitleBar({
         <span
           className="text-xs font-semibold text-muted-foreground tracking-wider uppercase pointer-events-none"
         >
-          termul
+          shoji
         </span>
       </div>
 

@@ -13,10 +13,10 @@ use std::sync::Mutex;
 use std::time::{Duration, Instant};
 
 /// Matches `READY_PREFIX` in `sidecar/protocol.ts`.
-const READY_PREFIX: &str = "TERMUL_SIDECAR_READY ";
+const READY_PREFIX: &str = "SHOJI_SIDECAR_READY ";
 
 /// Matches `CREDENTIALS_PREFIX` in `sidecar/protocol.ts`.
-const CREDENTIALS_PREFIX: &str = "TERMUL_SIDECAR_CREDENTIALS ";
+const CREDENTIALS_PREFIX: &str = "SHOJI_SIDECAR_CREDENTIALS ";
 
 /// The sidecar binds an ephemeral port and prints it; if it has not done so by
 /// now something is wrong and we surface the failure instead of hanging.
@@ -141,7 +141,7 @@ fn spawn(workspace_root: &PathBuf, token: &str) -> Result<Child, String> {
 
     command
         .current_dir(workspace_root)
-        .env("TERMUL_SIDECAR_TOKEN", token)
+        .env("SHOJI_SIDECAR_TOKEN", token)
         // stdin stays piped and open: the sidecar shuts itself down when it
         // closes, so it cannot outlive us as an orphan.
         .stdin(Stdio::piped())
@@ -154,9 +154,9 @@ fn spawn(workspace_root: &PathBuf, token: &str) -> Result<Child, String> {
 fn bundled_binary_path() -> Option<PathBuf> {
     let exe_dir = std::env::current_exe().ok()?.parent()?.to_path_buf();
     let name = if cfg!(windows) {
-        "termul-sidecar.exe"
+        "shoji-sidecar.exe"
     } else {
-        "termul-sidecar"
+        "shoji-sidecar"
     };
     let candidate = exe_dir.join(name);
     candidate.exists().then_some(candidate)

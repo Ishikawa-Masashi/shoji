@@ -424,7 +424,7 @@ export default function AppPreferences({
                     ))}
                   </select>
                   <p className="text-xs text-muted-foreground mt-1">
-                    Choose whether Ctrl/Cmd+Click URLs from terminal output open in your system browser or a new Termul browser tab.
+                    Choose whether Ctrl/Cmd+Click URLs from terminal output open in your system browser or a new Shoji browser tab.
                   </p>
                 </div>
 
@@ -604,7 +604,7 @@ export default function AppPreferences({
                         <div className="text-sm font-medium text-foreground">Version {version} is available!</div>
                         <div className="text-xs text-muted-foreground mt-0.5">
                           {isAurUpdater
-                            ? 'Update through AUR with: yay -S termul-manager'
+                            ? 'Update through AUR with: yay -S shoji'
                             : isManualUpdateMode
                               ? 'Automatic update is unavailable. Please download and install the latest version manually.'
                               : 'A new version is ready to download.'}

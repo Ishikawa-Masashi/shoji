@@ -84,7 +84,7 @@ jobs:
           github-token: ${{ secrets.GITHUB_TOKEN }}
           script: |
             const tagName = context.ref.replace('refs/tags/', '')
-            const releaseName = `Termul Manager ${tagName}`
+            const releaseName = `Shoji ${tagName}`
             const releaseBody = process.env.RELEASE_BODY || ''
             const prerelease = process.env.IS_PRERELEASE === 'true'
 
@@ -237,7 +237,7 @@ jobs:
           TAURI_SIGNING_PRIVATE_KEY_PASSWORD: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY_PASSWORD }}
         with:
           tagName: ${{ github.ref_name }}
-          releaseName: 'Termul Manager ${{ github.ref_name }}'
+          releaseName: 'Shoji ${{ github.ref_name }}'
           releaseBody: ${{ needs.changelog.outputs.changelog }}
           releaseId: ${{ needs.create_release.outputs.release_id }}
           releaseDraft: true
@@ -328,7 +328,7 @@ jobs:
           script: |
             const releaseId = Number(process.env.RELEASE_ID)
             const tagName = context.ref.replace('refs/tags/', '')
-            const releaseName = `Termul Manager ${tagName}`
+            const releaseName = `Shoji ${tagName}`
             const releaseBody = process.env.RELEASE_BODY || ''
             const prerelease = process.env.IS_PRERELEASE === 'true'
 

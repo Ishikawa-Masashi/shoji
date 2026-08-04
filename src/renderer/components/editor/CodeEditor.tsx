@@ -176,8 +176,8 @@ export function CodeEditor({
 
   useEffect(() => {
     const pending = (window as unknown as {
-      __termulPendingRevealLine?: { filePath: string; lineNumber: number; searchTerm?: string }
-    }).__termulPendingRevealLine
+      __shojiPendingRevealLine?: { filePath: string; lineNumber: number; searchTerm?: string }
+    }).__shojiPendingRevealLine
 
     if (
       pending &&
@@ -189,7 +189,7 @@ export function CodeEditor({
       lastAppliedLineRef.current = pending.lineNumber
       pendingRevealLineRef.current = null
       pendingRevealTermRef.current = undefined
-      ;(window as unknown as { __termulPendingRevealLine?: unknown }).__termulPendingRevealLine = undefined
+      ;(window as unknown as { __shojiPendingRevealLine?: unknown }).__shojiPendingRevealLine = undefined
     }
 
     const handler = (event: Event): void => {
@@ -213,8 +213,8 @@ export function CodeEditor({
       pendingRevealTermRef.current = undefined
     }
 
-    window.addEventListener('termul:reveal-line', handler)
-    return () => window.removeEventListener('termul:reveal-line', handler)
+    window.addEventListener('shoji:reveal-line', handler)
+    return () => window.removeEventListener('shoji:reveal-line', handler)
   }, [filePath, isVisible, scrollToLine, editor])
 
   useEffect(() => {

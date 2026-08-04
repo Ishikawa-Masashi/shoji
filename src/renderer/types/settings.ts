@@ -38,7 +38,7 @@ export const DEFAULT_TOC_SETTINGS: TocSettings = {
 
 export const TOC_SETTINGS_KEY = "settings/toc";
 
-export type TerminalUrlOpenMode = "system" | "termul";
+export type TerminalUrlOpenMode = "system" | "shoji";
 
 /**
  * Ids of the sidebar tool views. Mirrors SIDEBAR_VIEWS, which cannot be
@@ -140,7 +140,7 @@ export const TERMINAL_URL_OPEN_MODE_OPTIONS: Array<{
 	label: string;
 }> = [
 	{ value: "system", label: "System Default Browser" },
-	{ value: "termul", label: "Termul Browser" },
+	{ value: "shoji", label: "Shoji Browser" },
 ];
 
 // Default application settings

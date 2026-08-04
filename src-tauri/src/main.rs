@@ -7,7 +7,7 @@ fn main() {
     // In release builds, default to "warn" level and also log to file.
     // Override with RUST_LOG env var, for example:
     //   RUST_LOG=trace npm run dev
-    //   RUST_LOG=termul_manager=debug npm run dev
+    //   RUST_LOG=shoji_manager=debug npm run dev
     if std::env::var("RUST_LOG").is_err() {
         std::env::set_var(
             "RUST_LOG",
@@ -16,5 +16,5 @@ fn main() {
     }
     let _ = env_logger::try_init();
 
-    termul_manager_lib::run()
+    shoji_lib::run()
 }

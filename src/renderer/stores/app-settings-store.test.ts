@@ -90,10 +90,10 @@ describe("app-settings-store", () => {
 		it("should update terminalUrlOpenMode", () => {
 			const { updateSetting } = useAppSettingsStore.getState();
 
-			updateSetting("terminalUrlOpenMode", "termul");
+			updateSetting("terminalUrlOpenMode", "shoji");
 
 			const { settings } = useAppSettingsStore.getState();
-			expect(settings.terminalUrlOpenMode).toBe("termul");
+			expect(settings.terminalUrlOpenMode).toBe("shoji");
 		});
 	});
 
@@ -111,7 +111,7 @@ describe("app-settings-store", () => {
 				orphanDetectionEnabled: true,
 				orphanDetectionTimeout: 600000,
 				confirmTerminalClose: true,
-				terminalUrlOpenMode: "termul" as const,
+				terminalUrlOpenMode: "shoji" as const,
 				sidebarVisible: false,
 				rightSidebarVisible: false,
 				agentProvider: "anthropic",
@@ -146,7 +146,7 @@ describe("app-settings-store", () => {
 					orphanDetectionEnabled: false,
 					orphanDetectionTimeout: 300000,
 					confirmTerminalClose: false,
-					terminalUrlOpenMode: "termul",
+					terminalUrlOpenMode: "shoji",
 					sidebarVisible: false,
 					rightSidebarVisible: false,
 					agentProvider: "anthropic",
@@ -226,11 +226,11 @@ describe("app-settings-store", () => {
 		it("useTerminalUrlOpenMode should select the terminal URL mode", () => {
 			useAppSettingsStore.setState((state) => ({
 				...state,
-				settings: { ...state.settings, terminalUrlOpenMode: "termul" },
+				settings: { ...state.settings, terminalUrlOpenMode: "shoji" },
 			}));
 
 			const { result } = renderHook(() => useTerminalUrlOpenMode());
-			expect(result.current).toBe("termul");
+			expect(result.current).toBe("shoji");
 		});
 	});
 });

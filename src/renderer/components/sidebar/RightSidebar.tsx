@@ -19,7 +19,7 @@ const WIDTH = {
   min: 280,
   max: 720,
   default: 360,
-  storageKey: 'termul:right-sidebar-width'
+  storageKey: 'shoji:right-sidebar-width'
 }
 
 interface RightSidebarProps {

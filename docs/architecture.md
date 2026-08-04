@@ -1,4 +1,4 @@
-# Termul Manager - Architecture
+# Shoji - Architecture
 
 **Date:** 2026-05-09
 **Project Type:** Desktop Application
@@ -6,7 +6,7 @@
 
 ## Executive Summary
 
-Termul Manager is a single-repository desktop application built around a **Tauri 2 + Rust runtime** and a **React 18 + TypeScript renderer**. The architecture emphasizes a clean boundary between UI concerns and native capabilities:
+Shoji is a single-repository desktop application built around a **Tauri 2 + Rust runtime** and a **React 18 + TypeScript renderer**. The architecture emphasizes a clean boundary between UI concerns and native capabilities:
 
 - the **renderer** owns user interaction, state, layout orchestration, editor/browser/terminal surfaces, and persistence adapters
 - the **native runtime** owns PTY processes, browser child webviews, migration execution, shell detection, window integration, and OS-level operations
@@ -65,7 +65,7 @@ This preserves a browser/dev/test path while keeping the Tauri-specific app as t
 
 ### Native Entry Path
 
-- `src-tauri/src/main.rs` initializes logging and delegates to `termul_manager_lib::run()`
+- `src-tauri/src/main.rs` initializes logging and delegates to `shoji_lib::run()`
 - `src-tauri/src/lib.rs` builds the Tauri app, plugins, menu, managed state, migrations, and invoke handlers
 
 ## Renderer Architecture
@@ -236,7 +236,7 @@ Tauri (Rust) ──spawn──> Bun sidecar (@cline/sdk) ──> model API
 
 - `sidecar/index.ts` — Bun WebSocket server. Binds an **ephemeral port** so two
   app instances cannot collide, and prints it on stdout behind
-  `TERMUL_SIDECAR_READY`.
+  `SHOJI_SIDECAR_READY`.
 - `src-tauri/src/agent_sidecar.rs` — supervises the child. Starts it **lazily**
   on the first `agent_sidecar_info` call, so users who never open the agent do
   not pay a Node process at launch.
@@ -327,7 +327,7 @@ pending approvals are deliberately not saved: restoring one would offer to
 approve a write that nothing is waiting for.
 
 **Credentials.** The API key lives in the OS keychain (`agent_credentials.rs`,
-service `termul-agent`) and reaches the sidecar over its **stdin** — the channel
+service `shoji-agent`) and reaches the sidecar over its **stdin** — the channel
 Rust already holds open as the orphan guard. It therefore never passes through
 the webview: the renderer can store a key, ask whether one exists, and delete
 it, but cannot read one back. `Settings → Agent` is written against exactly that

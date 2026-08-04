@@ -20,7 +20,7 @@ import {
  */
 describe('tool approval gate', () => {
   async function workspace(): Promise<string> {
-    return mkdtemp(join(tmpdir(), 'termul-tools-'))
+    return mkdtemp(join(tmpdir(), 'shoji-tools-'))
   }
 
   function toolsFor(root: string, approve: boolean) {

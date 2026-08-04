@@ -52,7 +52,7 @@ export const SIDEBAR_VIEWS: SidebarView[] = [
     shortcutId: 'toggleFileExplorer',
     title: 'File Explorer',
     icon: FolderTree,
-    width: { min: 220, max: 560, default: 280, storageKey: 'termul:file-explorer-width' },
+    width: { min: 220, max: 560, default: 280, storageKey: 'shoji:file-explorer-width' },
     render: () => <FileExplorer />
   },
   {
@@ -60,7 +60,7 @@ export const SIDEBAR_VIEWS: SidebarView[] = [
     shortcutId: 'toggleSourceControl',
     title: 'Source Control',
     icon: GitBranch,
-    width: { min: 260, max: 720, default: 320, storageKey: 'termul:git-width' },
+    width: { min: 260, max: 720, default: 320, storageKey: 'shoji:git-width' },
     render: (project) => <GitSidebar projectPath={project.path} />
   }
 ]

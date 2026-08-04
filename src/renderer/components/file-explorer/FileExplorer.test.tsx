@@ -131,7 +131,7 @@ beforeEach(() => {
   mockExplorerState.searchScannedFiles = 0
   mockExplorerState.searchFailedFiles = 0
   mockExplorerState.searchLastCompletedQuery = ''
-  delete (window as unknown as { __termulPendingRevealLine?: unknown }).__termulPendingRevealLine
+  delete (window as unknown as { __shojiPendingRevealLine?: unknown }).__shojiPendingRevealLine
 })
 
 describe('FileExplorer', () => {
@@ -265,7 +265,7 @@ describe('FileExplorer', () => {
       expect(mockOpenFile).toHaveBeenCalledWith('/project/src/FileExplorer.tsx')
       expect(mockAddEditorTab).toHaveBeenCalledWith('/project/src/FileExplorer.tsx')
       expect(mockUpdateCursorPosition).toHaveBeenCalledWith('/project/src/FileExplorer.tsx', 27, 1)
-      expect((window as unknown as { __termulPendingRevealLine?: { filePath: string; lineNumber: number; searchTerm?: string } }).__termulPendingRevealLine).toEqual({
+      expect((window as unknown as { __shojiPendingRevealLine?: { filePath: string; lineNumber: number; searchTerm?: string } }).__shojiPendingRevealLine).toEqual({
         filePath: '/project/src/FileExplorer.tsx',
         lineNumber: 27,
         searchTerm: 'term'

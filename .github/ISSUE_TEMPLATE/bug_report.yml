@@ -1,5 +1,5 @@
 name: Bug Report
-description: Report a reproducible problem in Termul Manager
+description: Report a reproducible problem in Shoji
 labels:
   - bug
 body:
@@ -37,7 +37,7 @@ body:
       description: Share the environment where the issue occurs.
       placeholder: |
         - OS:
-        - Termul version:
+        - Shoji version:
         - Node.js version (if relevant):
         - Install method:
     validations:

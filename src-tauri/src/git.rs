@@ -728,7 +728,7 @@ mod tests {
 
     impl TempRepo {
         fn new(name: &str) -> Self {
-            let dir = std::env::temp_dir().join(format!("termul-git-test-{}-{}", name, std::process::id()));
+            let dir = std::env::temp_dir().join(format!("shoji-git-test-{}-{}", name, std::process::id()));
             let _ = std::fs::remove_dir_all(&dir);
             std::fs::create_dir_all(&dir).unwrap();
             let repo = Repository::init(&dir).unwrap();

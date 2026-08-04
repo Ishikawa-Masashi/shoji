@@ -1,10 +1,10 @@
-# Termul Manager - Development Guide
+# Shoji - Development Guide
 
 **Date:** 2026-05-09
 
 ## Overview
 
-Termul Manager is developed as a Tauri-first desktop application. Day-to-day development primarily happens in the TypeScript renderer while native desktop runtime concerns live in the Rust `src-tauri/` workspace.
+Shoji is developed as a Tauri-first desktop application. Day-to-day development primarily happens in the TypeScript renderer while native desktop runtime concerns live in the Rust `src-tauri/` workspace.
 
 ## Prerequisites
 
@@ -162,8 +162,8 @@ Browser tab work spans:
 
 The app stores local state using Tauri plugin store adapters:
 
-- `termul-data.json` — general app persistence
-- `termul-sessions.json` — session persistence
+- `shoji-data.json` — general app persistence
+- `shoji-sessions.json` — session persistence
 - logical keys like `projects`, `terminals/{projectId}`, `snapshots/{projectId}`, `window-state`
 
 Project env vars are persisted, and the code notes a future improvement for moving secret values to secure OS storage.
