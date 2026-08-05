@@ -1067,8 +1067,6 @@ export default function WorkspaceLayout(): React.JSX.Element {
 										</div>
 									)}
 
-									{/* Status Bar */}
-									<StatusBar folder={activeFolder} />
 								</>
 							)}
 						</main>
@@ -1092,6 +1090,11 @@ export default function WorkspaceLayout(): React.JSX.Element {
 					</div>
 				</PaneDndProvider>
 			</div>
+
+			{/* Spans the window rather than the content column: it reports on the
+			    whole workspace, and the sidebars it would otherwise stop short of
+			    are part of that. */}
+			{folders.length > 0 && <StatusBar folder={activeFolder} />}
 
 			{/* Modals */}
 			<CommandPalette
