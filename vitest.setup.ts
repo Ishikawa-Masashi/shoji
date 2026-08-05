@@ -24,6 +24,11 @@ class ResizeObserverMock {
 
 window.ResizeObserver = ResizeObserverMock
 
+// jsdom implements no scrolling at all, so anything that follows content —
+// `@cline/ui`'s conversation viewport, for one — throws on mount without these.
+Element.prototype.scrollTo = (): void => {}
+Element.prototype.scrollIntoView = (): void => {}
+
 // Monaco drives a real layout engine and touches DOM APIs jsdom does not
 // implement, so importing it breaks any test that merely renders a tree
 // containing the editor. Tests that care about editor behaviour mock

@@ -1,5 +1,5 @@
 import { memo, useCallback, useEffect, useRef, useState } from 'react'
-import { Check, Loader2, Send, Sparkles, Square, Wrench, X } from 'lucide-react'
+import { Check, Loader2, Send, Settings2, Sparkles, Square, Wrench, X } from 'lucide-react'
 import {
   Conversation,
   ConversationContent,
@@ -13,6 +13,8 @@ import {
 import { useAgentActions, useAgentSession } from '@/stores/agent-store'
 import { useActiveFolder } from '@/stores/folder-store'
 import { useAppSettings } from '@/stores/app-settings-store'
+import { AgentSettingsFields } from './AgentSettingsFields'
+import { findAgentProvider } from '@shared/types/agent.types'
 import type { AgentApproval, AgentMessage } from '@shared/types/agent.types'
 
 interface AgentPanelProps {
@@ -29,6 +31,8 @@ export function AgentPanel({ sessionId, isVisible }: AgentPanelProps): React.JSX
   const { messages, isRunning, approvals } = useAgentSession(sessionId)
   const { send, abort, approve, release } = useAgentActions()
   const [draft, setDraft] = useState('')
+  const [isSettingsOpen, setSettingsOpen] = useState(false)
+  const providerLabel = findAgentProvider(provider).label
   const inputRef = useRef<HTMLTextAreaElement>(null)
   const transcriptRef = useRef<HTMLDivElement>(null)
 
@@ -96,6 +100,27 @@ export function AgentPanel({ sessionId, isVisible }: AgentPanelProps): React.JSX
           </ConversationContent>
         </ConversationViewport>
       </Conversation>
+
+      {isSettingsOpen && (
+        <div className="shrink-0 border-t border-border max-h-[60%] overflow-y-auto px-3 py-3">
+          <AgentSettingsFields />
+        </div>
+      )}
+
+      {/* Which provider and model are answering, and the way to change them: a
+          wrong key or model is usually what sends you looking for settings. */}
+      <button
+        type="button"
+        onClick={() => setSettingsOpen((open) => !open)}
+        aria-expanded={isSettingsOpen}
+        className="shrink-0 border-t border-border px-3 py-1.5 flex items-center gap-1.5 text-left text-muted-foreground hover:text-foreground transition-colors"
+        title="Agent settings"
+      >
+        <Settings2 size={12} className="shrink-0" />
+        <span className="text-[11px] truncate">
+          {providerLabel} · {model}
+        </span>
+      </button>
 
       <div className="shrink-0 border-t border-border p-2 flex items-end gap-2">
         <textarea
