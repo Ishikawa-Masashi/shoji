@@ -16,9 +16,9 @@ interface NewFolderModalProps {
 }
 
 export function NewFolderModal({ isOpen, onClose, onCreateFolder }: NewFolderModalProps) {
-  const defaultColor = useDefaultFolderColor() as FolderColor
+  const defaultColor = useDefaultFolderColor()
   const [name, setName] = useState('')
-  const [selectedColor, setSelectedColor] = useState<FolderColor>(defaultColor || 'blue')
+  const [selectedColor, setSelectedColor] = useState<FolderColor>(defaultColor)
   const [path, setPath] = useState('')
   const [shells, setShells] = useState<DetectedShells | null>(null)
   const [selectedShell, setSelectedShell] = useState<string>('')
@@ -54,7 +54,7 @@ export function NewFolderModal({ isOpen, onClose, onCreateFolder }: NewFolderMod
   useEffect(() => {
     if (isOpen) {
       setName('')
-      setSelectedColor(defaultColor || 'blue')
+      setSelectedColor(defaultColor)
       setPath('')
       setSelectedShell(shells?.default?.name || fallbackShell)
     }

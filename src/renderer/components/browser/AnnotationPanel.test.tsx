@@ -5,8 +5,6 @@ import { AnnotationPanel } from './AnnotationPanel'
 import { TooltipProvider } from '@/components/ui/tooltip'
 import { useAnnotationStore, normalizeUrl, type Annotation } from '@/stores/annotation-store'
 
-// Mock scrollIntoView for jsdom
-Element.prototype.scrollIntoView = vi.fn()
 
 // Wrapper component that provides TooltipProvider context
 function Wrapper({ children }: { children: React.ReactNode }) {

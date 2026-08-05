@@ -3,7 +3,6 @@ import { render, screen, fireEvent, waitFor } from '@testing-library/react'
 import { CommandPalette } from './CommandPalette'
 import type { Folder } from '@/types/folder'
 
-window.HTMLElement.prototype.scrollIntoView = vi.fn()
 
 const saveRecentCommand = vi.fn(() => Promise.resolve())
 let recentCommandIds: string[] = []

@@ -1,9 +1,8 @@
 import { useCallback } from 'react'
 import { dialogApi } from '@/lib/api'
-import { basename } from '@/stores/filer-store'
+import { basename } from '@/lib/path'
 import { useFolderStore } from '@/stores/folder-store'
 import { useAppSettingsStore } from '@/stores/app-settings-store'
-import type { FolderColor } from '@/types/folder'
 
 /**
  * Add a folder by picking a directory.
@@ -33,7 +32,6 @@ export function useAddFolder(): () => Promise<void> {
       return
     }
 
-    const color = useAppSettingsStore.getState().settings.defaultFolderColor
-    addFolder(basename(path), (color as FolderColor) || 'blue', path)
+    addFolder(basename(path), useAppSettingsStore.getState().settings.defaultFolderColor, path)
   }, [])
 }

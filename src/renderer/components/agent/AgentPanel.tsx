@@ -12,7 +12,7 @@ import {
 } from '@cline/ui/components/agent-chat'
 import { useAgentActions, useAgentSession } from '@/stores/agent-store'
 import { useActiveFolder } from '@/stores/folder-store'
-import { useAppSettings } from '@/stores/app-settings-store'
+import { useAgentModel, useAgentProvider } from '@/stores/app-settings-store'
 import { AgentSettingsFields } from './AgentSettingsFields'
 import { findAgentProvider } from '@shared/types/agent.types'
 import type { AgentApproval, AgentMessage } from '@shared/types/agent.types'
@@ -27,7 +27,10 @@ export function AgentPanel({ sessionId, isVisible }: AgentPanelProps): React.JSX
   // The agent's tools are confined to the open folder, not to wherever the app
   // process happens to be running.
   const workspaceRoot = useActiveFolder()?.path ?? ''
-  const { agentProvider: provider, agentModel: model } = useAppSettings()
+  // Two selectors rather than the whole settings object: every unrelated
+  // setting change would otherwise re-render the transcript.
+  const provider = useAgentProvider()
+  const model = useAgentModel()
   const { messages, isRunning, approvals } = useAgentSession(sessionId)
   const { send, abort, approve, release } = useAgentActions()
   const [draft, setDraft] = useState('')
@@ -83,7 +86,7 @@ export function AgentPanel({ sessionId, isVisible }: AgentPanelProps): React.JSX
                 description={
                   workspaceRoot
                     ? 'The agent reads and edits files in the open folder, and asks before it writes or runs anything.'
-                    : 'Open a folder with a folder on disk to use the agent.'
+                    : 'Open a folder on disk to use the agent.'
                 }
               />
             ) : (

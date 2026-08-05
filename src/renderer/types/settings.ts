@@ -1,5 +1,6 @@
 import { AGENT_PROVIDERS } from "@shared/types/agent.types";
 import type { LanguagePreference } from "@/i18n/config";
+import type { FolderColor } from "@/types/folder";
 
 // Context bar visibility settings
 export interface ContextBarSettings {
@@ -55,7 +56,7 @@ export interface AppSettings {
 	terminalBufferSize: number; // Scrollback buffer size in lines
 	terminalRenderer: "auto" | "webgl" | "dom";
 	defaultShell: string;
-	defaultFolderColor: string; // Default color for new folders (from FOLDER_COLORS)
+	defaultFolderColor: FolderColor;
 	maxTerminalsPerFolder: number; // Maximum terminals allowed per folder
 	orphanDetectionEnabled: boolean; // Enable automatic cleanup of inactive terminals
 	orphanDetectionTimeout: number | null; // Timeout in ms, null = disabled

@@ -36,7 +36,10 @@ function generateId(): string {
 function persistedToSnapshot(persisted: PersistedSnapshot): Snapshot {
   return {
     id: persisted.id,
-    folderId: persisted.folderId,
+    // Snapshots saved before the rename carry `projectId`. Without this they
+    // load with no folder and match nothing, so they vanish from the UI while
+    // their files sit there intact.
+    folderId: persisted.folderId ?? persisted.projectId ?? '',
     name: persisted.name,
     description: persisted.description,
     createdAt: new Date(persisted.createdAt),

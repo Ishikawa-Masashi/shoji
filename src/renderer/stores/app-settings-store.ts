@@ -42,6 +42,10 @@ export const useDefaultShell = () =>
 	useAppSettingsStore((state) => state.settings.defaultShell);
 export const useDefaultFolderColor = () =>
 	useAppSettingsStore((state) => state.settings.defaultFolderColor);
+export const useAgentProvider = () =>
+	useAppSettingsStore((state) => state.settings.agentProvider);
+export const useAgentModel = () =>
+	useAppSettingsStore((state) => state.settings.agentModel);
 export const useTerminalBufferSize = () =>
 	useAppSettingsStore((state) => state.settings.terminalBufferSize);
 export const useTerminalRenderer = () =>

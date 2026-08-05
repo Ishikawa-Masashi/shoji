@@ -59,7 +59,7 @@ export default function AppPreferences({
   const fontSize = useTerminalFontSize()
   const bufferSize = useTerminalBufferSize()
   const defaultShell = useDefaultShell()
-  const defaultFolderColor = useDefaultFolderColor() as FolderColor
+  const defaultFolderColor = useDefaultFolderColor()
   const maxTerminals = useMaxTerminalsPerFolder()
   const orphanDetectionEnabled = useOrphanDetectionEnabled()
   const orphanDetectionTimeout = useOrphanDetectionTimeout()

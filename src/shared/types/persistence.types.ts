@@ -31,6 +31,8 @@ export interface WindowState {
 export interface PersistedSnapshot {
   id: string
   folderId: string
+  /** What `folderId` was called before folders were named folders. */
+  projectId?: string
   name: string
   description?: string
   createdAt: string // ISO timestamp

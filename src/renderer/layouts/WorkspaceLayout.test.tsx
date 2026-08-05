@@ -285,9 +285,6 @@ vi.mock('@/lib/api', () => ({
 
 beforeEach(() => {
   vi.stubGlobal('api', mockApi)
-  if (!HTMLElement.prototype.scrollIntoView) {
-    HTMLElement.prototype.scrollIntoView = vi.fn()
-  }
   // Reset mocks
   mockUseFoldersLoaded.mockReturnValue(true)
   mockUseFolders.mockReturnValue([])

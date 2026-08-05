@@ -2,32 +2,10 @@ import { create } from 'zustand'
 import { useShallow } from 'zustand/shallow'
 import type { DirectoryEntry } from '@shared/types/filesystem.types'
 import { filesystemApi } from '@/lib/api'
+import { basename, getParentPath, normalizePath } from '@/lib/path'
 
-function normalizePath(p: string): string {
-  const normalized = p.replace(/\\/g, '/')
-  // Keep root ('/' or drive root like 'C:/') intact, otherwise strip trailing slash
-  if (normalized.length > 1 && normalized.endsWith('/') && !/^[A-Za-z]:\/$/.test(normalized)) {
-    return normalized.slice(0, -1)
-  }
-  return normalized
-}
-
-export function getParentPath(path: string): string | null {
-  const normalized = normalizePath(path)
-  if (normalized === '/' || /^[A-Za-z]:\/?$/.test(normalized)) return null
-  const lastSlash = normalized.lastIndexOf('/')
-  if (lastSlash < 0) return null
-  if (lastSlash === 0) return '/'
-  const parent = normalized.slice(0, lastSlash)
-  // 'C:' -> 'C:/'
-  if (/^[A-Za-z]:$/.test(parent)) return `${parent}/`
-  return parent
-}
-
-/** Trailing path segment, e.g. '/a/b' -> 'b'. Returns '/' for a root path. */
-export function basename(path: string): string {
-  return normalizePath(path).split('/').filter(Boolean).pop() ?? '/'
-}
+// Re-exported because callers have long imported them from here.
+export { basename, getParentPath }
 
 export type FilerSide = 'left' | 'right'
 export type FilerSortKey = 'name' | 'size' | 'modifiedAt'

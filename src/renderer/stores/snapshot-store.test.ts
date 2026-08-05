@@ -279,6 +279,36 @@ describe('snapshot-store', () => {
       expect(storeResult.current.snapshots[0].createdAt).toBeInstanceOf(Date)
     })
 
+    it('loads snapshots saved before folders were called folders', async () => {
+      mockPersistence.read.mockResolvedValue({
+        success: true,
+        data: {
+          snapshots: [
+            {
+              id: 'snap-old',
+              // What the field was named then; there is no `folderId` at all
+              projectId: 'folder-1',
+              name: 'Old Snapshot',
+              createdAt: '2026-01-10T12:00:00.000Z',
+              terminals: [{ id: 't1', name: 'T1', shell: 'zsh' }],
+              activeTerminalId: 't1'
+            }
+          ],
+          updatedAt: '2026-01-10T12:00:00.000Z'
+        }
+      })
+
+      const { result: actionsResult } = renderHook(() => useSnapshotActions())
+      const { result: storeResult } = renderHook(() => useSnapshotStore())
+
+      await act(async () => {
+        await actionsResult.current.loadSnapshots('folder-1')
+      })
+
+      // Otherwise they match no folder and disappear, files intact but unseen
+      expect(storeResult.current.snapshots[0].folderId).toBe('folder-1')
+    })
+
     it('should clear snapshots when no data exists', async () => {
       mockPersistence.read.mockResolvedValue({ success: false })
 

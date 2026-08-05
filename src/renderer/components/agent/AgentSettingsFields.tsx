@@ -1,10 +1,8 @@
-import { useCallback, useEffect, useId, useState } from 'react'
+import { memo, useCallback, useEffect, useId, useState } from 'react'
 import { Check, KeyRound, Loader2, Trash2 } from 'lucide-react'
-import { toast } from 'sonner'
-import { agentApi } from '@/lib/agent-api'
-import { useAgentStore } from '@/stores/agent-store'
-import { useAppSettings } from '@/stores/app-settings-store'
+import { useAgentModel, useAgentProvider } from '@/stores/app-settings-store'
 import { AGENT_PROVIDERS, findAgentProvider } from '@shared/types/agent.types'
+import { useAgentCredentials } from '@/hooks/use-agent-credentials'
 import { useUpdateAppSetting } from '@/hooks/use-app-settings'
 
 /**
@@ -20,8 +18,9 @@ import { useUpdateAppSetting } from '@/hooks/use-app-settings'
  * field shows whether a key exists rather than what it is: there is nothing to
  * read back.
  */
-export function AgentSettingsFields(): React.JSX.Element {
-  const { agentProvider: providerId, agentModel: model } = useAppSettings()
+export const AgentSettingsFields = memo(function AgentSettingsFields(): React.JSX.Element {
+  const providerId = useAgentProvider()
+  const model = useAgentModel()
   const updateAppSetting = useUpdateAppSetting()
   const provider = findAgentProvider(providerId)
   const fieldId = useId()
@@ -29,9 +28,8 @@ export function AgentSettingsFields(): React.JSX.Element {
   const keyFieldId = `${fieldId}-api-key`
   const modelFieldId = `${fieldId}-model`
   const suggestionsId = `${fieldId}-model-suggestions`
-  const [hasApiKey, setHasApiKey] = useState<boolean | null>(null)
+  const { hasApiKey, isSaving, save, remove } = useAgentCredentials(providerId)
   const [draftKey, setDraftKey] = useState('')
-  const [isSaving, setIsSaving] = useState(false)
   /**
    * Typed locally and committed when the field is left. Writing per keystroke
    * would commit every prefix of the model id as a real setting — and each one
@@ -44,6 +42,11 @@ export function AgentSettingsFields(): React.JSX.Element {
     setDraftModel(model)
   }, [model])
 
+  // Anything half-typed belongs to the provider it was typed for.
+  useEffect(() => {
+    setDraftKey('')
+  }, [providerId])
+
   const commitModel = useCallback(() => {
     const next = draftModel.trim()
     if (!next) {
@@ -53,58 +56,9 @@ export function AgentSettingsFields(): React.JSX.Element {
     if (next !== model) void updateAppSetting('agentModel', next)
   }, [draftModel, model, updateAppSetting])
 
-  const refreshStatus = useCallback(async () => {
-    const result = await agentApi.getCredentialStatus(providerId)
-    setHasApiKey(result.success ? result.data.hasApiKey : false)
-  }, [providerId])
-
-  // Each provider has its own key, so switching re-asks the keychain and drops
-  // anything half-typed for the previous one.
-  useEffect(() => {
-    setHasApiKey(null)
-    setDraftKey('')
-    void refreshStatus()
-  }, [refreshStatus])
-
-  /**
-   * A changed key must reach conversations already open, which hold a session
-   * built with the old one. Releasing them makes the next prompt rebuild.
-   */
-  const releaseOpenSessions = useCallback(async () => {
-    const { sessions, release } = useAgentStore.getState()
-    await Promise.all([...sessions.keys()].map((sessionId) => release(sessionId)))
-  }, [])
-
-  const save = useCallback(async () => {
-    if (!draftKey.trim()) return
-    setIsSaving(true)
-    try {
-      const result = await agentApi.setApiKey({ provider: providerId, apiKey: draftKey })
-      if (!result.success) {
-        toast.error(result.error ?? 'Could not save the API key')
-        return
-      }
-      setDraftKey('')
-      // A success means a key is stored; asking the keychain again would only
-      // confirm what we just did.
-      setHasApiKey(true)
-      await releaseOpenSessions()
-      toast.success('API key saved to your keychain')
-    } finally {
-      setIsSaving(false)
-    }
-  }, [draftKey, providerId, releaseOpenSessions])
-
-  const remove = useCallback(async () => {
-    const result = await agentApi.deleteApiKey({ provider: providerId })
-    if (!result.success) {
-      toast.error(result.error ?? 'Could not delete the API key')
-      return
-    }
-    setHasApiKey(false)
-    await releaseOpenSessions()
-    toast.success('API key removed')
-  }, [providerId, releaseOpenSessions])
+  const saveDraftKey = useCallback(async () => {
+    if (await save(draftKey)) setDraftKey('')
+  }, [draftKey, save])
 
   return (
     <div className="space-y-5">
@@ -170,7 +124,7 @@ export function AgentSettingsFields(): React.JSX.Element {
               />
               <button
                 type="button"
-                onClick={() => void save()}
+                onClick={() => void saveDraftKey()}
                 disabled={!draftKey.trim() || isSaving}
                 className="inline-flex items-center gap-1.5 h-9 px-4 rounded-lg bg-primary text-primary-foreground text-sm font-medium hover:bg-primary/90 transition-colors disabled:opacity-40 shrink-0"
               >
@@ -234,4 +188,4 @@ export function AgentSettingsFields(): React.JSX.Element {
       </div>
     </div>
   )
-}
+})

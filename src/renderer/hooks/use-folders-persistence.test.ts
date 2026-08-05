@@ -49,8 +49,31 @@ describe('useFoldersLoader', () => {
     await waitFor(() => expect(useFolderStore.getState().folders).toHaveLength(1))
     expect(useFolderStore.getState().folders[0].path).toBe(HOME)
     expect(useFolderStore.getState().activeFolderId).toBe('p1')
-    // Read, not rewritten: the next ordinary save is what moves it across
-    expect(mockWrite).not.toHaveBeenCalled()
+  })
+
+  it('writes migrated folders back under the current key', async () => {
+    mockRead.mockImplementation((key: string) =>
+      key === LEGACY_FOLDERS_KEY
+        ? Promise.resolve({
+            success: true,
+            data: {
+              projects: [{ id: 'p1', name: 'Home', color: 'blue', path: HOME }],
+              activeProjectId: 'p1'
+            }
+          })
+        : Promise.resolve({ success: false })
+    )
+
+    renderHook(() => useFoldersLoader())
+
+    // Otherwise a user who never changes a folder pays a failed read plus the
+    // legacy read on every start, forever
+    await waitFor(() =>
+      expect(mockWrite).toHaveBeenCalledWith(
+        PersistenceKeys.folders,
+        expect.objectContaining({ activeFolderId: 'p1' })
+      )
+    )
   })
 
   it('prefers the current key over the old one', async () => {

@@ -1,4 +1,4 @@
-import { useEffect, useCallback, useRef } from 'react'
+import { useEffect, useRef } from 'react'
 import { useFolderStore } from '@/stores/folder-store'
 import { persistenceApi, systemApi } from '@/lib/api'
 import { LEGACY_FOLDERS_KEY, PersistenceKeys } from '../../shared/types/persistence.types'
@@ -46,6 +46,18 @@ function fromPersistedFolder(persisted: PersistedFolder): Folder {
   }
 }
 
+/** The one shape written to storage, built in one place rather than per caller. */
+function toPersistedFolderData(
+  folders: Folder[],
+  activeFolderId: string
+): PersistedFolderData {
+  return {
+    folders: folders.map(toPersistedFolder),
+    activeFolderId,
+    updatedAt: new Date().toISOString()
+  }
+}
+
 /**
  * The folder a first run starts with.
  *
@@ -53,39 +65,36 @@ function fromPersistedFolder(persisted: PersistedFolder): Folder {
  * editor and agent run is scoped to one — so the home directory stands in as a
  * workspace that is always there. Seeded only when nothing has ever been saved:
  * a user who deletes it has said they do not want it.
+ *
+ * Built through the store's `addFolder` so a seeded folder is the same kind of
+ * thing as one the user adds, defaults and all.
  */
-async function createHomeFolder(): Promise<Folder[]> {
+async function seedHomeFolder(): Promise<Folder | null> {
   const home = await systemApi.getHomeDirectory()
-  if (!home.success || !home.data) return []
+  if (!home.success || !home.data) return null
 
-  return [
-    {
-      id: Date.now().toString(),
-      name: 'Home',
-      color: 'blue',
-      path: home.data
-    }
-  ]
+  return useFolderStore.getState().addFolder('Home', 'blue', home.data)
 }
 
+/** What was saved, under whichever name it was saved with. */
+type SavedFolders = Pick<PersistedFolderData, 'folders' | 'activeFolderId'>
+
 /**
- * What was saved, under whichever name it was saved with.
- *
  * Folders were called projects until the rename, so anything stored then lives
- * under the old key with the old field names. Read here rather than migrated in
- * place: the next write lands on the new key, and the old one is simply left.
+ * under the old key with the old field names. `migrated` says the caller should
+ * write it back: leaving it would cost a failed read plus a legacy read on every
+ * later start, for a user who never happens to change a folder.
  */
-async function readSavedFolders(): Promise<PersistedFolderData | null> {
+async function readSavedFolders(): Promise<{ saved: SavedFolders; migrated: boolean } | null> {
   const current = await persistenceApi.read<PersistedFolderData>(PersistenceKeys.folders)
-  if (current.success && current.data) return current.data
+  if (current.success && current.data) return { saved: current.data, migrated: false }
 
   const legacy = await persistenceApi.read<LegacyPersistedFolderData>(LEGACY_FOLDERS_KEY)
   if (!legacy.success || !legacy.data) return null
 
   return {
-    folders: legacy.data.projects,
-    activeFolderId: legacy.data.activeProjectId,
-    updatedAt: new Date().toISOString()
+    saved: { folders: legacy.data.projects, activeFolderId: legacy.data.activeProjectId },
+    migrated: true
   }
 }
 
@@ -94,32 +103,39 @@ export function useFoldersLoader(): void {
 
   useEffect(() => {
     async function load(): Promise<void> {
-      const saved = await readSavedFolders()
-      if (saved) {
-        const folders = saved.folders.map(fromPersistedFolder)
+      const result = await readSavedFolders()
+      if (result) {
+        const folders = result.saved.folders.map(fromPersistedFolder)
         // Validate activeFolderId exists in folders
-        const validActiveId = folders.some((p) => p.id === saved.activeFolderId)
-          ? saved.activeFolderId
+        const validActiveId = folders.some((p) => p.id === result.saved.activeFolderId)
+          ? result.saved.activeFolderId
           : folders.length > 0
             ? folders[0].id
             : ''
         setFolders(folders, validActiveId)
+        if (result.migrated) {
+          await persistenceApi.write(
+            PersistenceKeys.folders,
+            toPersistedFolderData(folders, validActiveId)
+          )
+        }
         return
       }
 
-      const seeded = await createHomeFolder()
-      setFolders(seeded)
-      if (seeded.length === 0) return
+      const seeded = await seedHomeFolder()
+      // Same content either way; `setFolders` is also what marks the load done,
+      // which `addFolder` alone does not.
+      setFolders(seeded ? [seeded] : [], seeded?.id)
+      if (!seeded) return
 
       // Written here rather than left to the auto-save, which ignores the first
       // change so that loading does not immediately write back. Without this the
       // folder would be re-seeded with a new id every launch, orphaning the
       // terminal layouts and snapshots stored under the old one.
-      await persistenceApi.write(PersistenceKeys.folders, {
-        folders: seeded.map(toPersistedFolder),
-        activeFolderId: seeded[0].id,
-        updatedAt: new Date().toISOString()
-      })
+      await persistenceApi.write(
+        PersistenceKeys.folders,
+        toPersistedFolderData([seeded], seeded.id)
+      )
     }
     load()
   }, [setFolders])
@@ -149,15 +165,12 @@ export function useFoldersAutoSave(): void {
         return
       }
 
-      const data: PersistedFolderData = {
-        folders: state.folders.map(toPersistedFolder),
-        activeFolderId: state.activeFolderId,
-        updatedAt: new Date().toISOString()
-      }
-
       // Use debounced write via API
       persistenceApi
-        .writeDebounced(PersistenceKeys.folders, data)
+        .writeDebounced(
+          PersistenceKeys.folders,
+          toPersistedFolderData(state.folders, state.activeFolderId)
+        )
         .catch((err: unknown) => {
           console.error('Failed to auto-save folders:', err)
         })
@@ -166,51 +179,5 @@ export function useFoldersAutoSave(): void {
     return () => {
       unsubscribe()
     }
-  }, [])
-}
-
-export function usePersistFolders(): () => Promise<void> {
-  return useCallback(async () => {
-    const { folders, activeFolderId } = useFolderStore.getState()
-    const data: PersistedFolderData = {
-      folders: folders.map(toPersistedFolder),
-      activeFolderId,
-      updatedAt: new Date().toISOString()
-    }
-    await persistenceApi.writeDebounced(PersistenceKeys.folders, data)
-  }, [])
-}
-
-export function usePersistFoldersImmediate(): () => Promise<void> {
-  return useCallback(async () => {
-    const { folders, activeFolderId } = useFolderStore.getState()
-    const data: PersistedFolderData = {
-      folders: folders.map(toPersistedFolder),
-      activeFolderId,
-      updatedAt: new Date().toISOString()
-    }
-    await persistenceApi.write(PersistenceKeys.folders, data)
-  }, [])
-}
-
-export function useDeleteFolderWithCascade(): (id: string) => Promise<void> {
-  return useCallback(async (id: string) => {
-    // First delete the folder from the store
-    useFolderStore.getState().deleteFolder(id)
-
-    // Cascade delete: remove terminal layout and snapshots for this folder
-    await Promise.all([
-      persistenceApi.delete(PersistenceKeys.terminals(id)),
-      persistenceApi.delete(PersistenceKeys.snapshots(id))
-    ])
-
-    // Persist the updated folders list
-    const { folders, activeFolderId } = useFolderStore.getState()
-    const data: PersistedFolderData = {
-      folders: folders.map(toPersistedFolder),
-      activeFolderId,
-      updatedAt: new Date().toISOString()
-    }
-    await persistenceApi.write(PersistenceKeys.folders, data)
   }, [])
 }

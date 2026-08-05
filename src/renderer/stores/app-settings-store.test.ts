@@ -106,7 +106,7 @@ describe("app-settings-store", () => {
 				defaultShell: "bash",
 				terminalBufferSize: 10000,
 				terminalRenderer: "auto" as const,
-				defaultFolderColor: "blue",
+				defaultFolderColor: "blue" as const,
 				maxTerminalsPerFolder: 10,
 				orphanDetectionEnabled: true,
 				orphanDetectionTimeout: 600000,
