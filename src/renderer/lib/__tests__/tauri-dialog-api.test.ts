@@ -42,7 +42,7 @@ describe('tauriDialogApi', () => {
       expect(mockOpen).toHaveBeenCalledWith({
         directory: true,
         multiple: false,
-        title: 'Pilih Folder Folder'
+        title: 'Select Folder'
       })
       expect(result).toEqual({
         success: true,

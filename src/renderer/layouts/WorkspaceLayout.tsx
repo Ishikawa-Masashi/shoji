@@ -14,6 +14,7 @@ import { CommandPalette } from "@/components/CommandPalette";
 import { CommandHistoryModal } from "@/components/CommandHistoryModal";
 import { ConfirmDialog } from "@/components/ConfirmDialog";
 import { useSidebarView } from "@/hooks/use-sidebar-view";
+import { useAddFolder } from "@/hooks/use-add-folder";
 import { hasFolderPath } from "@/sidebar-views";
 import { settingsPath } from "@/pages/settings/settings-categories";
 import type { SidebarViewId } from "@/types/settings";
@@ -141,6 +142,8 @@ export default function WorkspaceLayout(): React.JSX.Element {
 		restoreFolder,
 		reorderFolders,
 	} = useFolderActions();
+
+	const addFolderFromPicker = useAddFolder();
 
 	const activeTerminal = useActiveTerminal();
 	const activeTerminalId = useActiveTerminalId();
@@ -992,7 +995,7 @@ export default function WorkspaceLayout(): React.JSX.Element {
 								<SidebarShell
 									view={activeSidebarView}
 									folder={activeFolder}
-									onNewFolder={() => setIsNewFolderModalOpen(true)}
+									onNewFolder={() => void addFolderFromPicker()}
 								/>
 							)}
 
