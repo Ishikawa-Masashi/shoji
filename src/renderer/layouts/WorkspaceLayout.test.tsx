@@ -20,6 +20,7 @@ function createFolder(id: string, path: string, color: FolderColor): Folder {
 }
 
 // Mock the store hooks
+const mockAddFolderFromPicker = vi.fn(() => Promise.resolve())
 const mockUseFoldersLoaded = vi.fn(() => true)
 const mockUseFolders = vi.fn((): Folder[] => [])
 const mockUseActiveFolder = vi.fn((): Folder | null => null)
@@ -166,6 +167,10 @@ vi.mock('@/hooks/use-app-settings', () => ({
   useUpdateAppSetting: vi.fn(() => mockUpdateAppSetting),
   useUpdatePanelVisibility: vi.fn(() => mockUpdatePanelVisibility),
   waitForPendingAppSettingsPersistence: mockWaitForPendingAppSettingsPersistence
+}))
+
+vi.mock('@/hooks/use-add-folder', () => ({
+  useAddFolder: () => mockAddFolderFromPicker
 }))
 
 vi.mock('@/hooks/use-file-watcher', () => ({
@@ -359,6 +364,15 @@ describe('WorkspaceLayout - Empty States', () => {
       const button = screen.getByText('Create Your First Folder')
       expect(button).toBeInTheDocument()
       expect(button.tagName).toBe('BUTTON')
+    })
+
+    it('opens the folder picker from the empty state', () => {
+      renderWithRouter()
+
+      fireEvent.click(screen.getByText('Create Your First Folder'))
+
+      // Every way of adding a folder goes through the one picker
+      expect(mockAddFolderFromPicker).toHaveBeenCalled()
     })
 
     it('should not show terminal-related elements when no folders', () => {

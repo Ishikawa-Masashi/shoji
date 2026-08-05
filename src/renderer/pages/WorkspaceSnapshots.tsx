@@ -1,14 +1,12 @@
 import { useState, useCallback } from 'react'
 import { Camera, Clock, Cpu, Grid3X3, Edit2, Trash2, RotateCcw } from 'lucide-react'
 import { useNavigate } from 'react-router-dom'
-import { NewFolderModal } from '@/components/NewFolderModal'
 import { CreateSnapshotModal } from '@/components/CreateSnapshotModal'
 import { RestoreSnapshotModal } from '@/components/RestoreSnapshotModal'
 import { DeleteSnapshotModal } from '@/components/DeleteSnapshotModal'
 import {
   useActiveFolder,
   useActiveFolderId,
-  useFolderActions,
   useFoldersLoaded
 } from '@/stores/folder-store'
 import { useSnapshots, useSnapshotLoader, useCreateSnapshot, useRestoreSnapshot, useSnapshotActions } from '@/hooks/use-snapshots'
@@ -19,7 +17,6 @@ import { cn } from '@/lib/utils'
 
 export default function WorkspaceSnapshots(): React.JSX.Element {
   const navigate = useNavigate()
-  const [isNewFolderModalOpen, setIsNewFolderModalOpen] = useState(false)
   const [isCreateSnapshotModalOpen, setIsCreateSnapshotModalOpen] = useState(false)
   const [isRestoreModalOpen, setIsRestoreModalOpen] = useState(false)
   const [snapshotToRestore, setSnapshotToRestore] = useState<Snapshot | null>(null)
@@ -31,10 +28,6 @@ export default function WorkspaceSnapshots(): React.JSX.Element {
   const isLoaded = useFoldersLoaded()
   const activeFolder = useActiveFolder()
   const activeFolderId = useActiveFolderId()
-  const {
-    addFolder
-  } = useFolderActions()
-
   // Load snapshots when folder changes
   useSnapshotLoader()
 
@@ -188,12 +181,6 @@ export default function WorkspaceSnapshots(): React.JSX.Element {
           </div>
         </div>
       </main>
-
-      <NewFolderModal
-        isOpen={isNewFolderModalOpen}
-        onClose={() => setIsNewFolderModalOpen(false)}
-        onCreateFolder={addFolder}
-      />
 
       <CreateSnapshotModal
         isOpen={isCreateSnapshotModalOpen}

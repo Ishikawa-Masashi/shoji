@@ -1,6 +1,5 @@
 import { useState, useEffect } from 'react'
 import { Save, Info, Plus, X, ChevronDown, Upload } from 'lucide-react'
-import { NewFolderModal } from '@/components/NewFolderModal'
 import {
   useFolders,
   useActiveFolder,
@@ -30,13 +29,9 @@ export default function FolderSettings({
   activeSection,
   onDirtyChange
 }: FolderSettingsProps) {
-  const [isNewFolderModalOpen, setIsNewFolderModalOpen] = useState(false)
   const activeFolder = useActiveFolder()
   const activeFolderId = useActiveFolderId()
-  const {
-    addFolder,
-    updateFolder
-  } = useFolderActions()
+  const { updateFolder } = useFolderActions()
 
   const [folderName, setFolderName] = useState(activeFolder?.name || '')
   const [selectedColor, setSelectedColor] = useState<FolderColor>(activeFolder?.color || 'blue')
@@ -457,12 +452,6 @@ export default function FolderSettings({
           </div>
         )}
       </main>
-
-      <NewFolderModal
-        isOpen={isNewFolderModalOpen}
-        onClose={() => setIsNewFolderModalOpen(false)}
-        onCreateFolder={addFolder}
-      />
 
     </>
   )

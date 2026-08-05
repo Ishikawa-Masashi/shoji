@@ -211,10 +211,6 @@ vi.mock('@/components/TitleBar', () => ({
   TitleBar: () => <div data-testid="title-bar" />
 }))
 
-vi.mock('@/components/NewFolderModal', () => ({
-  NewFolderModal: () => null
-}))
-
 vi.mock('@/components/CreateSnapshotModal', () => ({
   CreateSnapshotModal: () => null
 }))

@@ -8,7 +8,6 @@ import { RightSidebar } from "@/components/sidebar/RightSidebar";
 import { PaneRenderer } from "@/components/workspace/PaneRenderer";
 import { PaneDndProvider } from "@/hooks/use-pane-dnd";
 import { StatusBar } from "@/components/StatusBar";
-import { NewFolderModal } from "@/components/NewFolderModal";
 import { CreateSnapshotModal } from "@/components/CreateSnapshotModal";
 import { CommandPalette } from "@/components/CommandPalette";
 import { CommandHistoryModal } from "@/components/CommandHistoryModal";
@@ -117,7 +116,6 @@ function getShortcutTargetContext(target: EventTarget | null): {
 export default function WorkspaceLayout(): React.JSX.Element {
 	const location = useLocation();
 	const navigate = useNavigate();
-	const [isNewFolderModalOpen, setIsNewFolderModalOpen] = useState(false);
 	const [isCommandPaletteOpen, setIsCommandPaletteOpen] = useState(false);
 	const [isShortcutMenuOpen, setIsShortcutMenuOpen] = useState(false);
 	const [isCreateSnapshotModalOpen, setIsCreateSnapshotModalOpen] =
@@ -135,7 +133,6 @@ export default function WorkspaceLayout(): React.JSX.Element {
 	const activeFolderId = useActiveFolderId();
 	const {
 		selectFolder,
-		addFolder,
 		updateFolder,
 		deleteFolder,
 		archiveFolder,
@@ -680,7 +677,7 @@ export default function WorkspaceLayout(): React.JSX.Element {
 					if (document.activeElement instanceof HTMLElement) {
 						document.activeElement.blur();
 					}
-					setIsNewFolderModalOpen(true);
+					void addFolderFromPicker();
 					return;
 
 				// Opens in the terminal dock, workspace only
@@ -1021,7 +1018,7 @@ export default function WorkspaceLayout(): React.JSX.Element {
 											snapshots, and commands
 										</p>
 										<button
-											onClick={() => setIsNewFolderModalOpen(true)}
+											onClick={() => void addFolderFromPicker()}
 											className="px-6 py-2.5 bg-primary text-primary-foreground rounded-xl hover:bg-primary/90 transition-colors text-sm font-medium shadow-sm hover:shadow"
 										>
 											Create Your First Folder
@@ -1097,12 +1094,6 @@ export default function WorkspaceLayout(): React.JSX.Element {
 			</div>
 
 			{/* Modals */}
-			<NewFolderModal
-				isOpen={isNewFolderModalOpen}
-				onClose={() => setIsNewFolderModalOpen(false)}
-				onCreateFolder={addFolder}
-			/>
-
 			<CommandPalette
 				isOpen={isCommandPaletteOpen}
 				onClose={() => setIsCommandPaletteOpen(false)}
