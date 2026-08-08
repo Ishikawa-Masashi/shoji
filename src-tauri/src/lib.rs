@@ -601,21 +601,12 @@ pub fn run() {
         .setup(|app| {
             let handle = app.handle().clone();
 
-            // macOS: Enable overlay title bar for native traffic lights.
-            // Window starts hidden (visible: false), so we set this before show().
-            // On Windows/Linux: set_decorations(false) removes native frame
-            // so the custom HTML titlebar is used instead.
-            #[cfg(target_os = "macos")]
-            {
-                if let Some(window) = app.get_webview_window("main") {
-                    if let Err(e) = window.set_decorations(true) {
-                        log::warn!("[macOS] Failed to enable window decorations: {}", e);
-                    }
-                    if let Err(e) = window.set_title_bar_style(tauri::TitleBarStyle::Overlay) {
-                        log::warn!("[macOS] Failed to set overlay title bar style: {}", e);
-                    }
-                }
-            }
+            // No native title bar on any platform: `decorations: false` in
+            // tauri.conf.json is left untouched so the custom HTML title bar
+            // owns the window controls and the drag region everywhere.
+            // On macOS this drops the traffic lights along with the frame; the
+            // window keeps Resizable/Miniaturizable, so resizing and minimising
+            // still work through the borderless window.
 
             app.manage(ViewMenuState::default());
 

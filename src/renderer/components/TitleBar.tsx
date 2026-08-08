@@ -3,7 +3,6 @@ import { Minus, Square, Copy, X, Settings } from 'lucide-react'
 import { TitleBarShortcutsPopover } from '@/components/TitleBarShortcutsPopover'
 import { useNavigate, useLocation } from 'react-router-dom'
 import { windowApi } from '@/lib/api'
-import { isMac } from '@/lib/platform'
 
 const focusableButtonClass = 'h-full px-3 hover:bg-secondary/80 inline-flex items-center focus:outline-none focus-visible:ring-2 focus-visible:ring-primary focus-visible:ring-inset'
 
@@ -29,15 +28,43 @@ export function TitleBar({
   return (
     <header
       className="h-8 flex items-center bg-background select-none shrink-0"
+      data-tauri-drag-region
     >
-      {/* macOS: spacer for native traffic lights (close/minimize/zoom) */}
-      {isMac && (
-        <div className="flex items-center h-full" style={{ width: '70px', paddingLeft: '14px' }} data-tauri-drag-region>
-          <div className="flex items-center gap-2">
-            {/* Native traffic lights are rendered by macOS automatically */}
-          </div>
-        </div>
-      )}
+      {/* Window controls sit on the left in macOS traffic-light order
+          (close, minimize, zoom) so the frameless window keeps the placement
+          users expect from the native frame it replaces.
+          They deliberately carry no drag region: Tauri matches the exact event
+          target, so buttons stay clickable next to a draggable header. */}
+      <div className="flex items-center h-full relative z-[100]">
+        <button
+          onClick={(e) => { e.stopPropagation(); void windowApi.close(); }}
+          className="h-full px-3 hover:bg-red-500/90 hover:text-white inline-flex items-center focus:outline-none focus-visible:ring-2 focus-visible:ring-red-500 cursor-pointer"
+          title="Close"
+          aria-label="Close window"
+        >
+          <X size={16} />
+        </button>
+
+        <button
+          onClick={(e) => { e.stopPropagation(); void windowApi.minimize(); }}
+          className={`${focusableButtonClass} cursor-pointer`}
+          title="Minimize"
+          aria-label="Minimize window"
+        >
+          <Minus size={16} />
+        </button>
+
+        <button
+          onClick={(e) => { e.stopPropagation(); void windowApi.toggleMaximize(); }}
+          className={`${focusableButtonClass} cursor-pointer`}
+          title={isMaximized ? 'Restore' : 'Maximize'}
+          aria-label={isMaximized ? 'Restore window' : 'Maximize window'}
+        >
+          {isMaximized ? <Copy size={14} /> : <Square size={14} />}
+        </button>
+
+        <div className="w-px h-4 bg-border mx-1" aria-hidden="true" />
+      </div>
 
       <div
         className="flex items-center h-full px-3"
@@ -52,10 +79,7 @@ export function TitleBar({
 
       <div className="flex-1 h-full" data-tauri-drag-region />
 
-      <div
-        className="flex items-center h-full relative z-[100]"
-        style={{ WebkitAppRegion: 'no-drag' } as React.CSSProperties}
-      >
+      <div className="flex items-center h-full relative z-[100]">
         <TitleBarShortcutsPopover
           buttonClassName={focusableButtonClass}
           open={isShortcutsOpen}
@@ -74,40 +98,6 @@ export function TitleBar({
             className={location.pathname === '/settings' ? 'text-foreground' : 'text-muted-foreground'}
           />
         </button>
-
-        <div className="w-px h-4 bg-border mx-1" aria-hidden="true" />
-
-        {/* Window controls — hidden on macOS (native traffic lights) */}
-        {!isMac && (
-          <>
-            <button
-              onClick={(e) => { e.stopPropagation(); void windowApi.minimize(); }}
-              className={`${focusableButtonClass} cursor-pointer`}
-              title="Minimize"
-              aria-label="Minimize window"
-            >
-              <Minus size={16} />
-            </button>
-
-            <button
-              onClick={(e) => { e.stopPropagation(); void windowApi.toggleMaximize(); }}
-              className={`${focusableButtonClass} cursor-pointer`}
-              title={isMaximized ? 'Restore' : 'Maximize'}
-              aria-label={isMaximized ? 'Restore window' : 'Maximize window'}
-            >
-              {isMaximized ? <Copy size={14} /> : <Square size={14} />}
-            </button>
-
-            <button
-              onClick={(e) => { e.stopPropagation(); void windowApi.close(); }}
-              className="h-full px-3 hover:bg-red-500/90 hover:text-white inline-flex items-center focus:outline-none focus-visible:ring-2 focus-visible:ring-red-500 cursor-pointer"
-              title="Close"
-              aria-label="Close window"
-            >
-              <X size={16} />
-            </button>
-          </>
-        )}
       </div>
     </header>
   )
