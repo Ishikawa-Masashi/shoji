@@ -29,7 +29,7 @@ Important configured values include:
 
 - `frontendDist: ../dist-tauri`
 - hidden startup window (`visible: false`) until renderer readiness
-- updater endpoint: `https://github.com/gnoviawan/shoji/releases/latest/download/latest.json`
+- updater endpoint: `https://github.com/Ishikawa-Masashi/shoji/releases/latest/download/latest.json`
 - updater public key embedded in app config
 - bundle targets: `all`
 

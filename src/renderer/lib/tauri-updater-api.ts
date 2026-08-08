@@ -13,8 +13,8 @@ import { BackupErrorCodes, createBackup, setAppVersion } from './tauri-backup-ap
 import { keepPreviousVersion, setCurrentVersion } from './tauri-rollback-api'
 
 const STABLE_UPDATE_MANIFEST_URL =
-  'https://github.com/gnoviawan/shoji/releases/latest/download/latest.json'
-const UPSTREAM_LATEST_RELEASE_URL = 'https://api.github.com/repos/gnoviawan/shoji/releases/latest'
+  'https://github.com/Ishikawa-Masashi/shoji/releases/latest/download/latest.json'
+const UPSTREAM_LATEST_RELEASE_URL = 'https://api.github.com/repos/Ishikawa-Masashi/shoji/releases/latest'
 const AUR_UPDATE_CHECK_TIMEOUT_MS = 8000
 
 export type UpdateMode = 'tauri' | 'aur'

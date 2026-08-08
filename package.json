@@ -9,9 +9,9 @@
   ],
   "repository": {
     "type": "git",
-    "url": "git+https://github.com/gnoviawan/shoji.git"
+    "url": "git+https://github.com/Ishikawa-Masashi/shoji.git"
   },
-  "homepage": "https://github.com/gnoviawan/shoji",
+  "homepage": "https://github.com/Ishikawa-Masashi/shoji",
   "license": "MIT",
   "private": true,
   "type": "module",

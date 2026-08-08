@@ -6,17 +6,17 @@
 
 Shoji treats workspaces as first-class citizens, allowing you to organize terminals by project with persistent sessions, snapshots, and a clean tabbed interface.
 
-[![GitHub Stars](https://img.shields.io/github/stars/gnoviawan/shoji?style=social)](https://github.com/gnoviawan/shoji/stargazers)
-[![GitHub Issues](https://img.shields.io/github/issues/gnoviawan/shoji)](https://github.com/gnoviawan/shoji/issues)
-[![License](https://img.shields.io/github/license/gnoviawan/shoji)](LICENSE)
-[![Latest Release](https://img.shields.io/github/v/release/gnoviawan/shoji?include_prereleases)](https://github.com/gnoviawan/shoji/releases)
+[![GitHub Stars](https://img.shields.io/github/stars/Ishikawa-Masashi/shoji?style=social)](https://github.com/Ishikawa-Masashi/shoji/stargazers)
+[![GitHub Issues](https://img.shields.io/github/issues/Ishikawa-Masashi/shoji)](https://github.com/Ishikawa-Masashi/shoji/issues)
+[![License](https://img.shields.io/github/license/Ishikawa-Masashi/shoji)](LICENSE)
+[![Latest Release](https://img.shields.io/github/v/release/Ishikawa-Masashi/shoji?include_prereleases)](https://github.com/Ishikawa-Masashi/shoji/releases)
 
-[![Platform](https://img.shields.io/badge/Platform-Windows%20%7C%20macOS%20%7C%20Linux-blue)](https://github.com/gnoviawan/shoji)
+[![Platform](https://img.shields.io/badge/Platform-Windows%20%7C%20macOS%20%7C%20Linux-blue)](https://github.com/Ishikawa-Masashi/shoji)
 [![Tauri](https://img.shields.io/badge/Tauri-2.0-FFC131?logo=tauri&logoColor=white)](https://tauri.app)
 [![React](https://img.shields.io/badge/React-18-61DAFB?logo=react&logoColor=white)](https://react.dev)
 [![TypeScript](https://img.shields.io/badge/TypeScript-5-3178C6?logo=typescript&logoColor=white)](https://www.typescriptlang.org)
 
-[Getting Started](#-getting-started) · [Features](#-features) · [Documentation](#-documentation) · [Contributing](CONTRIBUTING.md) · [Report Bug](https://github.com/gnoviawan/shoji/issues/new?template=bug_report.md) · [Request Feature](https://github.com/gnoviawan/shoji/issues/new?template=feature_request.md)
+[Getting Started](#-getting-started) · [Features](#-features) · [Documentation](#-documentation) · [Contributing](CONTRIBUTING.md) · [Report Bug](https://github.com/Ishikawa-Masashi/shoji/issues/new?template=bug_report.md) · [Request Feature](https://github.com/Ishikawa-Masashi/shoji/issues/new?template=feature_request.md)
 
 </div>
 
@@ -159,7 +159,7 @@ rustc --version && cargo --version
 
 ```bash
 # Clone the repository
-git clone https://github.com/gnoviawan/shoji.git
+git clone https://github.com/Ishikawa-Masashi/shoji.git
 cd shoji
 
 # Install dependencies
@@ -285,7 +285,7 @@ bun run tauri <command>  # Direct Tauri CLI access
 
 ## ⭐ Star History
 
-[![Star History Chart](https://api.star-history.com/chart?repos=gnoviawan/shoji&type=date&legend=top-left)](https://www.star-history.com/?type=date&repos=gnoviawan%2Fshoji)
+[![Star History Chart](https://api.star-history.com/chart?repos=Ishikawa-Masashi/shoji&type=date&legend=top-left)](https://www.star-history.com/?type=date&repos=Ishikawa-Masashi%2Fshoji)
 
 ## 🤝 Contributing
 
