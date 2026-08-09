@@ -67,3 +67,47 @@ export function resolveVerticalTarget(
 
   return rows[nextIndex].path
 }
+
+/**
+ * What a horizontal press should cause. Returning the intent rather than
+ * performing it keeps this decision testable without a store or a DOM.
+ */
+export type HorizontalAction =
+  | { kind: 'collapse'; path: string }
+  | { kind: 'expand'; path: string }
+  | { kind: 'move'; path: string }
+  | { kind: 'open'; path: string }
+  | { kind: 'none' }
+
+const NO_ACTION: HorizontalAction = { kind: 'none' }
+
+/** Where `h` / `l` lead. */
+export function resolveHorizontalTarget(
+  rows: VisibleTreeRow[],
+  expandedDirs: Set<string>,
+  currentPath: string | null,
+  direction: 'left' | 'right'
+): HorizontalAction {
+  if (currentPath === null) return NO_ACTION
+
+  const index = rows.findIndex((row) => row.path === currentPath)
+  if (index === -1) return NO_ACTION
+
+  const row = rows[index]
+  const isExpandedDirectory = row.type === 'directory' && expandedDirs.has(row.path)
+
+  if (direction === 'left') {
+    if (isExpandedDirectory) return { kind: 'collapse', path: row.path }
+    // The root has no row of its own, so a top-level entry has nowhere to go.
+    return rows.some((candidate) => candidate.path === row.parentPath)
+      ? { kind: 'move', path: row.parentPath }
+      : NO_ACTION
+  }
+
+  if (row.type === 'file') return { kind: 'open', path: row.path }
+  if (!isExpandedDirectory) return { kind: 'expand', path: row.path }
+
+  // An expanded directory's first child is always the row right below it.
+  const child = rows[index + 1]
+  return child && child.parentPath === row.path ? { kind: 'move', path: child.path } : NO_ACTION
+}

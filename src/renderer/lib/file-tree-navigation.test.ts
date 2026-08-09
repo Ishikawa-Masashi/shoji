@@ -1,6 +1,10 @@
 import { describe, it, expect } from 'vitest'
 import type { DirectoryEntry } from '@shared/types/filesystem.types'
-import { collectVisibleRows, resolveVerticalTarget } from './file-tree-navigation'
+import {
+  collectVisibleRows,
+  resolveHorizontalTarget,
+  resolveVerticalTarget
+} from './file-tree-navigation'
 
 function entry(path: string, type: 'file' | 'directory'): DirectoryEntry {
   return {
@@ -110,5 +114,82 @@ describe('resolveVerticalTarget', () => {
 
   it('does nothing when the tree is empty', () => {
     expect(resolveVerticalTarget([], null, 'down')).toBeNull()
+  })
+})
+
+describe('resolveHorizontalTarget', () => {
+  const expandedDirs = new Set(['/folder', '/folder/src'])
+  const rows = collectVisibleRows('/folder', sampleContents(), expandedDirs)
+
+  it('collapses an expanded directory on left', () => {
+    expect(resolveHorizontalTarget(rows, expandedDirs, '/folder/src', 'left')).toEqual({
+      kind: 'collapse',
+      path: '/folder/src'
+    })
+  })
+
+  it('moves to the parent from a file on left', () => {
+    expect(resolveHorizontalTarget(rows, expandedDirs, '/folder/src/app.ts', 'left')).toEqual({
+      kind: 'move',
+      path: '/folder/src'
+    })
+  })
+
+  it('moves to the parent from a collapsed directory on left', () => {
+    expect(resolveHorizontalTarget(rows, expandedDirs, '/folder/src/lib', 'left')).toEqual({
+      kind: 'move',
+      path: '/folder/src'
+    })
+  })
+
+  it('does nothing on left when the parent is the root, which has no row', () => {
+    expect(resolveHorizontalTarget(rows, expandedDirs, '/folder/readme.md', 'left')).toEqual({
+      kind: 'none'
+    })
+  })
+
+  it('expands a collapsed directory on right', () => {
+    expect(resolveHorizontalTarget(rows, expandedDirs, '/folder/src/lib', 'right')).toEqual({
+      kind: 'expand',
+      path: '/folder/src/lib'
+    })
+  })
+
+  it('moves to the first child of an already expanded directory on right', () => {
+    expect(resolveHorizontalTarget(rows, expandedDirs, '/folder/src', 'right')).toEqual({
+      kind: 'move',
+      path: '/folder/src/lib'
+    })
+  })
+
+  it('opens a file on right', () => {
+    expect(resolveHorizontalTarget(rows, expandedDirs, '/folder/readme.md', 'right')).toEqual({
+      kind: 'open',
+      path: '/folder/readme.md'
+    })
+  })
+
+  it('does nothing on right when an expanded directory turned out to be empty', () => {
+    const contents = new Map([
+      ['/folder', [entry('/folder/empty', 'directory')]],
+      ['/folder/empty', []]
+    ])
+    const emptyExpanded = new Set(['/folder', '/folder/empty'])
+    const emptyRows = collectVisibleRows('/folder', contents, emptyExpanded)
+
+    expect(resolveHorizontalTarget(emptyRows, emptyExpanded, '/folder/empty', 'right')).toEqual({
+      kind: 'none'
+    })
+  })
+
+  it('does nothing when nothing is selected', () => {
+    expect(resolveHorizontalTarget(rows, expandedDirs, null, 'left')).toEqual({ kind: 'none' })
+    expect(resolveHorizontalTarget(rows, expandedDirs, null, 'right')).toEqual({ kind: 'none' })
+  })
+
+  it('does nothing when the selected path is no longer in the tree', () => {
+    expect(resolveHorizontalTarget(rows, expandedDirs, '/folder/gone.ts', 'right')).toEqual({
+      kind: 'none'
+    })
   })
 })
