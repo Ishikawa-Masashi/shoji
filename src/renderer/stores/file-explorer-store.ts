@@ -5,6 +5,7 @@ import type {
   FileSearchResult
 } from '@shared/types/filesystem.types'
 import { filesystemApi } from '@/lib/api'
+import { collectVisibleRows } from '@/lib/file-tree-navigation'
 
 function normalizePath(p: string): string {
   return p.replace(/\\/g, '/')
@@ -307,26 +308,10 @@ export const useFileExplorerStore = create<FileExplorerState>((set, get) => ({
     const normalizedTo = normalizePath(toPath)
     const { directoryContents, rootPath, expandedDirs } = get()
 
-    // Collect all visible paths in order
-    const allPaths: string[] = []
+    const allPaths = collectVisibleRows(rootPath, directoryContents, expandedDirs).map(
+      (row) => row.path
+    )
 
-    function collectPaths(dirPath: string): void {
-      const contents = directoryContents.get(dirPath)
-      if (!contents) return
-
-      for (const entry of contents) {
-        allPaths.push(entry.path)
-        if (entry.type === 'directory' && expandedDirs.has(entry.path)) {
-          collectPaths(entry.path)
-        }
-      }
-    }
-
-    if (rootPath) {
-      collectPaths(rootPath)
-    }
-
-    // Find indices
     const fromIndex = allPaths.indexOf(normalizedFrom)
     const toIndex = allPaths.indexOf(normalizedTo)
 
@@ -345,23 +330,9 @@ export const useFileExplorerStore = create<FileExplorerState>((set, get) => ({
 
   selectAll: (): void => {
     const { directoryContents, rootPath, expandedDirs } = get()
-    const allPaths: string[] = []
-
-    function collectPaths(dirPath: string): void {
-      const contents = directoryContents.get(dirPath)
-      if (!contents) return
-
-      for (const entry of contents) {
-        allPaths.push(entry.path)
-        if (entry.type === 'directory' && expandedDirs.has(entry.path)) {
-          collectPaths(entry.path)
-        }
-      }
-    }
-
-    if (rootPath) {
-      collectPaths(rootPath)
-    }
+    const allPaths = collectVisibleRows(rootPath, directoryContents, expandedDirs).map(
+      (row) => row.path
+    )
 
     set({ selectedPaths: new Set(allPaths) })
   },

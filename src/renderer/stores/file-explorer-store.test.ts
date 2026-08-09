@@ -367,4 +367,117 @@ describe('file-explorer-store', () => {
       expect(useFileExplorerStore.getState().directoryContents.has('/dir')).toBe(false)
     })
   })
+
+  describe('visible-path selection', () => {
+    function seedTree(): void {
+      useFileExplorerStore.setState({
+        rootPath: '/folder',
+        expandedDirs: new Set(['/folder', '/folder/src']),
+        directoryContents: new Map<string, DirectoryEntry[]>([
+          [
+            '/folder',
+            [
+              {
+                name: 'src',
+                path: '/folder/src',
+                type: 'directory',
+                extension: null,
+                size: 0,
+                modifiedAt: 0
+              },
+              {
+                name: 'readme.md',
+                path: '/folder/readme.md',
+                type: 'file',
+                extension: '.md',
+                size: 0,
+                modifiedAt: 0
+              }
+            ]
+          ],
+          [
+            '/folder/src',
+            [
+              {
+                name: 'lib',
+                path: '/folder/src/lib',
+                type: 'directory',
+                extension: null,
+                size: 0,
+                modifiedAt: 0
+              },
+              {
+                name: 'app.ts',
+                path: '/folder/src/app.ts',
+                type: 'file',
+                extension: '.ts',
+                size: 0,
+                modifiedAt: 0
+              }
+            ]
+          ],
+          [
+            '/folder/src/lib',
+            [
+              {
+                name: 'deep.ts',
+                path: '/folder/src/lib/deep.ts',
+                type: 'file',
+                extension: '.ts',
+                size: 0,
+                modifiedAt: 0
+              }
+            ]
+          ]
+        ])
+      })
+    }
+
+    it('selects every visible path, skipping collapsed children', () => {
+      seedTree()
+
+      useFileExplorerStore.getState().selectAll()
+
+      expect([...useFileExplorerStore.getState().selectedPaths]).toEqual([
+        '/folder/src',
+        '/folder/src/lib',
+        '/folder/src/app.ts',
+        '/folder/readme.md'
+      ])
+    })
+
+    it('selects the visible range between two paths in display order', () => {
+      seedTree()
+
+      useFileExplorerStore.getState().selectPathRange('/folder/src/lib', '/folder/readme.md')
+
+      expect([...useFileExplorerStore.getState().selectedPaths]).toEqual([
+        '/folder/src/lib',
+        '/folder/src/app.ts',
+        '/folder/readme.md'
+      ])
+      expect(useFileExplorerStore.getState().lastClickedPath).toBe('/folder/readme.md')
+    })
+
+    it('selects the same range when the endpoints are given in reverse', () => {
+      seedTree()
+
+      useFileExplorerStore.getState().selectPathRange('/folder/readme.md', '/folder/src/lib')
+
+      expect([...useFileExplorerStore.getState().selectedPaths]).toEqual([
+        '/folder/src/lib',
+        '/folder/src/app.ts',
+        '/folder/readme.md'
+      ])
+    })
+
+    it('leaves the selection alone when an endpoint is not visible', () => {
+      seedTree()
+      useFileExplorerStore.setState({ selectedPaths: new Set(['/folder/readme.md']) })
+
+      useFileExplorerStore.getState().selectPathRange('/folder/src/lib/deep.ts', '/folder/readme.md')
+
+      expect([...useFileExplorerStore.getState().selectedPaths]).toEqual(['/folder/readme.md'])
+    })
+  })
 })
