@@ -315,6 +315,37 @@ export const DEFAULT_KEYBOARD_SHORTCUTS: KeyboardShortcutsConfig = {
 		description: "Split the active pane, putting the current tab below",
 		defaultKey: "ctrl+shift+k ctrl+-",
 	},
+	// ⌥ alone, deliberately without the command modifier. ⌘⌥H is the app menu's
+	// "Hide Others", and the menu consumes it before the webview sees the key;
+	// ⌘H is "Hide" for the same reason. Dropping ⌘ also settles the AltGr
+	// problem on Windows/Linux: AltGr arrives as ctrlKey+altKey and normalizes
+	// to 'alt+ctrl+…', so an alt-only binding can no longer be confused with
+	// typing `ł` on a Polish layout. macOS rewrites e.key under Option, which is
+	// why normalizeKeyEvent reads the physical key from e.code when alt is held.
+	focusRegionLeft: {
+		id: "focusRegionLeft",
+		label: "Focus Region Left",
+		description: "Move focus to the region on the left",
+		defaultKey: "alt+h",
+	},
+	focusRegionDown: {
+		id: "focusRegionDown",
+		label: "Focus Region Down",
+		description: "Move focus to the region below",
+		defaultKey: "alt+j",
+	},
+	focusRegionUp: {
+		id: "focusRegionUp",
+		label: "Focus Region Up",
+		description: "Move focus to the region above",
+		defaultKey: "alt+k",
+	},
+	focusRegionRight: {
+		id: "focusRegionRight",
+		label: "Focus Region Right",
+		description: "Move focus to the region on the right",
+		defaultKey: "alt+l",
+	},
 	toggleTerminalPanel: {
 		id: "toggleTerminalPanel",
 		label: "Toggle Terminal Panel",

@@ -1,10 +1,13 @@
-import { Suspense, lazy, useCallback, useMemo } from "react";
+import { Suspense, lazy, useCallback, useMemo, useRef } from "react";
 import { cn } from "@/lib/utils";
 import { WorkspaceTabBar } from "./WorkspaceTabBar";
 import { DropZoneOverlay } from "./DropZoneOverlay";
 import { BrowserPanel } from "@/components/browser/BrowserPanel";
 import { useWorkspaceStore, getAllLeafPanes } from "@/stores/workspace-store";
 import { usePaneDnd } from "@/hooks/use-pane-dnd";
+import { useFocusRegion } from "@/hooks/use-focus-region";
+import { paneRegionId } from "@/lib/focus-regions";
+import { focusFirstTarget } from "@/lib/focus-navigation";
 import type { LeafNode } from "@/types/workspace.types";
 import type { WorkspaceTab } from "@/stores/workspace-store";
 
@@ -126,6 +129,26 @@ export function PaneContent({
 		}
 	}, [isActivePane, setActivePane, pane.id]);
 
+	const paneRef = useRef<HTMLDivElement | null>(null);
+
+	// Arriving by keyboard has to do what a click does — make this the pane new
+	// tabs and splits act on — as well as put the caret somewhere useful.
+	const focusPane = useCallback((): boolean => {
+		setActivePane(pane.id);
+		const element = paneRef.current;
+		return element ? focusFirstTarget(element) : false;
+	}, [setActivePane, pane.id]);
+
+	const registerRegion = useFocusRegion(paneRegionId(pane.id), focusPane);
+
+	const attachPane = useCallback(
+		(element: HTMLDivElement | null): void => {
+			paneRef.current = element;
+			registerRegion(element);
+		},
+		[registerRegion],
+	);
+
 	const previewSpaceClass =
 		panePreviewPosition === "left"
 			? "pl-6"
@@ -150,6 +173,8 @@ export function PaneContent({
 
 	return (
 		<div
+			ref={attachPane}
+			tabIndex={-1}
 			className={cn(
 				"flex flex-col h-full relative",
 				isActivePane && hasMultiplePanes && !isFullscreenPane && "ring-1 ring-primary/30",
@@ -205,6 +230,7 @@ export function PaneContent({
 							return (
 								<div
 									key={tab.id}
+									{...(isVisible ? { "data-active-surface": "" } : {})}
 									className={
 										isVisible
 											? "w-full h-full"

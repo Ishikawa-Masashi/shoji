@@ -1,4 +1,4 @@
-import { useCallback, useState } from 'react'
+import { useCallback, useMemo, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { Check, ChevronDown, ChevronRight, Loader2, Minus, Plus } from 'lucide-react'
 import { GitFileRow } from './GitFileRow'
@@ -14,6 +14,8 @@ interface GitChangesViewProps {
 interface SectionProps {
   title: string
   files: GitFileStatus[]
+  collapsed: boolean
+  onToggleCollapsed: () => void
   actionLabel: string
   actionIcon: React.ReactNode
   onAction: () => void
@@ -23,19 +25,19 @@ interface SectionProps {
 function Section({
   title,
   files,
+  collapsed,
+  onToggleCollapsed,
   actionLabel,
   actionIcon,
   onAction,
   children
 }: SectionProps): React.JSX.Element {
-  const [collapsed, setCollapsed] = useState(false)
-
   return (
     <div className="shrink-0">
       <div className="group flex items-center gap-1 h-6 px-1 text-[10px] font-semibold uppercase tracking-wider text-muted-foreground">
         <button
           type="button"
-          onClick={() => setCollapsed((value) => !value)}
+          onClick={onToggleCollapsed}
           className="flex items-center gap-1 min-w-0 hover:text-foreground transition-colors"
         >
           {collapsed ? <ChevronRight size={11} /> : <ChevronDown size={11} />}
@@ -70,6 +72,8 @@ export function GitChangesView({ folderPath }: GitChangesViewProps): React.JSX.E
 
   const [message, setMessage] = useState('')
   const [amend, setAmend] = useState(false)
+  const [stagedCollapsed, setStagedCollapsed] = useState(false)
+  const [unstagedCollapsed, setUnstagedCollapsed] = useState(false)
 
   const handleCommit = useCallback(async (): Promise<void> => {
     const didCommit = await commit(folderPath, message, amend)
@@ -78,6 +82,50 @@ export function GitChangesView({ folderPath }: GitChangesViewProps): React.JSX.E
       setAmend(false)
     }
   }, [amend, commit, message, folderPath])
+
+  // The order the two sections render in, but only counting a section while it
+  // is expanded — a collapsed section hides its rows from the DOM, so arrowing
+  // must not step into files the user cannot see. If the selection pointed into
+  // a section that just got collapsed, it is left alone: the next arrow key
+  // simply won't find it in orderedFiles (findIndex returns -1 below) and falls
+  // back to the first visible file, same as starting with nothing selected.
+  const orderedFiles = useMemo(
+    () => [...(stagedCollapsed ? [] : staged), ...(unstagedCollapsed ? [] : unstaged)],
+    [staged, unstaged, stagedCollapsed, unstagedCollapsed]
+  )
+
+  const handleListKeyDown = useCallback(
+    (e: React.KeyboardEvent<HTMLDivElement>): void => {
+      if (orderedFiles.length === 0) return
+
+      if (e.key === 'ArrowDown' || e.key === 'ArrowUp') {
+        e.preventDefault()
+        const delta = e.key === 'ArrowDown' ? 1 : -1
+        const currentIndex = orderedFiles.findIndex(
+          (file) => selection?.path === file.path && selection.staged === file.staged
+        )
+        const nextIndex =
+          currentIndex === -1
+            ? 0
+            : (currentIndex + delta + orderedFiles.length) % orderedFiles.length
+        const next = orderedFiles[nextIndex]
+
+        select({ path: next.path, staged: next.staged })
+        // Same as a single click: preview, so arrowing through the list does not
+        // leave a trail of pinned tabs.
+        useWorkspaceStore
+          .getState()
+          .addDiffTab(folderPath, next.path, next.staged, { preview: true })
+        return
+      }
+
+      if (e.key === 'Enter' && selection) {
+        e.preventDefault()
+        useWorkspaceStore.getState().addDiffTab(folderPath, selection.path, selection.staged)
+      }
+    },
+    [orderedFiles, selection, select, folderPath]
+  )
 
   const renderRow = (file: GitFileStatus): React.JSX.Element => (
     <GitFileRow
@@ -145,7 +193,13 @@ export function GitChangesView({ folderPath }: GitChangesViewProps): React.JSX.E
       </div>
 
       {/* File lists */}
-      <div className="flex-1 min-h-0 overflow-y-auto">
+      <div
+        className="flex-1 min-h-0 overflow-y-auto focus:outline-none"
+        tabIndex={0}
+        data-focus-target
+        onKeyDown={handleListKeyDown}
+        data-testid="git-changes-list"
+      >
         {staged.length === 0 && unstaged.length === 0 ? (
           <div className="p-3 text-[11px] text-muted-foreground">{t('changes.clean')}</div>
         ) : (
@@ -154,6 +208,8 @@ export function GitChangesView({ folderPath }: GitChangesViewProps): React.JSX.E
               <Section
                 title={t('changes.staged')}
                 files={staged}
+                collapsed={stagedCollapsed}
+                onToggleCollapsed={() => setStagedCollapsed((value) => !value)}
                 actionLabel={t('actions.unstageAll')}
                 actionIcon={<Minus size={11} />}
                 onAction={() => void unstageAll(folderPath)}
@@ -165,6 +221,8 @@ export function GitChangesView({ folderPath }: GitChangesViewProps): React.JSX.E
               <Section
                 title={t('changes.unstaged')}
                 files={unstaged}
+                collapsed={unstagedCollapsed}
+                onToggleCollapsed={() => setUnstagedCollapsed((value) => !value)}
                 actionLabel={t('actions.stageAll')}
                 actionIcon={<Plus size={11} />}
                 onAction={() => void stageAll(folderPath)}

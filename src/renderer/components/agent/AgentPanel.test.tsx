@@ -2,6 +2,7 @@ import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { fireEvent, render, screen, waitFor } from '@testing-library/react'
 import { useAppSettingsStore } from '@/stores/app-settings-store'
 import { useFolderStore } from '@/stores/folder-store'
+import { focusFirstTarget } from '@/lib/focus-navigation'
 
 const { mockGetCredentialStatus, mockSetApiKey } = vi.hoisted(() => ({
   mockGetCredentialStatus: vi.fn(() =>
@@ -88,5 +89,22 @@ describe('AgentPanel settings', () => {
 
     expect(await screen.findByText(/A key is stored/)).toBeInTheDocument()
     expect(mockGetCredentialStatus).toHaveBeenCalledWith('anthropic')
+  })
+})
+
+describe('AgentPanel focus region marker', () => {
+  it('marks the message input as the region focus target, for the right-sidebar region to land on', () => {
+    const { container } = render(<AgentPanel sessionId="s1" isVisible />)
+    const input = screen.getByLabelText('Message the agent')
+
+    // The panel auto-focuses this input on mount (isVisible), which would make
+    // the assertion below pass even with the [data-focus-target] marker
+    // deleted. Blurring first isolates what focusFirstTarget itself does.
+    input.blur()
+    expect(document.activeElement).not.toBe(input)
+
+    const root = container.firstElementChild as HTMLElement
+    expect(focusFirstTarget(root)).toBe(true)
+    expect(document.activeElement).toBe(input)
   })
 })

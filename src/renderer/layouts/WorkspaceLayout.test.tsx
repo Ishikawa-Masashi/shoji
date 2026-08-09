@@ -2,9 +2,22 @@ import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest'
 import { act, fireEvent, render, screen, waitFor } from '@testing-library/react'
 import { MemoryRouter } from 'react-router-dom'
 import { TooltipProvider } from '@/components/ui/tooltip'
+import { isMac } from '@/lib/platform'
 import WorkspaceLayout from './WorkspaceLayout'
 import { useFileExplorerStore } from '@/stores/file-explorer-store'
 import { useWorkspaceStore } from '@/stores/workspace-store'
+import { useTerminalPanelStore } from '@/stores/terminal-panel-store'
+import { useAppSettings } from '@/stores/app-settings-store'
+import { DEFAULT_APP_SETTINGS } from '@/types/settings'
+import {
+  listFocusRegions,
+  clearFocusRegions,
+  paneRegionId,
+  SIDEBAR_FOLDERS_REGION_ID,
+  SIDEBAR_VIEW_REGION_ID,
+  RIGHT_SIDEBAR_REGION_ID,
+  TERMINAL_DOCK_REGION_ID
+} from '@/lib/focus-regions'
 import type { SplitNode } from '@/types/workspace.types'
 import type { Folder, Terminal, FolderColor } from '@/types/folder'
 
@@ -18,6 +31,23 @@ function createFolder(id: string, path: string, color: FolderColor): Folder {
     isActive: true
   }
 }
+
+const { mockMoveFocus } = vi.hoisted(() => ({ mockMoveFocus: vi.fn() }))
+
+// Only moveFocus is stubbed. focusFirstTarget keeps its real implementation
+// because the 'focus region registration' tests below call it indirectly
+// through a region's own focus() and assert on document.activeElement — a
+// blind `vi.fn(() => true)` stub would make those pass for the wrong reason
+// (a hard-coded true) while leaving DOM focus untouched.
+vi.mock('@/lib/focus-navigation', async () => {
+  const actual = await vi.importActual<typeof import('@/lib/focus-navigation')>(
+    '@/lib/focus-navigation'
+  )
+  return {
+    ...actual,
+    moveFocus: mockMoveFocus
+  }
+})
 
 // Mock the store hooks
 const mockAddFolderFromPicker = vi.fn(() => Promise.resolve())
@@ -82,6 +112,9 @@ vi.mock('@/stores/app-settings-store', () => ({
   useConfirmTerminalClose: vi.fn(() => true),
   useUpdateAppSetting: vi.fn(() => vi.fn()),
   useDefaultFolderColor: vi.fn(() => 'blue'),
+  // Only reached once a test renders RightSidebar (and so AgentPanel) for real.
+  useAgentProvider: vi.fn(() => 'anthropic'),
+  useAgentModel: vi.fn(() => 'claude-sonnet-4-6'),
   useAppSettings: vi.fn(() => ({
     sidebarVisible: true,
     rightSidebarVisible: false,
@@ -121,7 +154,16 @@ vi.mock('@/stores/keyboard-shortcuts-store', async () => {
     toggleFileExplorer: { customKey: 'ctrl+shift+e', defaultKey: 'ctrl+shift+e' },
     toggleFiler: { customKey: 'ctrl+shift+d', defaultKey: 'ctrl+shift+d' },
     toggleSourceControl: { customKey: 'ctrl+shift+g', defaultKey: 'ctrl+shift+g' },
-    newBrowserTab: { customKey: 'ctrl+shift+n', defaultKey: 'ctrl+shift+n' }
+    newBrowserTab: { customKey: 'ctrl+shift+n', defaultKey: 'ctrl+shift+n' },
+    // These four mirror DEFAULT_KEYBOARD_SHORTCUTS in settings.ts by hand, so
+    // they do not notice if the real defaults drift (e.g. a command modifier
+    // creeping back in). The authoritative check against the shipped defaults
+    // lives in keyboard-shortcuts-store.test.ts's 'resolveShortcut' describe
+    // block ('resolves alt+%s from the shipped defaults to %s').
+    focusRegionLeft: { customKey: 'alt+h', defaultKey: 'alt+h' },
+    focusRegionDown: { customKey: 'alt+j', defaultKey: 'alt+j' },
+    focusRegionUp: { customKey: 'alt+k', defaultKey: 'alt+k' },
+    focusRegionRight: { customKey: 'alt+l', defaultKey: 'alt+l' }
   }
 
   return {
@@ -1003,6 +1045,327 @@ describe('WorkspaceLayout - Empty States', () => {
       await waitFor(() => {
         expect(mockApi.filesystem.unwatchDirectory).toHaveBeenCalledWith('/workspace/a')
       })
+    })
+  })
+})
+
+describe('focus region registration', () => {
+  beforeEach(() => {
+    clearFocusRegions()
+    useWorkspaceStore.getState().resetLayout()
+  })
+
+  afterEach(() => {
+    // These two persist on real, unmocked stores across the whole file, so a
+    // test that turns either on must not leak it into the next one.
+    useTerminalPanelStore.getState().setVisible(false)
+    vi.mocked(useAppSettings).mockReturnValue(DEFAULT_APP_SETTINGS)
+  })
+
+  it('registers the activity bar and the active pane', () => {
+    const folder = createFolder('a', '/workspace/a', 'blue')
+    mockUseFolders.mockReturnValue([folder])
+    mockUseActiveFolder.mockReturnValue(folder)
+    mockUseActiveFolderId.mockReturnValue('a')
+
+    renderWithRouter()
+
+    const ids = listFocusRegions().map((region) => region.id)
+    expect(ids).toContain('activityBar')
+    expect(ids.some((id) => id.startsWith('pane:'))).toBe(true)
+  })
+
+  it('positions every region so the focus outline anchors to it', () => {
+    // index.css draws the "you are here" outline as an absolutely positioned
+    // ::after. A statically positioned region would let that anchor to whatever
+    // ancestor happens to be positioned, outlining the wrong box — and the
+    // failure is invisible in jsdom, so it is asserted rather than seen.
+    const folder = createFolder('a', '/workspace/a', 'blue')
+    mockUseFolders.mockReturnValue([folder])
+    mockUseActiveFolder.mockReturnValue(folder)
+    mockUseActiveFolderId.mockReturnValue('a')
+    useTerminalPanelStore.getState().setVisible(true)
+
+    renderWithRouter()
+
+    const regions = listFocusRegions()
+    expect(regions.length).toBeGreaterThan(0)
+    for (const region of regions) {
+      expect(region.element.className).toContain('relative')
+    }
+  })
+
+  it('registers the folder switcher and the tool view as separate regions', () => {
+    // Two regions, not one: moving between the folder list and the explorer is
+    // a move the user makes, and one sidebar region left that pair reachable
+    // only by Tab.
+    const folder = createFolder('a', '/workspace/a', 'blue')
+    mockUseFolders.mockReturnValue([folder])
+    mockUseActiveFolder.mockReturnValue(folder)
+    mockUseActiveFolderId.mockReturnValue('a')
+
+    renderWithRouter()
+
+    const ids = listFocusRegions().map((region) => region.id)
+    expect(ids).toContain(SIDEBAR_FOLDERS_REGION_ID)
+    expect(ids).toContain(SIDEBAR_VIEW_REGION_ID)
+  })
+
+  it('keeps the two sidebar regions from containing one another', () => {
+    // moveFocus resolves the origin by asking which region contains the focused
+    // element. If one wrapped the other, the outer one would answer for both
+    // and the move between them could never resolve.
+    const folder = createFolder('a', '/workspace/a', 'blue')
+    mockUseFolders.mockReturnValue([folder])
+    mockUseActiveFolder.mockReturnValue(folder)
+    mockUseActiveFolderId.mockReturnValue('a')
+
+    renderWithRouter()
+
+    const regions = listFocusRegions()
+    const folders = regions.find((region) => region.id === SIDEBAR_FOLDERS_REGION_ID)
+    const view = regions.find((region) => region.id === SIDEBAR_VIEW_REGION_ID)
+
+    expect(folders?.element.contains(view?.element ?? null)).toBe(false)
+    expect(view?.element.contains(folders?.element ?? null)).toBe(false)
+  })
+
+  it('lands on the active folder when focus moves into the folder switcher', () => {
+    // The section's collapse toggle comes first in the DOM, so a plain "focus
+    // the first button" would put the caret somewhere the arrow keys do not
+    // act on the list.
+    const folder = createFolder('a', '/workspace/a', 'blue')
+    mockUseFolders.mockReturnValue([folder])
+    mockUseActiveFolder.mockReturnValue(folder)
+    mockUseActiveFolderId.mockReturnValue('a')
+
+    renderWithRouter()
+
+    const folders = listFocusRegions().find(
+      (region) => region.id === SIDEBAR_FOLDERS_REGION_ID
+    )
+
+    expect(folders?.focus()).toBe(true)
+    expect(document.activeElement?.getAttribute('aria-current')).toBe('page')
+  })
+
+  it('registers the right sidebar when it is showing', () => {
+    const folder = createFolder('a', '/workspace/a', 'blue')
+    mockUseFolders.mockReturnValue([folder])
+    mockUseActiveFolder.mockReturnValue(folder)
+    mockUseActiveFolderId.mockReturnValue('a')
+    vi.mocked(useAppSettings).mockReturnValue({
+      ...DEFAULT_APP_SETTINGS,
+      rightSidebarVisible: true
+    })
+
+    renderWithRouter()
+
+    const ids = listFocusRegions().map((region) => region.id)
+    expect(ids).toContain(RIGHT_SIDEBAR_REGION_ID)
+  })
+
+  it('does not register the terminal dock while it is hidden', () => {
+    renderWithRouter()
+
+    expect(listFocusRegions().map((region) => region.id)).not.toContain('terminalDock')
+  })
+
+  it('registers the terminal dock when it is visible', () => {
+    const folder = createFolder('a', '/workspace/a', 'blue')
+    mockUseFolders.mockReturnValue([folder])
+    mockUseActiveFolder.mockReturnValue(folder)
+    mockUseActiveFolderId.mockReturnValue('a')
+    useTerminalPanelStore.getState().setVisible(true)
+
+    renderWithRouter()
+
+    const ids = listFocusRegions().map((region) => region.id)
+    expect(ids).toContain(TERMINAL_DOCK_REGION_ID)
+  })
+
+  it('gives the sidebar real focus even when its view holds no focus target', () => {
+    // A view with no [data-focus-target] falls back to focusing the panel itself,
+    // which is a silent no-op unless the panel is itself focusable. Asserting on
+    // `.tabIndex` would not catch a missing attribute — jsdom (and every browser)
+    // reports -1 for that IDL property on a plain, non-focusable div too, tabIndex
+    // attribute or not. Calling the region's own `focus()` and checking where
+    // `document.activeElement` actually lands is what a missing `tabIndex={-1}`
+    // breaks.
+    const folder = createFolder('a', '/workspace/a', 'blue')
+    mockUseFolders.mockReturnValue([folder])
+    mockUseActiveFolder.mockReturnValue(folder)
+    mockUseActiveFolderId.mockReturnValue('a')
+
+    renderWithRouter()
+
+    const sidebar = listFocusRegions().find((region) => region.id === SIDEBAR_VIEW_REGION_ID)
+    expect(sidebar).toBeDefined()
+    expect(sidebar?.focus()).toBe(true)
+    expect(document.activeElement).toBe(sidebar?.element)
+  })
+
+  it('gives the terminal dock real focus even when it holds no terminals', () => {
+    // The dock can be visible with zero terminals — the toggle shortcut does not
+    // check, and closing the last terminal leaves it open. That state renders no
+    // focus target either, so the same fallback and the same real-focus check apply.
+    const folder = createFolder('a', '/workspace/a', 'blue')
+    mockUseFolders.mockReturnValue([folder])
+    mockUseActiveFolder.mockReturnValue(folder)
+    mockUseActiveFolderId.mockReturnValue('a')
+    useTerminalPanelStore.getState().setVisible(true)
+
+    renderWithRouter()
+
+    const dock = listFocusRegions().find((region) => region.id === TERMINAL_DOCK_REGION_ID)
+    expect(dock).toBeDefined()
+    expect(dock?.focus()).toBe(true)
+    expect(document.activeElement).toBe(dock?.element)
+  })
+
+  it('gives the sidebar container fallback a visible focus ring', () => {
+    // focusFirstTarget falls back to container.focus() whenever the active view
+    // has no [data-focus-target] (e.g. the git History tab). `focus:outline-none`
+    // suppresses the browser default, so without a substitute the fallback is a
+    // silent no-op the user cannot see.
+    const folder = createFolder('a', '/workspace/a', 'blue')
+    mockUseFolders.mockReturnValue([folder])
+    mockUseActiveFolder.mockReturnValue(folder)
+    mockUseActiveFolderId.mockReturnValue('a')
+
+    renderWithRouter()
+
+    const sidebar = listFocusRegions().find((region) => region.id === SIDEBAR_VIEW_REGION_ID)
+    expect(sidebar?.element.className).toContain('focus-visible:ring-2')
+    expect(sidebar?.element.className).toContain('focus-visible:ring-primary')
+  })
+
+  it('gives the terminal dock container fallback a visible focus ring', () => {
+    // Same silent-no-op risk as the sidebar: an empty dock renders no
+    // [data-focus-target], so the container fallback needs its own visible ring.
+    const folder = createFolder('a', '/workspace/a', 'blue')
+    mockUseFolders.mockReturnValue([folder])
+    mockUseActiveFolder.mockReturnValue(folder)
+    mockUseActiveFolderId.mockReturnValue('a')
+    useTerminalPanelStore.getState().setVisible(true)
+
+    renderWithRouter()
+
+    const dock = listFocusRegions().find((region) => region.id === TERMINAL_DOCK_REGION_ID)
+    expect(dock?.element.className).toContain('focus-visible:ring-2')
+    expect(dock?.element.className).toContain('focus-visible:ring-primary')
+  })
+
+  it('makes the keyboard-focused pane the active pane, so a split or new tab acts on it', () => {
+    // Arriving at a pane by keyboard has to do what a click does — otherwise a
+    // split or a newly opened tab lands on whichever pane the user left, not
+    // the one they just navigated to.
+    const folder = createFolder('a', '/workspace/a', 'blue')
+    mockUseFolders.mockReturnValue([folder])
+    mockUseActiveFolder.mockReturnValue(folder)
+    mockUseActiveFolderId.mockReturnValue('a')
+    mockUseTerminals.mockReturnValue([])
+    mockUseAllTerminals.mockReturnValue([])
+    mockUseActiveTerminal.mockReturnValue(null)
+    mockUseActiveTerminalId.mockReturnValue('')
+
+    const workspace = useWorkspaceStore.getState()
+    workspace.addEditorTab('/workspace/a/src/a.ts')
+    const leftPaneId = useWorkspaceStore.getState().activePaneId
+    workspace.splitPane(
+      leftPaneId,
+      'horizontal',
+      { type: 'editor', id: 'edit-/workspace/a/src/b.ts', filePath: '/workspace/a/src/b.ts', preview: false },
+      'right'
+    )
+
+    // The split leaves the new (right) pane active, not the original left one.
+    expect(useWorkspaceStore.getState().activePaneId).not.toBe(leftPaneId)
+
+    renderWithRouter()
+
+    const leftPaneRegion = listFocusRegions().find(
+      (region) => region.id === paneRegionId(leftPaneId)
+    )
+    expect(leftPaneRegion).toBeDefined()
+
+    act(() => {
+      leftPaneRegion?.focus()
+    })
+
+    expect(useWorkspaceStore.getState().activePaneId).toBe(leftPaneId)
+  })
+})
+
+describe('region focus shortcuts', () => {
+  beforeEach(() => {
+    mockMoveFocus.mockClear()
+  })
+
+  it.each([
+    ['h', 'KeyH', 'left'],
+    ['j', 'KeyJ', 'down'],
+    ['k', 'KeyK', 'up'],
+    ['l', 'KeyL', 'right']
+  ])('routes alt+%s to moveFocus(%s)', async (key, code, direction) => {
+    renderWithRouter()
+
+    // ⌥ and nothing else: the command modifier is deliberately absent, since
+    // ⌘⌥H is the app menu's "Hide Others" and never reaches the webview.
+    // code is included because normalizeKeyEvent prefers it whenever altKey
+    // is held (macOS rewrites e.key under Option). This suite runs with
+    // isMac false (jsdom reports no platform), where alt does not rewrite
+    // the key, so key and code agree here.
+    window.dispatchEvent(
+      new KeyboardEvent('keydown', { key, code, altKey: true, bubbles: true })
+    )
+
+    await waitFor(() => {
+      expect(mockMoveFocus).toHaveBeenCalledWith(direction)
+    })
+  })
+
+  it('moves even when the focused surface swallows the key', async () => {
+    // Editors bind keys of their own and stop the event when one matches —
+    // Monaco owns Alt+L on Windows/Linux, and stops propagation for every key
+    // while an IME is composing. A bubble-phase handler would never see those,
+    // leaving the move dead inside the editor. Handling it in the capture phase
+    // is what makes it independent of who else wants the key.
+    renderWithRouter()
+
+    const surface = document.createElement('div')
+    surface.addEventListener('keydown', (e) => e.stopPropagation())
+    document.body.appendChild(surface)
+
+    surface.dispatchEvent(
+      new KeyboardEvent('keydown', { key: 'h', code: 'KeyH', altKey: true, bubbles: true })
+    )
+
+    await waitFor(() => {
+      expect(mockMoveFocus).toHaveBeenCalledWith('left')
+    })
+
+    surface.remove()
+  })
+
+  it('leaves the command-modifier press to its own shortcut', async () => {
+    // ⌘⌥J must not move: on macOS that combination belongs to the menu layer,
+    // and a match here would mean the binding had picked up a command modifier.
+    renderWithRouter()
+
+    window.dispatchEvent(
+      new KeyboardEvent('keydown', {
+        key: 'j',
+        code: 'KeyJ',
+        altKey: true,
+        ctrlKey: !isMac,
+        metaKey: isMac,
+        bubbles: true
+      })
+    )
+
+    await waitFor(() => {
+      expect(mockMoveFocus).not.toHaveBeenCalled()
     })
   })
 })

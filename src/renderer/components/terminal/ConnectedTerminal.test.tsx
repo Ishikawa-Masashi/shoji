@@ -1216,6 +1216,31 @@ describe('ConnectedTerminal', () => {
       expect(result).toBe(false)
     })
 
+    it('should treat ⌥H as app-owned so a region move works from terminal focus', async () => {
+      render(<ConnectedTerminal />)
+
+      await vi.waitFor(() => {
+        expect(mockTerminalInstance.attachCustomKeyEventHandler).toHaveBeenCalled()
+      })
+
+      const handler = mockTerminalInstance.attachCustomKeyEventHandler.mock.calls[0][0]
+
+      // ⌥+letter normally reaches the shell as a meta sequence. The region
+      // moves claim ⌥H/J/K/L, which is what makes it possible to leave the
+      // dock without the mouse. key is the plain letter here because the suite
+      // runs with isMac false; the macOS rewrite is covered in the store tests.
+      const event = new KeyboardEvent('keydown', {
+        key: 'h',
+        code: 'KeyH',
+        altKey: true,
+        bubbles: true
+      })
+
+      const result = handler(event)
+
+      expect(result).toBe(false)
+    })
+
     it('should pass pure readline passthrough Ctrl+E when it matches no app shortcut', async () => {
       render(<ConnectedTerminal />)
 

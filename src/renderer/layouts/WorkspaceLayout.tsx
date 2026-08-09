@@ -2,6 +2,10 @@ import { useState, useCallback, useRef, useEffect, useMemo } from "react";
 import { Outlet, useLocation, useNavigate } from "react-router-dom";
 import { motion } from "framer-motion";
 import { FolderKanban, Terminal } from "lucide-react";
+import { useFocusRegion } from "@/hooks/use-focus-region";
+import { TERMINAL_DOCK_REGION_ID } from "@/lib/focus-regions";
+import { focusFirstTarget, moveFocus } from "@/lib/focus-navigation";
+import type { NavDirection } from "@/lib/spatial-navigation";
 import { ActivityBar } from "@/components/sidebar/ActivityBar";
 import { SidebarShell } from "@/components/sidebar/SidebarShell";
 import { RightSidebar } from "@/components/sidebar/RightSidebar";
@@ -75,6 +79,8 @@ import {
 	resolveShortcut,
 	cancelPendingChord,
 	formatKeyForDisplay,
+	matchesShortcut,
+	parseChords,
 } from "@/stores/keyboard-shortcuts-store";
 import { isMac } from "@/lib/platform";
 import {
@@ -92,6 +98,13 @@ import { useAgentPersistence } from "@/hooks/use-agent-persistence";
 import { DEFAULT_APP_SETTINGS } from "@/types/settings";
 import { toast } from "sonner";
 import { TitleBar } from "@/components/TitleBar";
+
+const FOCUS_DIRECTION_BY_SHORTCUT: Record<string, NavDirection> = {
+	focusRegionLeft: "left",
+	focusRegionDown: "down",
+	focusRegionUp: "up",
+	focusRegionRight: "right",
+};
 
 function getShortcutTargetContext(target: EventTarget | null): {
 	isInEditor: boolean;
@@ -162,7 +175,25 @@ export default function WorkspaceLayout(): React.JSX.Element {
 	const isRightSidebarVisible = useAppSettings().rightSidebarVisible;
 	const isTerminalPanelVisible = useTerminalPanelVisible();
 	const terminalPanelHeight = useTerminalPanelStore((state) => state.height);
-	const terminalDockRef = useRef<HTMLDivElement>(null);
+	const terminalDockRef = useRef<HTMLDivElement | null>(null);
+
+	const registerTerminalDockRegion = useFocusRegion(
+		TERMINAL_DOCK_REGION_ID,
+		useCallback((): boolean => {
+			const dock = terminalDockRef.current;
+			return dock ? focusFirstTarget(dock) : false;
+		}, []),
+	);
+
+	// The dock element is already held for imperative resizing, so one callback
+	// feeds both rather than adding a second wrapper element.
+	const attachTerminalDock = useCallback(
+		(element: HTMLDivElement | null): void => {
+			terminalDockRef.current = element;
+			registerTerminalDockRegion(element);
+		},
+		[registerTerminalDockRegion],
+	);
 
 	// Drag the top edge of the terminal dock to resize it. The height is applied
 	// imperatively to the dock element during the drag (no state update, so
@@ -496,6 +527,51 @@ export default function WorkspaceLayout(): React.JSX.Element {
 		}
 	}, []);
 
+	// Moving between regions runs before any surface sees the key, unlike every
+	// other shortcut below. A surface that binds the same key wins the
+	// bubble-phase race and leaves the move dead exactly where it is needed most:
+	// Monaco claims Alt+L on Windows/Linux (find-in-selection) and calls
+	// preventDefault + stopPropagation on a match, and it stops propagation for
+	// every key while an IME is composing. Handling the move here removes the
+	// question of who else wants the key.
+	useEffect(() => {
+		const handleRegionMove = (e: KeyboardEvent): void => {
+			// Mid-composition the keys belong to the IME, and while recording a
+			// shortcut they belong to the recorder — which registers its own capture
+			// listener later than this one, so it cannot outrun it.
+			if (e.isComposing) return;
+			if (
+				document.activeElement instanceof HTMLElement &&
+				document.activeElement.closest("[data-shortcut-recorder]")
+			) {
+				return;
+			}
+
+			for (const [id, direction] of Object.entries(FOCUS_DIRECTION_BY_SHORTCUT)) {
+				const shortcut = shortcuts[id];
+				if (!shortcut) continue;
+
+				// Single-chord bindings only. A sequence needs the pending-chord state
+				// that the handler below owns, so a user who rebinds a move to one
+				// keeps the bubble-phase path.
+				const key = shortcut.customKey ?? shortcut.defaultKey;
+				if (parseChords(key).length !== 1) continue;
+				if (!matchesShortcut(e, key)) continue;
+
+				// preventDefault also stops the character ⌥H would otherwise insert,
+				// and it is what makes the handler below skip this event.
+				e.preventDefault();
+				e.stopPropagation();
+				moveFocus(direction);
+				return;
+			}
+		};
+
+		window.addEventListener("keydown", handleRegionMove, { capture: true });
+		return () =>
+			window.removeEventListener("keydown", handleRegionMove, { capture: true });
+	}, [shortcuts]);
+
 	useEffect(() => {
 		const handleKeyDown = (e: KeyboardEvent) => {
 			// Safety net: skip workspace handling when an earlier handler has already
@@ -631,6 +707,18 @@ export default function WorkspaceLayout(): React.JSX.Element {
 					}
 					return;
 				}
+
+				// Only reached when a move is rebound to a chord sequence — the
+				// single-chord case is handled in the capture phase above, which
+				// swallows the event before it ever reaches here.
+				case "focusRegionLeft":
+				case "focusRegionDown":
+				case "focusRegionUp":
+				case "focusRegionRight":
+					e.preventDefault();
+					e.stopPropagation();
+					moveFocus(FOCUS_DIRECTION_BY_SHORTCUT[shortcutId]);
+					return;
 
 				// Like the sidebar toggle, this works from terminal focus too (the
 				// terminal passthrough lets it through).
@@ -1052,8 +1140,9 @@ export default function WorkspaceLayout(): React.JSX.Element {
 									{/* Terminal dock — bottom panel, workspace route only */}
 									{isWorkspaceRoute && isTerminalPanelVisible && (
 										<div
-											ref={terminalDockRef}
-											className="shrink-0 min-h-0 flex flex-col border-t border-border"
+											ref={attachTerminalDock}
+											tabIndex={-1}
+											className="relative shrink-0 min-h-0 flex flex-col border-t border-border focus:outline-none focus-visible:ring-2 focus-visible:ring-primary focus-visible:ring-inset"
 											style={{ height: terminalPanelHeight }}
 										>
 											{/* Drag the top edge to resize the dock */}

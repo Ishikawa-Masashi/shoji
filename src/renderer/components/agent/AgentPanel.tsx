@@ -128,6 +128,7 @@ export function AgentPanel({ sessionId, isVisible }: AgentPanelProps): React.JSX
       <div className="shrink-0 border-t border-border p-2 flex items-end gap-2">
         <textarea
           ref={inputRef}
+          data-focus-target
           value={draft}
           onChange={(event) => setDraft(event.target.value)}
           onKeyDown={(event) => {

@@ -1,6 +1,10 @@
+import { useCallback, useRef } from 'react'
 import { Sparkles, X } from 'lucide-react'
 import { AgentPanel } from '@/components/agent/AgentPanel'
 import { usePanelResize } from '@/hooks/use-panel-resize'
+import { useFocusRegion } from '@/hooks/use-focus-region'
+import { RIGHT_SIDEBAR_REGION_ID } from '@/lib/focus-regions'
+import { focusFirstTarget } from '@/lib/focus-navigation'
 
 /**
  * The right-hand sidebar, which hosts the agent.
@@ -35,9 +39,28 @@ export function RightSidebar({ onClose }: RightSidebarProps): React.JSX.Element 
     defaultWidth: WIDTH.default
   })
 
+  const panelRef = useRef<HTMLDivElement | null>(null)
+
+  const registerRegion = useFocusRegion(
+    RIGHT_SIDEBAR_REGION_ID,
+    useCallback((): boolean => {
+      const panel = panelRef.current
+      return panel ? focusFirstTarget(panel) : false
+    }, [])
+  )
+
+  const attachPanel = useCallback(
+    (element: HTMLDivElement | null): void => {
+      panelRef.current = element
+      registerRegion(element)
+    },
+    [registerRegion]
+  )
+
   return (
     <div
       id="right-sidebar-panel"
+      ref={attachPanel}
       className="relative flex flex-col shrink-0 h-full ml-2 min-h-0 rounded-xl bg-background overflow-hidden"
       style={{ width }}
       data-testid="right-sidebar"

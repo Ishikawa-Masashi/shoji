@@ -139,6 +139,36 @@
   }
 }
 
+/* Which region holds the keyboard, marked by `useFocusRegion`.
+   `⌥H/J/K/L` hand focus to an element buried inside the region — a hidden
+   textarea, a toolbar button — so the region itself is the only place that can
+   show where you landed; hence `:focus-within` rather than `:focus`.
+
+   Drawn as an absolutely positioned overlay rather than an `outline`, because
+   an outline belongs to the region's own box and loses to anything painted over
+   it — a descendant that opens a stacking context, a sibling overlay, a sticky
+   header. The overlay carries its own z-index, so it stays visible; 60 clears
+   the z-50 that in-region content uses while staying under the z-[100]+ that
+   modals do (those portal out of the region anyway). It cannot be clipped
+   either, since it sits inside the box rather than around it.
+
+   The region elements set `relative` so this anchors to the region and not to
+   whatever ancestor happens to be positioned.
+
+   Deliberately unlayered: three of the region elements carry Tailwind's
+   `focus:outline-none`, and utilities sit in a later cascade layer than `base`,
+   so a rule inside `@layer base` would lose whenever the region element itself
+   took focus. Unlayered styles beat every layer, regardless of specificity. */
+[data-focus-region]:focus-within::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  z-index: 60;
+  pointer-events: none;
+  border: 2px solid hsl(var(--ring));
+  border-radius: inherit;
+}
+
 /* Tailwind v4 registers custom utilities with @utility instead of
    `@layer utilities { .foo { ... } }`. */
 

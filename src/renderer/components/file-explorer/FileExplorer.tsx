@@ -742,6 +742,7 @@ export function FileExplorer(): React.JSX.Element {
 			ref={containerRef}
 			className="relative flex flex-col bg-background text-foreground rounded-xl h-full"
 			tabIndex={0}
+			data-focus-target
 		>
 			{/* Header */}
 			<div className="flex items-center justify-between px-3 h-10 border-b border-border flex-shrink-0 rounded-t-xl">

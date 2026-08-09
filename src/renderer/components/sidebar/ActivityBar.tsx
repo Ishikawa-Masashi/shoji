@@ -1,4 +1,7 @@
+import { useCallback, useRef } from 'react'
 import { cn } from '@/lib/utils'
+import { useFocusRegion } from '@/hooks/use-focus-region'
+import { ACTIVITY_BAR_REGION_ID } from '@/lib/focus-regions'
 import type { SidebarView } from '@/sidebar-views'
 import type { SidebarViewId } from '@/types/settings'
 
@@ -26,15 +29,62 @@ export function ActivityBar({
   onSelectView,
   getShortcutLabel
 }: ActivityBarProps): React.JSX.Element {
+  const navRef = useRef<HTMLElement | null>(null)
+
+  // Landing on the button of the view already showing means the first arrow
+  // press moves from where the user is, not from the top of the strip.
+  const focusActiveButton = useCallback((): boolean => {
+    const nav = navRef.current
+    if (!nav) return false
+    const target =
+      nav.querySelector<HTMLButtonElement>('button[aria-pressed="true"]') ??
+      nav.querySelector<HTMLButtonElement>('button')
+    if (!target) return false
+    target.focus()
+    return document.activeElement === target
+  }, [])
+
+  const registerRegion = useFocusRegion(ACTIVITY_BAR_REGION_ID, focusActiveButton)
+
+  const attachNav = useCallback(
+    (element: HTMLElement | null): void => {
+      navRef.current = element
+      registerRegion(element)
+    },
+    [registerRegion]
+  )
+
+  // Roving tabindex: the strip is one tab stop, and the arrows move within it.
+  // Without this, Tab would walk through every tool view before reaching the
+  // content, which is the thing the strip exists to get you to.
+  const handleKeyDown = useCallback((e: React.KeyboardEvent<HTMLElement>): void => {
+    if (e.key !== 'ArrowDown' && e.key !== 'ArrowUp') return
+
+    const buttons = Array.from(e.currentTarget.querySelectorAll<HTMLButtonElement>('button'))
+    if (buttons.length === 0) return
+
+    e.preventDefault()
+    const delta = e.key === 'ArrowDown' ? 1 : -1
+    const currentIndex = buttons.indexOf(document.activeElement as HTMLButtonElement)
+    const nextIndex =
+      currentIndex === -1 ? 0 : (currentIndex + delta + buttons.length) % buttons.length
+    buttons[nextIndex].focus()
+  }, [])
+
   return (
+    // `relative` on every focus region anchors the outline index.css draws for
+    // the region that holds the keyboard.
     <nav
-      className="flex flex-col items-center w-11 shrink-0 py-1 gap-0.5"
+      ref={attachNav}
+      onKeyDown={handleKeyDown}
+      className="relative flex flex-col items-center w-11 shrink-0 py-1 gap-0.5"
       aria-label="Sidebar views"
       data-testid="activity-bar"
     >
-      {views.map((view) => {
+      {views.map((view, index) => {
         const Icon = view.icon
         const isActive = activeViewId === view.id
+        const isTabStop = activeViewId === null ? index === 0 : isActive
         const shortcut = getShortcutLabel(view.shortcutId)
 
         return (
@@ -54,6 +104,7 @@ export function ActivityBar({
               isActive ? `Hide ${view.title}` : `Show ${view.title}`
             }
             aria-pressed={isActive}
+            tabIndex={isTabStop ? 0 : -1}
             data-testid={`activity-bar-${view.id}`}
           >
             {/* Active marker, matching the tab bar's selected-item language */}

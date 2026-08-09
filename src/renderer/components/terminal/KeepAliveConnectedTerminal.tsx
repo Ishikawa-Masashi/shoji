@@ -22,7 +22,10 @@ export function KeepAliveConnectedTerminal({
   const { setTerminalPtyId } = useTerminalActions()
 
   return (
-    <div className={cn('w-full h-full', !isVisible && 'absolute inset-0 invisible')}>
+    <div
+      className={cn('w-full h-full', !isVisible && 'absolute inset-0 invisible')}
+      {...(isVisible ? { 'data-active-surface': '' } : {})}
+    >
       <ConnectedTerminal
         terminalId={terminal.ptyId}
         storeTerminalId={terminal.id}

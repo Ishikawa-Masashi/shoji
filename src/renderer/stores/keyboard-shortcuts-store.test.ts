@@ -286,6 +286,27 @@ describe('matchesShortcut', () => {
     const event = new KeyboardEvent('keydown', { key: 'k', ctrlKey: true })
     expect(matchesShortcut(event, 'ctrl+k')).toBe(true)
   })
+
+  it('should match cmd+alt+h against alt+ctrl+h on macOS (alias past a leading alt)', async () => {
+    const { isMac: currentIsMac } = await import('@/lib/platform')
+    // key/code modelled on a real macOS Option press: holding Option rewrites
+    // e.key into a layout-dependent character (⌥H → '˙' on a US layout), never
+    // the plain letter, while e.code still names the physical key pressed.
+    const event = new KeyboardEvent('keydown', { key: '˙', code: 'KeyH', altKey: true, metaKey: true })
+    // Modifiers are emitted alt → cmd/ctrl → shift, so the command modifier is
+    // not the leading token here.
+    expect(normalizeKeyEvent(event)).toBe('alt+cmd+h')
+    expect(matchesShortcut(event, 'alt+ctrl+h')).toBe(currentIsMac)
+  })
+
+  it('should keep matching alt+ctrl+h literally off macOS', async () => {
+    const { isMac: currentIsMac } = await import('@/lib/platform')
+    // Non-macOS: alt+ctrl does not rewrite e.key, so the plain letter is what
+    // a real browser delivers here; code is included for realism regardless.
+    const event = new KeyboardEvent('keydown', { key: 'h', code: 'KeyH', altKey: true, ctrlKey: true })
+    // On macOS a bare Ctrl is the shell passthrough modifier and must not fire.
+    expect(matchesShortcut(event, 'alt+ctrl+h')).toBe(!currentIsMac)
+  })
 })
 
 
@@ -393,6 +414,47 @@ describe('resolveShortcut', () => {
       id: 'toggleTerminalPanel'
     })
     expect(matchesShortcut(event, 'ctrl+j')).toBe(true)
+  })
+
+  it.each([
+    ['h', 'KeyH', 'focusRegionLeft'],
+    ['j', 'KeyJ', 'focusRegionDown'],
+    ['k', 'KeyK', 'focusRegionUp'],
+    ['l', 'KeyL', 'focusRegionRight']
+  ])(
+    'resolves alt+%s from the shipped defaults to %s',
+    (key, code, id) => {
+      // Against DEFAULT_KEYBOARD_SHORTCUTS rather than a hand-written map, so
+      // this fails if the stored form ever stops matching what
+      // normalizeKeyEvent emits. A default written in a form the normalizer
+      // never produces would leave the shortcut permanently unreachable while
+      // every mock-based test stayed green.
+      //
+      // No command modifier: these are ⌥-only, so the event must carry alt and
+      // nothing else. code is included because normalizeKeyEvent prefers it
+      // whenever altKey is held (macOS rewrites e.key under Option); this test
+      // runs with isMac false, where alt does not rewrite the key, so key and
+      // code agree here, and the macOS rewrite is covered separately in
+      // keyboard-shortcuts-store.macos.test.ts.
+      const { shortcuts } = useKeyboardShortcutsStore.getState()
+      const event = new KeyboardEvent('keydown', { key, code, altKey: true })
+
+      expect(resolveShortcut(event, shortcuts)).toEqual({ type: 'matched', id })
+    }
+  )
+
+  it('leaves ⌥ off the command-modifier shortcuts it sits next to', () => {
+    // ⌘J is the terminal panel and ⌥J is a region move: one modifier apart, so
+    // a normalizer that dropped alt would silently reroute one to the other.
+    const { shortcuts } = useKeyboardShortcutsStore.getState()
+
+    expect(resolveShortcut(press('j'), shortcuts)).toEqual({
+      type: 'matched',
+      id: 'toggleTerminalPanel'
+    })
+    expect(
+      resolveShortcut(new KeyboardEvent('keydown', { key: 'j', code: 'KeyJ', altKey: true }), shortcuts)
+    ).toEqual({ type: 'matched', id: 'focusRegionDown' })
   })
 })
 

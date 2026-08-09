@@ -1,6 +1,7 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { act } from 'react'
 import { fireEvent, render, screen, waitFor } from '@testing-library/react'
+import { focusFirstTarget } from '@/lib/focus-navigation'
 import { FileExplorer } from './FileExplorer'
 
 const mockToggleDirectory = vi.fn()
@@ -392,5 +393,25 @@ describe('FileExplorer', () => {
 
     expect(screen.getByText((_, element) => element?.textContent === 'term fourth')).toBeInTheDocument()
     expect(screen.getByRole('button', { name: 'Show less' })).toBeInTheDocument()
+  })
+
+  it('marks its root as the sidebar region focus target', () => {
+    mockExplorerState.rootPath = '/folder'
+    mockExplorerState.directoryContents = new Map([
+      ['/folder', [{ path: '/folder/src', name: 'src', type: 'directory' }]]
+    ])
+
+    // `container` here is testing-library's own wrapper div, not the explorer's
+    // own root — mirroring how the real sidebar region calls focusFirstTarget on
+    // SidebarShell's wrapper, with FileExplorer's root as a descendant carrying
+    // the marker rather than the element focusFirstTarget is invoked on.
+    const { container } = render(<FileExplorer />)
+
+    expect(document.activeElement).not.toBe(document.getElementById('file-explorer-panel'))
+
+    const landed = focusFirstTarget(container)
+
+    expect(landed).toBe(true)
+    expect(document.activeElement).toBe(document.getElementById('file-explorer-panel'))
   })
 })

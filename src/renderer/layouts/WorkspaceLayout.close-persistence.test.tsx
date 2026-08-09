@@ -270,7 +270,13 @@ vi.mock('@/lib/api', () => ({
     kill: vi.fn()
   },
   persistenceApi: {
-    flushPendingWrites: mockFlushPendingWrites
+    flushPendingWrites: mockFlushPendingWrites,
+    // The layout mounts the keyboard-shortcut loader, which reads settings on
+    // mount. Without these the effect rejects and vitest fails the run even
+    // though every assertion in this file passes.
+    read: vi.fn(() => Promise.resolve({ success: true, data: null })),
+    write: vi.fn(() => Promise.resolve({ success: true, data: undefined })),
+    writeDebounced: vi.fn(() => Promise.resolve({ success: true, data: undefined }))
   }
 }))
 

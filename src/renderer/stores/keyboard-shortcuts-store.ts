@@ -102,6 +102,21 @@ export function findConflictingShortcut(
   return undefined
 }
 
+/**
+ * The letter or digit a physical key carries, or null for anything else.
+ *
+ * macOS rewrites `e.key` when Option is held — ⌥L arrives as `¬` — so an
+ * alt-bearing binding can never be matched from `e.key`. `e.code` names the
+ * physical key regardless of layout or modifier, which is what makes those
+ * bindings resolvable at all. Restricted to letters and digits so arrows,
+ * punctuation and named keys keep the existing `e.key` handling.
+ */
+function keyTokenFromCode(code: string): string | null {
+  if (/^Key[A-Z]$/.test(code)) return code.slice(3).toLowerCase()
+  if (/^Digit[0-9]$/.test(code)) return code.slice(5)
+  return null
+}
+
 // Helper: Normalize a keyboard event to our key format.
 //
 // Modifier tokens (preserved in output):
@@ -129,8 +144,11 @@ export function normalizeKeyEvent(e: KeyboardEvent): string {
 
   if (e.shiftKey) parts.push('shift')
 
-  // Add the key itself (lowercase)
-  let key = e.key.toLowerCase()
+  // Add the key itself (lowercase). When Option is held, prefer the
+  // physical key from e.code — see keyTokenFromCode — since e.key may have
+  // been rewritten by the layout into an unrelated character.
+  const codeToken = e.altKey ? keyTokenFromCode(e.code) : null
+  let key = codeToken ?? e.key.toLowerCase()
 
   // Handle special keys
   if (key === ' ') key = 'space'
@@ -191,11 +209,30 @@ export function formatKeyForDisplay(key: string): string {
     .join(isMac ? '' : '+')
 }
 
+/**
+ * Swap every `cmd` token for `ctrl` and vice-versa.
+ *
+ * Modifiers are emitted in the order `alt → cmd/ctrl → shift`, so the command
+ * modifier is not always the leading token: ⌘⌥H normalizes to `alt+cmd+h`.
+ * Rewriting only a leading token therefore missed every binding that also uses
+ * alt, which is why none of them fired on macOS.
+ *
+ * Splitting on `+` is safe: `normalizeKeyEvent` folds a literal `+` into `=`,
+ * and it returns before appending a key when only modifiers are held, so
+ * neither `cmd` nor `ctrl` can appear as the key itself.
+ */
+function swapCommandModifier(key: string): string {
+  return key
+    .split('+')
+    .map((part) => (part === 'cmd' ? 'ctrl' : part === 'ctrl' ? 'cmd' : part))
+    .join('+')
+}
+
 // Helper: Check if a keyboard event matches a shortcut key.
 //
 // Platform-aware matching:
 //   - Config stores keys in 'ctrl+...' format (backward compatible).
-//   - On macOS, 'cmd+...' from normalizeKeyEvent also matches 'ctrl+...' config entries.
+//   - On macOS, 'cmd' from normalizeKeyEvent also matches a 'ctrl' config entry.
 //   - On Windows/Linux, matching is exact.
 export function matchesShortcut(e: KeyboardEvent, shortcutKey: string): boolean {
   // On macOS, Ctrl+... (without ⌘) is the shell passthrough modifier.
@@ -206,16 +243,7 @@ export function matchesShortcut(e: KeyboardEvent, shortcutKey: string): boolean 
   const normalized = normalizeKeyEvent(e)
   if (normalized === shortcutKey) return true
 
-  // macOS cross-modifier alias: 'cmd+x' matches 'ctrl+x' config and vice-versa.
-  // This lets the same 'ctrl+k' default work with both ⌘+K and Ctrl+K on Mac.
-  if (isMac) {
-    const aliased = normalized.startsWith('cmd+')
-      ? 'ctrl+' + normalized.slice(4)
-      : normalized.startsWith('ctrl+')
-        ? 'cmd+' + normalized.slice(5)
-        : normalized
-    return aliased === shortcutKey
-  }
+  if (isMac) return swapCommandModifier(normalized) === shortcutKey
 
   return false
 }
@@ -241,6 +269,10 @@ export const SHORTCUT_PRIORITY: readonly string[] = [
   'toggleAgentSidebar',
   'splitPaneRight',
   'splitPaneDown',
+  'focusRegionLeft',
+  'focusRegionDown',
+  'focusRegionUp',
+  'focusRegionRight',
   'toggleTerminalPanel',
   'commandPalette',
   'commandPaletteAlt',

@@ -89,3 +89,41 @@ describe('ActivityBar', () => {
     )
   })
 })
+
+describe('ActivityBar keyboard navigation', () => {
+  it('moves focus down the strip with ArrowDown', () => {
+    renderActivityBar()
+    const nav = screen.getByTestId('activity-bar')
+    const buttons = nav.querySelectorAll('button')
+
+    ;(buttons[0] as HTMLButtonElement).focus()
+    fireEvent.keyDown(nav, { key: 'ArrowDown' })
+
+    expect(document.activeElement).toBe(buttons[1])
+  })
+
+  it('wraps to the last button when ArrowUp is pressed on the first', () => {
+    renderActivityBar()
+    const nav = screen.getByTestId('activity-bar')
+    const buttons = nav.querySelectorAll('button')
+
+    ;(buttons[0] as HTMLButtonElement).focus()
+    fireEvent.keyDown(nav, { key: 'ArrowUp' })
+
+    expect(document.activeElement).toBe(buttons[buttons.length - 1])
+  })
+
+  it('keeps only the active view in the tab order', () => {
+    renderActivityBar()
+    const nav = screen.getByTestId('activity-bar')
+
+    expect(nav.querySelectorAll('button[tabindex="0"]')).toHaveLength(1)
+  })
+
+  it('still offers one tab stop when the sidebar is collapsed', () => {
+    renderActivityBar({ activeViewId: null })
+    const nav = screen.getByTestId('activity-bar')
+
+    expect(nav.querySelectorAll('button[tabindex="0"]')).toHaveLength(1)
+  })
+})
