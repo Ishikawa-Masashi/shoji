@@ -15,6 +15,11 @@ import { useFolderStore } from "@/stores/folder-store";
 import type { DirectoryEntry } from "@shared/types/filesystem.types";
 import { toast } from "sonner";
 import { clipboardApi, filesystemApi, openerApi } from "@/lib/api";
+import {
+	collectVisibleRows,
+	resolveHorizontalTarget,
+	resolveVerticalTarget,
+} from "@/lib/file-tree-navigation";
 
 interface ContextMenuState {
 	x: number;
@@ -32,6 +37,8 @@ interface InlineInputState {
 export function FileExplorer(): React.JSX.Element {
 	const {
 		rootPath,
+		expandedDirs,
+		lastClickedPath,
 		directoryContents,
 		rootLoadError,
 		selectedPaths,
@@ -238,6 +245,72 @@ export function FileExplorer(): React.JSX.Element {
 		],
 	);
 
+	/**
+	 * Keep the cursor row on screen after a keyboard move.
+	 *
+	 * Reading the row out of the DOM by its path avoids keeping a ref for every
+	 * node; a miss simply means the row is not painted, and skipping the scroll
+	 * is the right outcome there.
+	 */
+	const revealRow = useCallback((path: string) => {
+		const row = containerRef.current?.querySelector<HTMLElement>(
+			`[data-tree-path="${CSS.escape(path)}"]`,
+		);
+		row?.scrollIntoView({ block: "nearest" });
+	}, []);
+
+	const navigateTree = useCallback(
+		(key: "h" | "j" | "k" | "l") => {
+			const rows = collectVisibleRows(rootPath, directoryContents, expandedDirs);
+
+			if (key === "j" || key === "k") {
+				const target = resolveVerticalTarget(
+					rows,
+					lastClickedPath,
+					key === "j" ? "down" : "up",
+				);
+				if (target) {
+					selectPath(target);
+					revealRow(target);
+				}
+				return;
+			}
+
+			const action = resolveHorizontalTarget(
+				rows,
+				expandedDirs,
+				lastClickedPath,
+				key === "h" ? "left" : "right",
+			);
+
+			switch (action.kind) {
+				case "collapse":
+				case "expand":
+					void toggleDirectory(action.path);
+					break;
+				case "move":
+					selectPath(action.path);
+					revealRow(action.path);
+					break;
+				case "open":
+					void handleSelect(action.path, true);
+					break;
+				case "none":
+					break;
+			}
+		},
+		[
+			rootPath,
+			directoryContents,
+			expandedDirs,
+			lastClickedPath,
+			selectPath,
+			toggleDirectory,
+			handleSelect,
+			revealRow,
+		],
+	);
+
 	// Handle keyboard shortcuts
 	useEffect(() => {
 		const handleKeyDown = (e: KeyboardEvent) => {
@@ -254,6 +327,26 @@ export function FileExplorer(): React.JSX.Element {
 				e.target instanceof HTMLInputElement ||
 				e.target instanceof HTMLTextAreaElement
 			) {
+				return;
+			}
+
+			// h/j/k/l: tree navigation.
+			//
+			// Gated harder than the shortcuts below. A bare letter must not fire
+			// from the body-focus fallback those shortcuts allow, ⌥H/J/K/L already
+			// means "move between regions", and the search view paints a different
+			// list than the tree these rows come from.
+			if (
+				(e.key === "h" || e.key === "j" || e.key === "k" || e.key === "l") &&
+				!e.ctrlKey &&
+				!e.metaKey &&
+				!e.altKey &&
+				!e.shiftKey &&
+				!isSearchActive &&
+				containerRef.current?.contains(document.activeElement)
+			) {
+				e.preventDefault();
+				navigateTree(e.key);
 				return;
 			}
 
@@ -377,6 +470,8 @@ export function FileExplorer(): React.JSX.Element {
 		contextMenu,
 		clearSelection,
 		rootPath,
+		navigateTree,
+		isSearchActive,
 	]);
 
 	const handleNewFile = useCallback((dirPath: string) => {

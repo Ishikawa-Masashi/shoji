@@ -30,6 +30,8 @@ const mockRemoveTab = vi.fn()
 
 const mockExplorerState = {
   rootPath: null as string | null,
+  expandedDirs: new Set<string>(),
+  lastClickedPath: null as string | null,
   directoryContents: new Map<string, Array<{ path: string; name: string; type: 'file' | 'directory' }>>(),
   isVisible: true,
   rootLoadError: null as null | { message: string; code?: string },
@@ -118,6 +120,8 @@ beforeEach(() => {
   vi.clearAllMocks()
   mockOpenFile.mockResolvedValue(undefined)
   mockExplorerState.rootPath = null
+  mockExplorerState.expandedDirs = new Set<string>()
+  mockExplorerState.lastClickedPath = null
   mockExplorerState.directoryContents = new Map()
   mockExplorerState.isVisible = true
   mockExplorerState.rootLoadError = null
@@ -413,5 +417,122 @@ describe('FileExplorer', () => {
 
     expect(landed).toBe(true)
     expect(document.activeElement).toBe(document.getElementById('file-explorer-panel'))
+  })
+
+  describe('h/j/k/l navigation', () => {
+    function renderFocusedTree(cursorPath: string | null = null): void {
+      mockExplorerState.rootPath = '/folder'
+      mockExplorerState.lastClickedPath = cursorPath
+      mockExplorerState.directoryContents = new Map([
+        ['/folder', [
+          { path: '/folder/src', name: 'src', type: 'directory' },
+          { path: '/folder/readme.md', name: 'readme.md', type: 'file' }
+        ]],
+        ['/folder/src', [
+          { path: '/folder/src/app.ts', name: 'app.ts', type: 'file' }
+        ]]
+      ])
+
+      render(<FileExplorer />)
+      document.getElementById('file-explorer-panel')!.focus()
+    }
+
+    it('moves the selection down the visible rows on j', () => {
+      renderFocusedTree('/folder/src')
+
+      fireEvent.keyDown(document, { key: 'j' })
+
+      expect(mockSelectPath).toHaveBeenCalledWith('/folder/readme.md')
+    })
+
+    it('moves the selection up the visible rows on k', () => {
+      renderFocusedTree('/folder/readme.md')
+
+      fireEvent.keyDown(document, { key: 'k' })
+
+      expect(mockSelectPath).toHaveBeenCalledWith('/folder/src')
+    })
+
+    it('starts at the first row on j when nothing is selected', () => {
+      renderFocusedTree()
+
+      fireEvent.keyDown(document, { key: 'j' })
+
+      expect(mockSelectPath).toHaveBeenCalledWith('/folder/src')
+    })
+
+    it('expands a collapsed directory on l', () => {
+      renderFocusedTree('/folder/src')
+
+      fireEvent.keyDown(document, { key: 'l' })
+
+      expect(mockToggleDirectory).toHaveBeenCalledWith('/folder/src')
+    })
+
+    it('collapses an expanded directory on h', () => {
+      mockExplorerState.expandedDirs = new Set(['/folder', '/folder/src'])
+      renderFocusedTree('/folder/src')
+
+      fireEvent.keyDown(document, { key: 'h' })
+
+      expect(mockToggleDirectory).toHaveBeenCalledWith('/folder/src')
+    })
+
+    it('moves to the parent directory on h', () => {
+      mockExplorerState.expandedDirs = new Set(['/folder', '/folder/src'])
+      renderFocusedTree('/folder/src/app.ts')
+
+      fireEvent.keyDown(document, { key: 'h' })
+
+      expect(mockSelectPath).toHaveBeenCalledWith('/folder/src')
+    })
+
+    it('does not move above the root on h', () => {
+      renderFocusedTree('/folder/readme.md')
+
+      fireEvent.keyDown(document, { key: 'h' })
+
+      expect(mockSelectPath).not.toHaveBeenCalled()
+      expect(mockToggleDirectory).not.toHaveBeenCalled()
+    })
+
+    it('opens a file as a preview on l', async () => {
+      renderFocusedTree('/folder/readme.md')
+
+      fireEvent.keyDown(document, { key: 'l' })
+
+      await waitFor(() => {
+        expect(mockOpenFile).toHaveBeenCalledWith('/folder/readme.md')
+        expect(mockAddEditorTab).toHaveBeenCalledWith('/folder/readme.md', { preview: true })
+      })
+    })
+
+    it('ignores the keys while focus is outside the explorer', () => {
+      renderFocusedTree('/folder/src')
+      document.getElementById('file-explorer-panel')!.blur()
+
+      fireEvent.keyDown(document, { key: 'j' })
+
+      expect(mockSelectPath).not.toHaveBeenCalled()
+    })
+
+    it('ignores the keys while search results are showing', () => {
+      mockExplorerState.searchQuery = 'term'
+      renderFocusedTree('/folder/src')
+
+      fireEvent.keyDown(document, { key: 'j' })
+
+      expect(mockSelectPath).not.toHaveBeenCalled()
+    })
+
+    it('leaves the modified keys to cross-region focus movement', () => {
+      renderFocusedTree('/folder/src')
+
+      fireEvent.keyDown(document, { key: 'j', altKey: true })
+      fireEvent.keyDown(document, { key: 'l', ctrlKey: true })
+
+      expect(mockSelectPath).not.toHaveBeenCalled()
+      expect(mockToggleDirectory).not.toHaveBeenCalled()
+    })
   })
 })
