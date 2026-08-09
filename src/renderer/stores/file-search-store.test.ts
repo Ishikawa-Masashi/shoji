@@ -36,14 +36,16 @@ beforeEach(() => {
     searchFailedFiles: 0,
     searchRequestId: 0,
     searchLastCompletedQuery: '',
+    searchFolderPath: '',
     searchResultTab: 'content',
+    searchUserSelectedTab: false,
     expandedSearchResultPaths: new Set<string>()
   })
 })
 
 describe('file-search-store', () => {
   it('starts a content stream for the folder it is given', async () => {
-    await useFileSearchStore.getState().searchInRoot('/folder', 'needle', 1)
+    await useFileSearchStore.getState().searchInRoot('/folder', 'needle')
 
     expect(mockApi.filesystem.searchContentStreamStart).toHaveBeenCalledWith(
       'search-1',
@@ -51,10 +53,11 @@ describe('file-search-store', () => {
       'needle'
     )
     expect(useFileSearchStore.getState().searchRequestId).toBe(1)
+    expect(useFileSearchStore.getState().searchFolderPath).toBe('/folder')
   })
 
   it('does not search for a query shorter than two characters', async () => {
-    await useFileSearchStore.getState().searchInRoot('/folder', 'a', 2)
+    await useFileSearchStore.getState().searchInRoot('/folder', 'a')
 
     expect(mockApi.filesystem.searchContentStreamStart).not.toHaveBeenCalled()
     expect(useFileSearchStore.getState().searchLoading).toBe(false)
@@ -62,9 +65,9 @@ describe('file-search-store', () => {
   })
 
   it('cancels an in-flight stream when the query becomes too short', async () => {
-    await useFileSearchStore.getState().searchInRoot('/folder', 'needle', 1)
+    await useFileSearchStore.getState().searchInRoot('/folder', 'needle')
 
-    await useFileSearchStore.getState().searchInRoot('/folder', 'a', 2)
+    await useFileSearchStore.getState().searchInRoot('/folder', 'a')
 
     expect(mockApi.filesystem.searchContentStreamCancel).toHaveBeenCalledWith('search-1')
   })
@@ -75,15 +78,30 @@ describe('file-search-store', () => {
       error: 'ripgrep unavailable'
     })
 
-    await useFileSearchStore.getState().searchInRoot('/folder', 'needle', 1)
+    await useFileSearchStore.getState().searchInRoot('/folder', 'needle')
 
     expect(useFileSearchStore.getState().searchError).toBe('ripgrep unavailable')
     expect(useFileSearchStore.getState().searchLoading).toBe(false)
   })
 
+  it('increases the request id monotonically across calls instead of restarting', async () => {
+    await useFileSearchStore.getState().searchInRoot('/folder', 'needle')
+    expect(useFileSearchStore.getState().searchRequestId).toBe(1)
+
+    // Simulates the search view unmounting and remounting: nothing resets the store's
+    // own counter, unlike the old component-owned ref that used to start over at 0.
+    await useFileSearchStore.getState().searchInRoot('/folder', 'needle again')
+    expect(useFileSearchStore.getState().searchRequestId).toBe(2)
+    expect(mockApi.filesystem.searchContentStreamStart).toHaveBeenLastCalledWith(
+      'search-2',
+      '/folder',
+      'needle again'
+    )
+  })
+
   it('resets every field and cancels the active stream', async () => {
-    await useFileSearchStore.getState().searchInRoot('/folder', 'needle', 1)
-    useFileSearchStore.setState({ searchResultTab: 'files' })
+    await useFileSearchStore.getState().searchInRoot('/folder', 'needle')
+    useFileSearchStore.setState({ searchResultTab: 'files', searchUserSelectedTab: true })
 
     useFileSearchStore.getState().resetSearch()
 
@@ -93,7 +111,9 @@ describe('file-search-store', () => {
     expect(state.searchResults).toEqual([])
     expect(state.searchRequestId).toBe(0)
     expect(state.searchLastCompletedQuery).toBe('')
+    expect(state.searchFolderPath).toBe('')
     expect(state.searchResultTab).toBe('content')
+    expect(state.searchUserSelectedTab).toBe(false)
     expect(state.expandedSearchResultPaths.size).toBe(0)
   })
 
@@ -105,8 +125,29 @@ describe('file-search-store', () => {
     expect(useFileSearchStore.getState().expandedSearchResultPaths.has('/folder/a.ts')).toBe(false)
   })
 
+  it('clears the expanded set only when the trimmed query actually changes', () => {
+    useFileSearchStore.getState().setSearchQuery('needle')
+    useFileSearchStore.getState().toggleExpandedSearchResult('/folder/a.ts')
+
+    // Trailing whitespace doesn't change the trimmed query, so the expanded set survives.
+    useFileSearchStore.getState().setSearchQuery('needle ')
+    expect(useFileSearchStore.getState().expandedSearchResultPaths.has('/folder/a.ts')).toBe(true)
+
+    useFileSearchStore.getState().setSearchQuery('needle again')
+    expect(useFileSearchStore.getState().expandedSearchResultPaths.has('/folder/a.ts')).toBe(false)
+  })
+
+  it('marks a tab as user-selected only through selectSearchResultTab', () => {
+    useFileSearchStore.getState().setSearchResultTab('files')
+    expect(useFileSearchStore.getState().searchUserSelectedTab).toBe(false)
+
+    useFileSearchStore.getState().selectSearchResultTab('content')
+    expect(useFileSearchStore.getState().searchResultTab).toBe('content')
+    expect(useFileSearchStore.getState().searchUserSelectedTab).toBe(true)
+  })
+
   it('drops stream events belonging to a superseded search', async () => {
-    await useFileSearchStore.getState().searchInRoot('/folder', 'needle', 1)
+    await useFileSearchStore.getState().searchInRoot('/folder', 'needle')
 
     // The subscription is registered on the first search and captured here so
     // the test can deliver an event the way the native side would.

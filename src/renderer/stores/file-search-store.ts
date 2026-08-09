@@ -17,6 +17,13 @@ export interface FileSearchState {
   searchRequestId: number
   searchLastCompletedQuery: string
   /**
+   * Which folder the current results belong to. The search view unmounts whenever the
+   * sidebar shows another view, so the folder can change with nobody listening; the next
+   * mount compares this against its `folderPath` prop to tell whether the store's state
+   * is still valid or belongs to a folder that's no longer selected.
+   */
+  searchFolderPath: string
+  /**
    * Which result list is showing, and which files have their matches expanded.
    *
    * These live in the store rather than in the view because the sidebar mounts
@@ -24,12 +31,19 @@ export interface FileSearchState {
    * state would drop the user's place every time they went to look at the tree.
    */
   searchResultTab: SearchResultTab
+  /**
+   * Whether the user has explicitly picked a tab for the current results, so the
+   * auto-selection effect knows to stop overriding their choice. Lives here for the
+   * same unmount reason as searchResultTab, which it guards.
+   */
+  searchUserSelectedTab: boolean
   expandedSearchResultPaths: Set<string>
 
   setSearchQuery: (query: string) => void
-  searchInRoot: (rootPath: string, query: string, requestId: number) => Promise<void>
+  searchInRoot: (rootPath: string, query: string) => Promise<void>
   resetSearch: () => void
   setSearchResultTab: (tab: SearchResultTab) => void
+  selectSearchResultTab: (tab: SearchResultTab) => void
   toggleExpandedSearchResult: (filePath: string) => void
   clearExpandedSearchResults: () => void
 }
@@ -68,7 +82,8 @@ function ensureSearchStreamSubscription(
       searchTruncated: event.truncated,
       searchScannedFiles: event.scannedFiles,
       searchFailedFiles: event.failedFiles,
-      searchLastCompletedQuery: state.searchQuery.trim()
+      searchLastCompletedQuery: state.searchQuery.trim(),
+      searchUserSelectedTab: false
     })
   })
 }
@@ -84,14 +99,24 @@ export const useFileSearchStore = create<FileSearchState>((set, get) => ({
   searchFailedFiles: 0,
   searchRequestId: 0,
   searchLastCompletedQuery: '',
+  searchFolderPath: '',
   searchResultTab: 'content',
+  searchUserSelectedTab: false,
   expandedSearchResultPaths: new Set<string>(),
 
   setSearchQuery: (query: string): void => {
-    set({ searchQuery: query })
+    const previousTrimmed = get().searchQuery.trim()
+    const nextTrimmed = query.trim()
+    if (nextTrimmed === previousTrimmed) {
+      set({ searchQuery: query })
+      return
+    }
+    // A changed query invalidates which files were expanded for the previous one.
+    set({ searchQuery: query, expandedSearchResultPaths: new Set<string>() })
   },
 
-  searchInRoot: async (rootPath: string, query: string, requestId: number): Promise<void> => {
+  searchInRoot: async (rootPath: string, query: string): Promise<void> => {
+    const requestId = get().searchRequestId + 1
     const trimmed = query.trim()
     if (!trimmed || trimmed.length < 2) {
       const activeRequestId = get().searchRequestId
@@ -106,7 +131,8 @@ export const useFileSearchStore = create<FileSearchState>((set, get) => ({
         searchTruncated: false,
         searchScannedFiles: 0,
         searchFailedFiles: 0,
-        searchRequestId: requestId
+        searchRequestId: requestId,
+        searchFolderPath: rootPath
       })
       return
     }
@@ -138,6 +164,7 @@ export const useFileSearchStore = create<FileSearchState>((set, get) => ({
         searchLoading: true,
         searchError: null,
         searchRequestId: requestId,
+        searchFolderPath: rootPath,
         searchTruncated: false,
         searchScannedFiles: 0,
         searchFailedFiles: 0
@@ -147,6 +174,7 @@ export const useFileSearchStore = create<FileSearchState>((set, get) => ({
         searchLoading: true,
         searchError: null,
         searchRequestId: requestId,
+        searchFolderPath: rootPath,
         searchResults: [],
         searchFileNameMatches: [],
         searchTruncated: false,
@@ -200,13 +228,19 @@ export const useFileSearchStore = create<FileSearchState>((set, get) => ({
       searchFailedFiles: 0,
       searchRequestId: 0,
       searchLastCompletedQuery: '',
+      searchFolderPath: '',
       searchResultTab: 'content',
+      searchUserSelectedTab: false,
       expandedSearchResultPaths: new Set<string>()
     })
   },
 
   setSearchResultTab: (tab: SearchResultTab): void => {
     set({ searchResultTab: tab })
+  },
+
+  selectSearchResultTab: (tab: SearchResultTab): void => {
+    set({ searchResultTab: tab, searchUserSelectedTab: true })
   },
 
   toggleExpandedSearchResult: (filePath: string): void => {
@@ -236,6 +270,7 @@ export function useFileSearch(): Pick<
   | 'searchFailedFiles'
   | 'searchLastCompletedQuery'
   | 'searchResultTab'
+  | 'searchUserSelectedTab'
   | 'expandedSearchResultPaths'
 > {
   return useFileSearchStore(
@@ -250,6 +285,7 @@ export function useFileSearch(): Pick<
       searchFailedFiles: state.searchFailedFiles,
       searchLastCompletedQuery: state.searchLastCompletedQuery,
       searchResultTab: state.searchResultTab,
+      searchUserSelectedTab: state.searchUserSelectedTab,
       expandedSearchResultPaths: state.expandedSearchResultPaths
     }))
   )
@@ -261,6 +297,7 @@ export function useFileSearchActions(): Pick<
   | 'searchInRoot'
   | 'resetSearch'
   | 'setSearchResultTab'
+  | 'selectSearchResultTab'
   | 'toggleExpandedSearchResult'
   | 'clearExpandedSearchResults'
 > {
@@ -270,6 +307,7 @@ export function useFileSearchActions(): Pick<
       searchInRoot: state.searchInRoot,
       resetSearch: state.resetSearch,
       setSearchResultTab: state.setSearchResultTab,
+      selectSearchResultTab: state.selectSearchResultTab,
       toggleExpandedSearchResult: state.toggleExpandedSearchResult,
       clearExpandedSearchResults: state.clearExpandedSearchResults
     }))

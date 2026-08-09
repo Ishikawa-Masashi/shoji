@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useRef } from "react";
 import { LoaderCircle, Search, X } from "lucide-react";
 import { cn } from "@/lib/utils";
-import { useFileSearch, useFileSearchActions } from "@/stores/file-search-store";
+import { useFileSearch, useFileSearchActions, useFileSearchStore } from "@/stores/file-search-store";
 import { useEditorStore } from "@/stores/editor-store";
 import { useWorkspaceStore } from "@/stores/workspace-store";
 import { toast } from "sonner";
@@ -22,6 +22,7 @@ export function FileSearch({ folderPath }: FileSearchProps): React.JSX.Element {
 		searchFailedFiles,
 		searchLastCompletedQuery,
 		searchResultTab,
+		searchUserSelectedTab,
 		expandedSearchResultPaths,
 	} = useFileSearch();
 	const {
@@ -29,13 +30,11 @@ export function FileSearch({ folderPath }: FileSearchProps): React.JSX.Element {
 		searchInRoot,
 		resetSearch,
 		setSearchResultTab,
+		selectSearchResultTab,
 		toggleExpandedSearchResult,
-		clearExpandedSearchResults,
 	} = useFileSearchActions();
 
 	const searchDebounceRef = useRef<number | null>(null);
-	const searchRequestIdRef = useRef(0);
-	const userSelectedTabRef = useRef(false);
 
 	const normalizedSearchQuery = searchQuery ?? "";
 	const safeSearchResults = searchResults ?? [];
@@ -57,11 +56,7 @@ export function FileSearch({ folderPath }: FileSearchProps): React.JSX.Element {
 		!hasAnySearchResults;
 
 	useEffect(() => {
-		userSelectedTabRef.current = false;
-	}, [searchLastCompletedQuery]);
-
-	useEffect(() => {
-		if (userSelectedTabRef.current) {
+		if (searchUserSelectedTab) {
 			return;
 		}
 		if (searchResultTab === "content" && safeSearchResults.length === 0 && safeSearchFileNameMatches.length > 0 && !searchLoading) {
@@ -71,24 +66,30 @@ export function FileSearch({ folderPath }: FileSearchProps): React.JSX.Element {
 		if (searchResultTab === "files" && safeSearchFileNameMatches.length === 0 && safeSearchResults.length > 0 && !searchLoading) {
 			setSearchResultTab("content");
 		}
-	}, [safeSearchFileNameMatches.length, searchResultTab, safeSearchResults.length, searchLoading, searchLastCompletedQuery]);
+	}, [safeSearchFileNameMatches.length, searchResultTab, safeSearchResults.length, searchLoading, searchUserSelectedTab, setSearchResultTab]);
 
 	useEffect(() => {
-		resetSearch();
+		// The search view unmounts on every sidebar-view switch, so this can't rely on a
+		// mount-only reset: it has to tell a genuine folder change from a remount by asking
+		// the store which folder its current state belongs to.
+		if (useFileSearchStore.getState().searchFolderPath !== folderPath) {
+			resetSearch();
+		}
 	}, [folderPath, resetSearch]);
-
-	useEffect(() => {
-		clearExpandedSearchResults();
-	}, [trimmedSearchQuery, clearExpandedSearchResults]);
 
 	useEffect(() => {
 		if (searchDebounceRef.current !== null) {
 			window.clearTimeout(searchDebounceRef.current);
 		}
 
+		// Remounting with a query that already finished searching shouldn't restart a scan;
+		// this is what makes results outlive an unmount/remount cycle.
+		if (trimmedSearchQuery === searchLastCompletedQuery && !searchLoading) {
+			return;
+		}
+
 		searchDebounceRef.current = window.setTimeout(() => {
-			searchRequestIdRef.current += 1;
-			void searchInRoot(folderPath, normalizedSearchQuery, searchRequestIdRef.current);
+			void searchInRoot(folderPath, normalizedSearchQuery);
 		}, trimmedSearchQuery.length >= 3 ? 90 : 180);
 
 		return () => {
@@ -96,7 +97,7 @@ export function FileSearch({ folderPath }: FileSearchProps): React.JSX.Element {
 				window.clearTimeout(searchDebounceRef.current);
 			}
 		};
-	}, [folderPath, normalizedSearchQuery, searchInRoot, trimmedSearchQuery.length]);
+	}, [folderPath, normalizedSearchQuery, searchInRoot, trimmedSearchQuery, searchLastCompletedQuery, searchLoading]);
 
 	const handleSearchMatchClick = useCallback(
 		async (filePath: string, lineNumber: number) => {
@@ -138,12 +139,8 @@ export function FileSearch({ folderPath }: FileSearchProps): React.JSX.Element {
 			const relativePath = normalizedRootPath
 				? normalizedFilePath.replace(`${normalizedRootPath}/`, "")
 				: normalizedFilePath;
-			// Named to avoid shadowing the `folderPath` prop this closure already reads above.
-			const matchFolderPath = relativePath.includes("/")
-				? relativePath.slice(0, relativePath.lastIndexOf("/"))
-				: "";
 
-			return { fileName, folderPath: matchFolderPath, relativePath };
+			return { fileName, relativePath };
 		},
 		[folderPath],
 	);
@@ -276,8 +273,7 @@ export function FileSearch({ folderPath }: FileSearchProps): React.JSX.Element {
 								<div className="grid grid-cols-2 gap-1" role="tablist" aria-label="Search result types">
 									<button
 										onClick={() => {
-											userSelectedTabRef.current = true;
-											setSearchResultTab("content");
+											selectSearchResultTab("content");
 										}}
 										className={cn(
 											"flex items-center justify-center gap-1 rounded-md px-2 py-1 text-[10px] font-medium transition-colors",
@@ -294,8 +290,7 @@ export function FileSearch({ folderPath }: FileSearchProps): React.JSX.Element {
 									</button>
 									<button
 										onClick={() => {
-											userSelectedTabRef.current = true;
-											setSearchResultTab("files");
+											selectSearchResultTab("files");
 										}}
 										className={cn(
 											"flex items-center justify-center gap-1 rounded-md px-2 py-1 text-[10px] font-medium transition-colors",

@@ -7,6 +7,7 @@ const mockSetSearchQuery = vi.fn()
 const mockSearchInRoot = vi.fn()
 const mockResetSearch = vi.fn()
 const mockSetSearchResultTab = vi.fn()
+const mockSelectSearchResultTab = vi.fn()
 const mockToggleExpandedSearchResult = vi.fn()
 const mockClearExpandedSearchResults = vi.fn()
 
@@ -28,7 +29,9 @@ const mockSearchState = {
   searchScannedFiles: 0,
   searchFailedFiles: 0,
   searchLastCompletedQuery: '',
+  searchFolderPath: '',
   searchResultTab: 'content' as 'content' | 'files',
+  searchUserSelectedTab: false,
   expandedSearchResultPaths: new Set<string>()
 }
 
@@ -39,9 +42,15 @@ vi.mock('@/stores/file-search-store', () => ({
     searchInRoot: mockSearchInRoot,
     resetSearch: mockResetSearch,
     setSearchResultTab: mockSetSearchResultTab,
+    selectSearchResultTab: mockSelectSearchResultTab,
     toggleExpandedSearchResult: mockToggleExpandedSearchResult,
     clearExpandedSearchResults: mockClearExpandedSearchResults
-  })
+  }),
+  // The folder-mismatch reset effect reads this directly instead of subscribing to it,
+  // so the mock needs to expose the same getState() shape as the real store.
+  useFileSearchStore: {
+    getState: () => mockSearchState
+  }
 }))
 
 vi.mock('@/stores/editor-store', () => ({
@@ -74,7 +83,9 @@ beforeEach(() => {
   mockSearchState.searchScannedFiles = 0
   mockSearchState.searchFailedFiles = 0
   mockSearchState.searchLastCompletedQuery = ''
+  mockSearchState.searchFolderPath = ''
   mockSearchState.searchResultTab = 'content'
+  mockSearchState.searchUserSelectedTab = false
   mockSearchState.expandedSearchResultPaths = new Set<string>()
   delete (window as unknown as { __shojiPendingRevealLine?: unknown }).__shojiPendingRevealLine
 })
@@ -111,7 +122,7 @@ describe('FileSearch', () => {
 
     fireEvent.click(screen.getByRole('tab', { name: /Files 1/i }))
 
-    expect(mockSetSearchResultTab).toHaveBeenCalledWith('files')
+    expect(mockSelectSearchResultTab).toHaveBeenCalledWith('files')
 
     mockSearchState.searchResultTab = 'files'
     rerender(<FileSearch folderPath="/folder" />)
@@ -128,6 +139,21 @@ describe('FileSearch', () => {
     render(<FileSearch folderPath="/folder" />)
 
     expect(mockSetSearchResultTab).toHaveBeenCalledWith('files')
+  })
+
+  it('auto-selects the Content tab once file-name matches are empty but content results exist', () => {
+    mockSearchState.searchQuery = 'term'
+    mockSearchState.searchLastCompletedQuery = 'term'
+    mockSearchState.searchResultTab = 'files'
+    mockSearchState.searchResults = [{
+      filePath: '/folder/src/FileExplorer.tsx',
+      matches: [{ lineNumber: 12, lineText: 'const term = createExplorerSearch();' }]
+    }]
+    mockSearchState.searchFileNameMatches = []
+
+    render(<FileSearch folderPath="/folder" />)
+
+    expect(mockSetSearchResultTab).toHaveBeenCalledWith('content')
   })
 
   it('opens file-name search results with existing editor behavior', async () => {
@@ -225,7 +251,7 @@ describe('FileSearch', () => {
 
     fireEvent.click(screen.getByRole('tab', { name: /Files 1/i }))
 
-    expect(mockSetSearchResultTab).toHaveBeenCalledWith('files')
+    expect(mockSelectSearchResultTab).toHaveBeenCalledWith('files')
 
     mockSearchState.searchResultTab = 'files'
     rerender(<FileSearch folderPath="/folder" />)
@@ -303,5 +329,71 @@ describe('FileSearch', () => {
     rerender(<FileSearch folderPath="/other-folder" />)
 
     expect(mockResetSearch).toHaveBeenCalled()
+  })
+
+  it('preserves query, results, tab, and expanded state across a genuine unmount and remount with the same folder', () => {
+    mockSearchState.searchFolderPath = '/folder'
+    mockSearchState.searchQuery = 'term'
+    mockSearchState.searchLastCompletedQuery = 'term'
+    mockSearchState.searchResultTab = 'content'
+    mockSearchState.searchResults = [{
+      filePath: '/folder/src/FileExplorer.tsx',
+      matches: [
+        { lineNumber: 10, lineText: 'term first' },
+        { lineNumber: 11, lineText: 'term second' },
+        { lineNumber: 12, lineText: 'term third' },
+        { lineNumber: 13, lineText: 'term fourth' }
+      ]
+    }]
+    mockSearchState.expandedSearchResultPaths = new Set(['/folder/src/FileExplorer.tsx'])
+
+    const { unmount } = render(<FileSearch folderPath="/folder" />)
+    mockResetSearch.mockClear()
+    // A real remount (not rerender) is the only way to reproduce the bug: the mount effect
+    // used to run unconditionally, so only a genuine unmount/mount cycle exercises the fix.
+    unmount()
+    render(<FileSearch folderPath="/folder" />)
+
+    expect(mockResetSearch).not.toHaveBeenCalled()
+    expect(screen.getByDisplayValue('term')).toBeInTheDocument()
+    expect(screen.getByRole('tab', { name: /Content 1/i })).toHaveAttribute('aria-selected', 'true')
+    expect(screen.getByText((_, element) => element?.textContent === 'term fourth')).toBeInTheDocument()
+    expect(screen.getByRole('button', { name: 'Show less' })).toBeInTheDocument()
+  })
+
+  it('resets search state when remounting after the folder changed while unmounted', () => {
+    mockSearchState.searchFolderPath = '/folder'
+    mockSearchState.searchQuery = 'term'
+    mockSearchState.searchLastCompletedQuery = 'term'
+
+    const { unmount } = render(<FileSearch folderPath="/folder" />)
+    mockResetSearch.mockClear()
+    unmount()
+
+    // Simulates switching the workspace folder while the search view was hidden: nothing
+    // could react to that change until the view mounts again.
+    render(<FileSearch folderPath="/other-folder" />)
+
+    expect(mockResetSearch).toHaveBeenCalled()
+  })
+
+  it('does not start a new search when remounting with a query that already finished searching', async () => {
+    mockSearchState.searchFolderPath = '/folder'
+    mockSearchState.searchQuery = 'term'
+    mockSearchState.searchLastCompletedQuery = 'term'
+
+    const { unmount } = render(<FileSearch folderPath="/folder" />)
+    unmount()
+    mockSearchInRoot.mockClear()
+
+    vi.useFakeTimers()
+    try {
+      render(<FileSearch folderPath="/folder" />)
+      await vi.advanceTimersByTimeAsync(300)
+    } finally {
+      vi.useRealTimers()
+    }
+
+    expect(mockSearchInRoot).not.toHaveBeenCalled()
   })
 })
