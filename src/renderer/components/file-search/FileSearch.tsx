@@ -2,7 +2,6 @@ import { useCallback, useEffect, useRef } from "react";
 import { LoaderCircle, Search, X } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { useFileSearch, useFileSearchActions } from "@/stores/file-search-store";
-import { useFileExplorerStore } from "@/stores/file-explorer-store";
 import { useEditorStore } from "@/stores/editor-store";
 import { useWorkspaceStore } from "@/stores/workspace-store";
 import { toast } from "sonner";
@@ -102,9 +101,6 @@ export function FileSearch({ folderPath }: FileSearchProps): React.JSX.Element {
 	const handleSearchMatchClick = useCallback(
 		async (filePath: string, lineNumber: number) => {
 			const searchTerm = searchLastCompletedQuery.trim();
-			// Selection state stays in file-explorer-store (shared with the tree) so the
-			// clicked file is still the selected row if the user switches back to Explorer.
-			useFileExplorerStore.getState().selectPath(filePath);
 			try {
 				await useEditorStore.getState().openFile(filePath);
 				useWorkspaceStore.getState().addEditorTab(filePath);

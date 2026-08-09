@@ -3,7 +3,6 @@ import { act } from 'react'
 import { fireEvent, render, screen, waitFor } from '@testing-library/react'
 import { FileSearch } from './FileSearch'
 
-const mockSelectPath = vi.fn()
 const mockSetSearchQuery = vi.fn()
 const mockSearchInRoot = vi.fn()
 const mockResetSearch = vi.fn()
@@ -43,14 +42,6 @@ vi.mock('@/stores/file-search-store', () => ({
     toggleExpandedSearchResult: mockToggleExpandedSearchResult,
     clearExpandedSearchResults: mockClearExpandedSearchResults
   })
-}))
-
-vi.mock('@/stores/file-explorer-store', () => ({
-  useFileExplorerStore: {
-    getState: vi.fn(() => ({
-      selectPath: mockSelectPath
-    }))
-  }
 }))
 
 vi.mock('@/stores/editor-store', () => ({
@@ -129,13 +120,23 @@ describe('FileSearch', () => {
     expect(screen.getByText('term-search.ts')).toBeInTheDocument()
   })
 
+  it('auto-selects the Files tab once content results are empty but file-name matches exist', () => {
+    mockSearchState.searchQuery = 'term'
+    mockSearchState.searchLastCompletedQuery = 'term'
+    mockSearchState.searchFileNameMatches = ['/folder/src/term-search.ts']
+
+    render(<FileSearch folderPath="/folder" />)
+
+    expect(mockSetSearchResultTab).toHaveBeenCalledWith('files')
+  })
+
   it('opens file-name search results with existing editor behavior', async () => {
     mockSearchState.searchQuery = 'term'
     mockSearchState.searchLastCompletedQuery = 'term'
     mockSearchState.searchFileNameMatches = ['/folder/src/term-search.ts']
-    // The real store auto-selects the Files tab once content comes back empty; the
-    // mock here is a static value, not reactive, so the test sets what that effect
-    // would have produced.
+    // The real store auto-selects the Files tab once content comes back empty (proven by the
+    // preceding test); the mock here is a static value, not reactive, so this test sets what
+    // that effect would have produced in order to exercise the click handler.
     mockSearchState.searchResultTab = 'files'
 
     render(<FileSearch folderPath="/folder" />)
@@ -143,7 +144,6 @@ describe('FileSearch', () => {
     fireEvent.click(screen.getByText('term-search.ts').closest('button')!)
 
     await waitFor(() => {
-      expect(mockSelectPath).toHaveBeenCalledWith('/folder/src/term-search.ts')
       expect(mockOpenFile).toHaveBeenCalledWith('/folder/src/term-search.ts')
       expect(mockAddEditorTab).toHaveBeenCalledWith('/folder/src/term-search.ts')
       expect(mockUpdateCursorPosition).toHaveBeenCalledWith('/folder/src/term-search.ts', 1, 1)
@@ -166,7 +166,6 @@ describe('FileSearch', () => {
     })
 
     await waitFor(() => {
-      expect(mockSelectPath).toHaveBeenCalledWith('/folder/src/FileExplorer.tsx')
       expect(mockOpenFile).toHaveBeenCalledWith('/folder/src/FileExplorer.tsx')
       expect(mockAddEditorTab).toHaveBeenCalledWith('/folder/src/FileExplorer.tsx')
       expect(mockUpdateCursorPosition).toHaveBeenCalledWith('/folder/src/FileExplorer.tsx', 27, 1)
@@ -218,7 +217,7 @@ describe('FileSearch', () => {
     mockSearchState.searchFileNameMatches = ['/folder/src/term-search.ts']
     mockSearchState.searchLoading = true
 
-    render(<FileSearch folderPath="/folder" />)
+    const { rerender } = render(<FileSearch folderPath="/folder" />)
 
     expect(screen.getByText('Searching for “terminal”…')).toBeInTheDocument()
     expect(screen.getByText('Finishing the latest search before showing refreshed matches.')).toBeInTheDocument()
@@ -227,6 +226,11 @@ describe('FileSearch', () => {
     fireEvent.click(screen.getByRole('tab', { name: /Files 1/i }))
 
     expect(mockSetSearchResultTab).toHaveBeenCalledWith('files')
+
+    mockSearchState.searchResultTab = 'files'
+    rerender(<FileSearch folderPath="/folder" />)
+
+    expect(screen.getByRole('tab', { name: /Files 1/i })).toHaveAttribute('aria-selected', 'true')
   })
 
   it('surfaces partial-error messaging alongside current results', () => {
