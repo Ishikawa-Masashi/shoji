@@ -423,6 +423,65 @@ The annotation feature crosses multiple layers:
 
 This is effectively a mini subsystem inside the app.
 
+## キーボードによる領域間移動とブラウザペインの制約
+
+ワークスペースの各領域（アクティビティバー、フォルダ一覧、サイドバーのツールビュー、各ペイン、
+ターミナルドック、右サイドバー）は `src/renderer/lib/focus-regions.ts` のレジストリに自己登録し、
+`⌥H/J/K/L`（Windows / Linux では `Alt+H/J/K/L`）で相互に移動できる。隣接関係は
+`src/renderer/lib/spatial-navigation.ts` が矩形から求める。
+
+**左サイドバーは1領域ではなく2領域**（`sidebarFolders` / `sidebarView`）。フォルダを選んでから
+エクスプローラーで作業する、という往復はユーザーが実際に行う移動であり、列全体で1領域だと
+この2つの間は Tab かマウスでしか行き来できなかった。2つは**入れ子にせず兄弟**として登録する必要がある
+— `moveFocus` は「フォーカス中の要素を含む領域」で起点を決めるため、列全体を包む領域があると
+どちらにいても外側が起点として答えてしまい、両者の間の移動が成立しない。
+
+**修飾キーに `⌘` を混ぜていないのは意図的。** macOS のアプリメニューが持つアクセラレータは
+すべて `⌘` 系であり、メニューは webview より先にキーを消費する。`⌘⌥H` は「他を隠す」(Hide Others)、
+`⌘H` は「隠す」に取られるため、`⌘` を含む H はどう組んでも webview に届かない（実機で確認済み）。
+`⌥` 単独ならメニューのどの項目とも衝突せず、`src-tauri/src/lib.rs` の `build_app_menu` は
+macOS 標準の構成（隠す・他を隠す・すべてを表示）をそのまま保てる。
+
+`⌥` を選んだことで、Windows / Linux の **AltGr 衝突も同時に解消している**。AltGr の押下は
+`ctrlKey + altKey` として届き `alt+ctrl+…` に正規化されるため、`alt` のみを要求する既定値とは一致しない。
+旧既定値 `⌘⌥H/J/K/L`（`alt+ctrl+…`）は AltGr と区別がつかず、ポーランド語プログラマーズ配列で
+`ł`（AltGr+L）を打つと `WorkspaceLayout.tsx` の keydown ハンドラが先に `preventDefault()` して
+文字が失われていた。
+
+代償は macOS の `⌥`+文字入力を4つ奪うこと（`⌥H`=`˙`、`⌥J`=`∆`、`⌥K`=`˚`、`⌥L`=`¬`）と、
+ターミナルで `⌥`+文字が meta シーケンスとしてシェルに渡らなくなること。readline の常用バインドは
+`Alt+B/F/D/Backspace` なので実害は小さいと判断した。アクセント合成に使う `⌥E/U/I/N` は無傷。
+
+**領域移動だけは capture フェーズで処理する**（`WorkspaceLayout.tsx`）。他のショートカットは window の
+bubble ハンドラ1本で捌いているが、それだと「フォーカスしているサーフェスが同じキーを持っていると負ける」。
+実例として Monaco は Windows / Linux で `Alt+L` を「選択範囲内を検索」に割り当てており、一致すると
+`preventDefault()` + `stopPropagation()` する。IME 変換中は全プラットフォームで `stopPropagation` する。
+capture で先に取れば誰がそのキーを欲しがっているかを問わずに済む。ただし IME 変換中
+（`e.isComposing`）とショートカット記録中（`[data-shortcut-recorder]` にフォーカスがある間）は手を出さない。
+複数打鍵のシーケンスに再割り当てされた場合だけは、保留状態を持つ bubble ハンドラ側が担当する。
+
+フォーカスの着地先は `focus-navigation.ts` の `FOCUS_TARGET_SELECTORS`。**Monaco は 0.52 以降
+`editContext` オプションが既定で有効**で、EditContext API のある環境（WebKit を含む）では
+`textarea.inputarea` を作らず `div.native-edit-context` を使う。セレクタが旧来の textarea しか
+知らないと、エディタペインへの移動がすべてペインの外枠に着地し、エディタにフォーカスが入らない。
+
+macOS は `⌥` 押下中に `e.key` をレイアウト依存の文字へ書き換える（`⌥L` → `¬`）ため、
+`normalizeKeyEvent` は altKey 押下時に限り `e.code`（物理キー）からトークンを組み立てる。
+これがこの既定値を成立させている前提であり、`keyboard-shortcuts-store.macos.test.ts` が
+実機で観測した文字（`˙ ∆ ˚ ¬`）で固定している。
+
+ただしブラウザタブは Tauri の子 webview であり、レンダラの DOM の外にある。フォーカスが子 webview に
+ある間 keydown はレンダラに届かないため、**ブラウザペインから他の領域へキーボードで移動することはできない**。
+ブラウザペインへ入る方向は動作する。出る方向を実現するには Rust 側のグローバルショートカット登録か、
+子 webview からレンダラへのキー転送が必要になる。
+
+既定値を変えてもユーザーの割り当ては上書きされない。`use-keyboard-shortcuts.ts` の `mergeWithDefaults` は
+`defaultKey` を常にコードから取る一方、保存済みの `customKey` はそのまま残し、`activeKeyOf` は
+`customKey ?? defaultKey` を返す。**したがって過去に設定画面で割り当てたキーが残っていると、
+既定値の変更はそのユーザーには反映されない。** 設定の Keyboard Shortcuts 画面
+（`AppPreferences.tsx` が `ShortcutRecorder` で全項目を描画）から個別に Reset する必要がある。
+既定値の変更を実機で検証するときは、まずここを疑うこと。
+
 ## Window / Menu / Updater Architecture
 
 ### Window Behavior
