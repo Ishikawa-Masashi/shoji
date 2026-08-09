@@ -88,6 +88,7 @@ export function FileTreeNode({
   return (
     <>
       <div
+        data-tree-path={entry.path}
         className={cn(
           'group relative flex items-center h-7 cursor-pointer text-sm hover:bg-secondary/50 transition-colors select-none',
           isSelected && 'bg-accent text-accent-foreground'
