@@ -96,4 +96,22 @@ describe('useSidebarView', () => {
     expect(mockUpdateAppSetting).not.toHaveBeenCalled()
     expect(mockUpdatePanelVisibility).not.toHaveBeenCalled()
   })
+
+  it('switches to the search view', async () => {
+    const { result } = renderHook(() => useSidebarView())
+
+    await result.current.switchTo('search')
+
+    expect(mockUpdateAppSetting).toHaveBeenCalledWith('sidebarView', 'search')
+  })
+
+  it('lists the search view between the explorer and source control', () => {
+    const { result } = renderHook(() => useSidebarView())
+
+    expect(result.current.views.map((view) => view.id)).toEqual([
+      'explorer',
+      'search',
+      'git'
+    ])
+  })
 })

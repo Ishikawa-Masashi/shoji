@@ -46,7 +46,7 @@ export type TerminalUrlOpenMode = "system" | "shoji";
  * imported here — it pulls in React components and this module is the shared
  * settings contract.
  */
-export type SidebarViewId = "explorer" | "git";
+export type SidebarViewId = "explorer" | "search" | "git";
 
 // Application-wide settings
 export interface AppSettings {
@@ -284,6 +284,12 @@ export const DEFAULT_KEYBOARD_SHORTCUTS: KeyboardShortcutsConfig = {
 		label: "Show File Explorer",
 		description: "Switch the sidebar to the file explorer",
 		defaultKey: "ctrl+shift+e",
+	},
+	toggleSearch: {
+		id: "toggleSearch",
+		label: "Show Search",
+		description: "Switch the sidebar to the search view",
+		defaultKey: "ctrl+shift+f",
 	},
 	toggleFiler: {
 		id: "toggleFiler",

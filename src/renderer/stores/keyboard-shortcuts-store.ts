@@ -263,6 +263,7 @@ export const SHORTCUT_PRIORITY: readonly string[] = [
   'saveFile',
   'closeTab',
   'toggleFileExplorer',
+  'toggleSearch',
   'toggleSourceControl',
   'toggleFiler',
   'sidebarToggle',

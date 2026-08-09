@@ -1,5 +1,6 @@
-import { FolderTree, GitBranch } from 'lucide-react'
+import { FolderTree, GitBranch, Search } from 'lucide-react'
 import { FileExplorer } from '@/components/file-explorer/FileExplorer'
+import { FileSearch } from '@/components/file-search/FileSearch'
 import { GitSidebar } from '@/components/git/GitSidebar'
 import type { Folder } from '@/types/folder'
 import type { SidebarViewId } from '@/types/settings'
@@ -54,6 +55,14 @@ export const SIDEBAR_VIEWS: SidebarView[] = [
     icon: FolderTree,
     width: { min: 220, max: 560, default: 280, storageKey: 'shoji:file-explorer-width' },
     render: () => <FileExplorer />
+  },
+  {
+    id: 'search',
+    shortcutId: 'toggleSearch',
+    title: 'Search',
+    icon: Search,
+    width: { min: 260, max: 720, default: 320, storageKey: 'shoji:file-search-width' },
+    render: (folder) => <FileSearch folderPath={folder.path} />
   },
   {
     id: 'git',
