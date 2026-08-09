@@ -94,6 +94,13 @@ export function FileExplorer(): React.JSX.Element {
 	const trimmedSearchQuery = normalizedSearchQuery.trim();
 	const isSearchActive = trimmedSearchQuery.length > 0;
 	const isSearchTooShort = isSearchActive && trimmedSearchQuery.length < 2;
+	// Shared by the JSX guard and the h/j/k/l keydown gate so a bare keystroke
+	// can never act on a tree the user cannot actually see on screen.
+	const isTreeVisible =
+		Boolean(rootPath && rootEntries && !rootLoadError) &&
+		(!isSearchActive ||
+			isSearchTooShort ||
+			(searchLoading && searchLastCompletedQuery !== trimmedSearchQuery));
 	const hasContentResults = safeSearchResults.length > 0;
 	const hasFileResults = safeSearchFileNameMatches.length > 0;
 	const hasAnySearchResults = hasContentResults || hasFileResults;
@@ -342,7 +349,7 @@ export function FileExplorer(): React.JSX.Element {
 				!e.metaKey &&
 				!e.altKey &&
 				!e.shiftKey &&
-				!isSearchActive &&
+				isTreeVisible &&
 				containerRef.current?.contains(document.activeElement)
 			) {
 				e.preventDefault();
@@ -471,7 +478,7 @@ export function FileExplorer(): React.JSX.Element {
 		clearSelection,
 		rootPath,
 		navigateTree,
-		isSearchActive,
+		isTreeVisible,
 	]);
 
 	const handleNewFile = useCallback((dirPath: string) => {
@@ -911,7 +918,7 @@ export function FileExplorer(): React.JSX.Element {
 					</div>
 				)}
 
-				{rootPath && rootEntries && !rootLoadError && (!isSearchActive || isSearchTooShort || (searchLoading && searchLastCompletedQuery !== trimmedSearchQuery)) && (
+				{isTreeVisible && rootEntries && (
 					<>
 						{rootEntries.map((entry) => (
 							<FileTreeNodeWrapper

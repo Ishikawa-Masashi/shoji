@@ -182,6 +182,18 @@ describe('resolveHorizontalTarget', () => {
     })
   })
 
+  it('does nothing on right when an expanded directory has no loaded contents yet', () => {
+    const contents = new Map([
+      ['/folder', [entry('/folder/pending', 'directory'), entry('/folder/sibling.ts', 'file')]]
+    ])
+    const pendingExpanded = new Set(['/folder', '/folder/pending'])
+    const pendingRows = collectVisibleRows('/folder', contents, pendingExpanded)
+
+    expect(resolveHorizontalTarget(pendingRows, pendingExpanded, '/folder/pending', 'right')).toEqual({
+      kind: 'none'
+    })
+  })
+
   it('does nothing when nothing is selected', () => {
     expect(resolveHorizontalTarget(rows, expandedDirs, null, 'left')).toEqual({ kind: 'none' })
     expect(resolveHorizontalTarget(rows, expandedDirs, null, 'right')).toEqual({ kind: 'none' })

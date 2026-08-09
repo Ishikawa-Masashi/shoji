@@ -525,6 +525,24 @@ describe('FileExplorer', () => {
       expect(mockSelectPath).not.toHaveBeenCalled()
     })
 
+    it('moves the selection on j while a too-short query keeps the tree visible', () => {
+      mockExplorerState.searchQuery = 'a'
+      renderFocusedTree('/folder/src')
+
+      fireEvent.keyDown(document, { key: 'j' })
+
+      expect(mockSelectPath).toHaveBeenCalledWith('/folder/readme.md')
+    })
+
+    it('ignores the keys while the root error view replaces the tree', () => {
+      mockExplorerState.rootLoadError = { message: 'Permission denied' }
+      renderFocusedTree('/folder/src')
+
+      fireEvent.keyDown(document, { key: 'j' })
+
+      expect(mockSelectPath).not.toHaveBeenCalled()
+    })
+
     it('leaves the modified keys to cross-region focus movement', () => {
       renderFocusedTree('/folder/src')
 
