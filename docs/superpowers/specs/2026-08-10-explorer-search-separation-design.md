@@ -59,10 +59,14 @@
 `searchInRoot` の署名が変わる。現在は `rootPath` を `get()` から読んでいるが、検索ストアは `rootPath` を持たないため引数で受ける。
 
 ```ts
-searchInRoot: (rootPath: string, query: string, requestId: number) => Promise<void>
+searchInRoot: (rootPath: string, query: string) => Promise<void>
 ```
 
 これに伴い、`rootPath` が無いときのエラー分岐（現行の `'No folder selected'`）は不要になる。呼び出し側は常にフォルダのパスを持っている。
+
+リクエスト ID はストアが `searchRequestId + 1` で自ら採番する。呼び出し側から渡さないのは、サイドバーがビューを 1 つずつしか描画せず `FileSearch` が切り替えのたびに unmount / mount されるため。コンポーネントの ref にカウンタを置くと mount ごとに 0 へ戻り、前のマウントで走っていたストリームと ID が衝突しうる。
+
+同じ理由から、検索ストアは結果がどのフォルダのものかを `searchFolderPath` として保持する。`FileSearch` は mount 時にこれと `folderPath` を比べ、違うときだけリセットする。無条件にリセットすると、ビューを行き来するたびに結果が消える。
 
 加えて、現在 `FileExplorer.tsx` のローカル state になっている 2 つも検索ストアへ移す。
 
