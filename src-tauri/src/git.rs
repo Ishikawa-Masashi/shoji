@@ -685,15 +685,17 @@ pub fn commit_diff(repo: &Repository, commit_id: &str) -> Result<Vec<CommitFile>
                 content,
             }),
             // Hunk headers arrive once per hunk; file headers are dropped
-            _ if hunk.is_some() && line.old_lineno().is_none() && line.new_lineno().is_none() => {
-                if content.starts_with("@@") {
-                    file.lines.push(DiffLine {
-                        old_lineno: None,
-                        new_lineno: None,
-                        origin: "H".to_string(),
-                        content,
-                    });
-                }
+            _ if hunk.is_some()
+                && line.old_lineno().is_none()
+                && line.new_lineno().is_none()
+                && content.starts_with("@@") =>
+            {
+                file.lines.push(DiffLine {
+                    old_lineno: None,
+                    new_lineno: None,
+                    origin: "H".to_string(),
+                    content,
+                });
             }
             _ => {}
         }
@@ -929,6 +931,26 @@ mod tests {
         assert_eq!(files[0].path, "a.txt");
         assert_eq!(files[0].additions, 1);
         assert_eq!(files[0].deletions, 0);
+    }
+
+    #[test]
+    fn commit_diff_keeps_only_hunk_headers_as_header_lines() {
+        let repo = TempRepo::new("commit-diff-hunks");
+        repo.write("a.txt", "one\n");
+        stage(&repo.repo, &["a.txt".to_string()]).unwrap();
+        commit(&repo.repo, "first", false).unwrap();
+        // No trailing newline, so the hunk also carries a "\ No newline at end
+        // of file" marker: only the "@@" line may become a header line.
+        repo.write("a.txt", "two");
+        stage(&repo.repo, &["a.txt".to_string()]).unwrap();
+        let id = commit(&repo.repo, "second", false).unwrap();
+
+        let files = commit_diff(&repo.repo, &id).unwrap();
+
+        let headers: Vec<&DiffLine> = files[0].lines.iter().filter(|l| l.origin == "H").collect();
+        assert_eq!(headers.len(), 1);
+        assert!(headers[0].content.starts_with("@@"));
+        assert_eq!(files[0].lines[0].origin, "H");
     }
 
     #[test]
