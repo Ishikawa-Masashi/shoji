@@ -4334,6 +4334,7 @@ dependencies = [
  "git2",
  "keyring",
  "lazy_static",
+ "libc",
  "log",
  "parking_lot",
  "portable-pty",

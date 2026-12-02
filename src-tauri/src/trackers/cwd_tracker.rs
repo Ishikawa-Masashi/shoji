@@ -25,8 +25,9 @@ pub struct CwdChangedEvent {
 
 /// Tracks the current working directory (CWD) of terminal processes.
 ///
-/// This tracker polls the `/proc/{pid}/cwd` symlink on Unix systems to detect
-/// directory changes. On Windows, CWD tracking is not supported and returns None.
+/// This tracker polls the process's current directory to detect changes: the
+/// `/proc/{pid}/cwd` symlink on Linux, `proc_pidinfo` on macOS. On other
+/// platforms (including Windows), CWD tracking is not supported and returns None.
 ///
 /// Polling is visibility-aware: when the terminal is hidden, polling is paused
 /// to conserve CPU resources.
@@ -69,8 +70,9 @@ impl CwdTracker {
     /// Detects the current working directory for a given process ID.
     ///
     /// # Platform Support
-    /// - **Unix/Linux**: Reads `/proc/{pid}/cwd` symlink
-    /// - **Windows**: Returns None (not supported)
+    /// - **Linux**: Reads `/proc/{pid}/cwd` symlink
+    /// - **macOS**: Queries `proc_pidinfo(PROC_PIDVNODEPATHINFO)`
+    /// - **Others (including Windows)**: Returns None (not supported)
     ///
     /// # Arguments
     /// * `pid` - Process ID to query
@@ -78,13 +80,13 @@ impl CwdTracker {
     /// # Returns
     /// * `Some(String)` - Absolute path to current working directory
     /// * `None` - Process not found or platform not supported
-    fn detect_cwd(_pid: u32) -> Option<String> {
-        #[cfg(unix)]
+    fn detect_cwd(pid: u32) -> Option<String> {
+        #[cfg(target_os = "linux")]
         {
             use std::fs;
             use std::path::Path;
 
-            let cwd_path = Path::new("/proc").join(_pid.to_string()).join("cwd");
+            let cwd_path = Path::new("/proc").join(pid.to_string()).join("cwd");
 
             // Read the symlink which points to the actual directory
             fs::read_link(&cwd_path)
@@ -92,11 +94,16 @@ impl CwdTracker {
                 .and_then(|path| path.into_os_string().into_string().ok())
         }
 
-        #[cfg(not(unix))]
+        #[cfg(target_os = "macos")]
         {
-            // Windows does not have /proc filesystem
-            // CWD tracking on Windows would require different mechanisms
-            // (e.g., NtQueryInformationProcess), which is not implemented here
+            detect_cwd_macos(pid)
+        }
+
+        #[cfg(not(any(target_os = "linux", target_os = "macos")))]
+        {
+            // Windows has neither /proc nor proc_pidinfo; it would need
+            // NtQueryInformationProcess, which is not implemented here.
+            let _ = pid;
             None
         }
     }
@@ -297,30 +304,93 @@ impl CwdTracker {
     }
 }
 
+/// macOS has no /proc, but the kernel reports a process's current directory
+/// vnode through `proc_pidinfo`. Polled every 500ms per terminal, so this stays
+/// a syscall rather than shelling out to `lsof`.
+#[cfg(target_os = "macos")]
+fn detect_cwd_macos(pid: u32) -> Option<String> {
+    let pid = libc::c_int::try_from(pid).ok()?;
+    let size = libc::c_int::try_from(std::mem::size_of::<libc::proc_vnodepathinfo>()).ok()?;
+
+    // SAFETY: proc_vnodepathinfo consists only of integers and integer arrays,
+    // for which all-zero bytes are a valid value.
+    let mut info: libc::proc_vnodepathinfo = unsafe { std::mem::zeroed() };
+    // SAFETY: the buffer is a live proc_vnodepathinfo and `size` is exactly its
+    // size, which is what PROC_PIDVNODEPATHINFO writes.
+    let written = unsafe {
+        libc::proc_pidinfo(
+            pid,
+            libc::PROC_PIDVNODEPATHINFO,
+            0,
+            std::ptr::addr_of_mut!(info).cast(),
+            size,
+        )
+    };
+    // A short write means the call failed (no such process, or no permission).
+    if written != size {
+        return None;
+    }
+
+    // libc splits the MAXPATHLEN buffer into 32x32 for old-rustc compatibility.
+    let bytes: Vec<u8> = info
+        .pvi_cdir
+        .vip_path
+        .iter()
+        .flatten()
+        .map(|&c| c as u8)
+        .take_while(|&b| b != 0)
+        .collect();
+    if bytes.is_empty() {
+        return None;
+    }
+    String::from_utf8(bytes).ok()
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
 
     #[test]
     fn test_detect_cwd_unix() {
-        #[cfg(unix)]
+        #[cfg(any(target_os = "linux", target_os = "macos"))]
         {
-            // Test with current process
-            let pid = std::process::id();
-            let cwd = CwdTracker::detect_cwd(pid);
-            assert!(cwd.is_some());
+            let expected = std::fs::canonicalize(std::env::current_dir().unwrap()).unwrap();
+            let cwd = CwdTracker::detect_cwd(std::process::id())
+                .map(|path| std::fs::canonicalize(path).unwrap());
+            assert_eq!(cwd, Some(expected));
 
             // Test with invalid PID
             let invalid_cwd = CwdTracker::detect_cwd(999_999);
             assert!(invalid_cwd.is_none());
         }
 
-        #[cfg(not(unix))]
+        #[cfg(not(any(target_os = "linux", target_os = "macos")))]
         {
-            // On Windows, should always return None
             let cwd = CwdTracker::detect_cwd(std::process::id());
             assert!(cwd.is_none());
         }
+    }
+
+    /// The tracker reads a terminal's shell, not itself, so a child started in
+    /// a different directory is the case that matters in practice.
+    #[cfg(any(target_os = "linux", target_os = "macos"))]
+    #[test]
+    fn test_detect_cwd_of_child_process() {
+        let dir = std::fs::canonicalize(std::env::temp_dir()).unwrap();
+        let mut child = std::process::Command::new("sleep")
+            .arg("5")
+            .current_dir(&dir)
+            .spawn()
+            .unwrap();
+
+        let cwd = CwdTracker::detect_cwd(child.id());
+        let _ = child.kill();
+        let _ = child.wait();
+
+        assert_eq!(
+            cwd.map(|path| std::fs::canonicalize(path).unwrap()),
+            Some(dir)
+        );
     }
 
     #[test]
