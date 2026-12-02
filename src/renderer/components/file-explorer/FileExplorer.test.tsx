@@ -160,6 +160,19 @@ describe('FileExplorer', () => {
     expect(screen.queryByText('Loading...')).not.toBeInTheDocument()
   })
 
+  it('has no search box of its own', () => {
+    mockExplorerState.rootPath = '/folder'
+    mockExplorerState.directoryContents = new Map([
+      ['/folder', [{ path: '/folder/index.ts', name: 'index.ts', type: 'file' }]]
+    ])
+
+    render(<FileExplorer />)
+
+    // Search is its own sidebar view; a second entry point here would drift.
+    expect(screen.queryByRole('textbox')).not.toBeInTheDocument()
+    expect(screen.queryByRole('searchbox')).not.toBeInTheDocument()
+  })
+
   it('marks its root as the sidebar region focus target', () => {
     mockExplorerState.rootPath = '/folder'
     mockExplorerState.directoryContents = new Map([

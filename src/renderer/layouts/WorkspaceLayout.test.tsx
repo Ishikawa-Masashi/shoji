@@ -152,6 +152,7 @@ vi.mock('@/stores/keyboard-shortcuts-store', async () => {
     closeTab: { customKey: 'ctrl+w', defaultKey: 'ctrl+w' },
     saveFile: { customKey: 'ctrl+s', defaultKey: 'ctrl+s' },
     toggleFileExplorer: { customKey: 'ctrl+shift+e', defaultKey: 'ctrl+shift+e' },
+    toggleSearch: { customKey: 'ctrl+shift+f', defaultKey: 'ctrl+shift+f' },
     toggleFiler: { customKey: 'ctrl+shift+d', defaultKey: 'ctrl+shift+d' },
     toggleSourceControl: { customKey: 'ctrl+shift+g', defaultKey: 'ctrl+shift+g' },
     newBrowserTab: { customKey: 'ctrl+shift+n', defaultKey: 'ctrl+shift+n' },
@@ -739,6 +740,14 @@ describe('WorkspaceLayout - Empty States', () => {
 
       // One setting names the view, so switching is a single write
       expect(mockUpdateAppSetting).toHaveBeenCalledWith('sidebarView', 'git')
+    })
+
+    it('switches the sidebar to the search view with Ctrl+Shift+F', () => {
+      renderWithRouter()
+
+      fireEvent.keyDown(window, { key: 'F', ctrlKey: true, shiftKey: true })
+
+      expect(mockUpdateAppSetting).toHaveBeenCalledWith('sidebarView', 'search')
     })
 
     it('does not toggle panel shortcuts when focus is in input', () => {
