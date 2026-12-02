@@ -37,5 +37,10 @@ jobs:
         continue-on-error: true
         with:
           advanced-security: false
+          # The online audits' GitHub API lookups kept failing on the runner and
+          # fell back to slow paths that outran the job timeout, cancelling the
+          # whole audit. Every action is already pinned to a full commit SHA or
+          # image digest.
+          online-audits: false
           min-severity: medium
           min-confidence: medium
