@@ -3,6 +3,11 @@ name: PR Validation
 on:
   pull_request:
     branches: [main, develop, dev]
+  # Commits also land on these branches directly, which would otherwise never
+  # be linted, tested or built on Linux and Windows.
+  push:
+    branches: [main, develop, dev]
+  workflow_dispatch:
 
 permissions:
   contents: read
@@ -14,6 +19,7 @@ concurrency:
 jobs:
   pr-title-check:
     name: Validate PR Title
+    if: github.event_name == 'pull_request'
     runs-on: ubuntu-latest
     timeout-minutes: 5
     permissions:
